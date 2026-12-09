@@ -5,7 +5,11 @@ import { runWixSync, wixRestClient } from "@/server/intake/wix-sync";
 import { configuredCalendars, inspectCalendars, inspectItems, runGoodshuffleSync, setGsCreateLeads } from "@/server/integrations/goodshuffle";
 import { runOpsSync } from "@/server/ops/sync";
 import { applyBookings, undoBookingWins, runSetmoreSync, setmoreConfigured, setmoreRestClient } from "@/server/integrations/setmore";
-import { systemCtx } from "@/db/client";
+import { systemCtx, withCtx } from "@/db/client";
+import { and, eq } from "drizzle-orm";
+import { integrationState } from "@/db/schema";
+import { dateInTz } from "@/lib/dates";
+import { runNightly } from "@/server/jobs";
 import { applyPastReplies, imapClient, mailboxConfigured, runMailboxSync } from "@/server/integrations/mailbox";
 import { inspectWaveSchema, runWaveSync, waveConfigured, waveGraphqlClient } from "@/server/integrations/wave";
 
@@ -135,6 +139,26 @@ async function handle(req: NextRequest) {
       console.error("[cron] mailbox sync failed", e);
       out.mailbox = { error: (e as Error).message };
       failed = true;
+    }
+  }
+  // once a day: duplicate scan across all leads (flags same email/phone, same name + date + venue, …)
+  // ?only=dedupe forces it now; otherwise only when this run has time to spare
+  if ((only === "dedupe" || (!only && Date.now() - started < 30_000)) && step("dedupe")) {
+    const today = dateInTz(new Date());
+    const ctx = systemCtx(orgId);
+    const [row] = await withCtx(ctx, (tx) => tx.select().from(integrationState).where(and(eq(integrationState.orgId, orgId), eq(integrationState.key, "dedupe_scan"))));
+    if (only === "dedupe" || (row?.value as { day?: string } | undefined)?.day !== today) {
+      try {
+        const r = await runNightly(orgId);
+        const value = { day: today, ...r };
+        await withCtx(ctx, (tx) =>
+          tx.insert(integrationState).values({ orgId, key: "dedupe_scan", value, updatedAt: new Date() }).onConflictDoUpdate({ target: [integrationState.orgId, integrationState.key], set: { value, updatedAt: new Date() } }),
+        );
+        out.dedupe = r;
+      } catch (e) {
+        console.error("[cron] duplicate scan failed", e);
+        out.dedupe = { error: (e as Error).message };
+      }
     }
   }
   // keep the old top-level shape for the Wix result (status panel / GitHub log)

@@ -130,6 +130,7 @@ export async function ingestLead(tx: Tx, ctx: Ctx, input: IngestInput, opts: Ing
     lastName: fields.lastName,
     partnerName: fields.partnerName,
     eventDate: fields.eventDate,
+    venueName: fields.venueName,
   });
   const exact = matches.find((m) => m.confidence === "high");
 

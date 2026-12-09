@@ -95,6 +95,7 @@ async function classify(tx: Tx, ctx: Ctx, raws: Record<string, string>[], opts: 
       lastName: row.input.lastName as string | undefined,
       partnerName: row.input.partnerName as string | undefined,
       eventDate: row.input.eventDate as string | undefined,
+      venueName: row.input.venueName as string | undefined,
     });
     const m = decisiveMatch(row, matches);
     if (m) out.push({ row, kind: "duplicate", match: m, reasons: m.reasons });

@@ -28,6 +28,7 @@ export interface DupProbe {
   lastName?: string | null;
   partnerName?: string | null;
   eventDate?: string | null;
+  venueName?: string | null;
 }
 
 /**
@@ -44,6 +45,7 @@ export async function findDuplicates(tx: Tx, ctx: Ctx, probe: DupProbe, opts: { 
     lastName: probe.lastName ?? null,
     partnerName: probe.partnerName ?? null,
     eventDate: probe.eventDate ?? null,
+    venueName: probe.venueName ?? null,
   };
   const full = `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim().toLowerCase();
   const ors: (SQL | undefined)[] = [];
@@ -73,6 +75,7 @@ export async function findDuplicates(tx: Tx, ctx: Ctx, probe: DupProbe, opts: { 
         lastName: leads.lastName,
         partnerName: leads.partnerName,
         eventDate: leads.eventDate,
+        venueName: leads.venueName,
         eventType: leads.eventType,
         status: leads.status,
         createdAt: leads.createdAt,
@@ -105,7 +108,7 @@ export async function findDuplicates(tx: Tx, ctx: Ctx, probe: DupProbe, opts: { 
         tx
           .select({
             id: leads.id, recordId: leads.recordId, emailNormalized: leads.emailNormalized, phoneE164: leads.phoneE164,
-            firstName: leads.firstName, lastName: leads.lastName, partnerName: leads.partnerName, eventDate: leads.eventDate,
+            firstName: leads.firstName, lastName: leads.lastName, partnerName: leads.partnerName, eventDate: leads.eventDate, venueName: leads.venueName,
             eventType: leads.eventType, status: leads.status, createdAt: leads.createdAt, ownerName: users.name, duplicateOfId: leads.duplicateOfId,
           })
           .from(leads)

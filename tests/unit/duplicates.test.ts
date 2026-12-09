@@ -65,3 +65,24 @@ describe("classifyMatch", () => {
     expect(classifyMatch(lead({ id: "1", emailNormalized: "a@b.com" }), lead({ id: "1", emailNormalized: "a@b.com" }))).toBeNull();
   });
 });
+
+import { sameVenue } from "@/lib/duplicates";
+describe("same name, event date and venue", () => {
+  const base = { id: "a", emailNormalized: null, phoneE164: null, firstName: "Sofia", lastName: "Rossi", partnerName: null, eventDate: "2027-06-12", venueName: "Liberty Grand" };
+  it("venues compare loosely", () => {
+    expect(sameVenue("Liberty Grand", "The Liberty Grand Entertainment Complex")).toBe(true);
+    expect(sameVenue("Château des Charmes", "chateau des charmes")).toBe(true);
+    expect(sameVenue("Paradise Banquet & Convention Centre", "Paradise Banquet and Convention Centre")).toBe(true);
+    expect(sameVenue("Liberty Grand", "Hazelton Manor")).toBe(false);
+    expect(sameVenue("Hall", "Hall B")).toBe(false); // too short to trust a prefix
+    expect(sameVenue(null, "Liberty Grand")).toBe(false);
+  });
+  it("is a strong match (merge button) with the same last name or a very similar full name", () => {
+    expect(classifyMatch(base, { ...base, id: "b", firstName: "Sophia", venueName: "The Liberty Grand" })).toMatchObject({ confidence: "high", reasons: ["same_name_date_venue"] });
+    expect(classifyMatch(base, { ...base, id: "b", lastName: "Rosi" })).toMatchObject({ confidence: "high", reasons: ["same_name_date_venue"] });
+  });
+  it("not when the venue or the name differs", () => {
+    expect(classifyMatch(base, { ...base, id: "b", firstName: "Maria", lastName: "Chen" })).toBeNull();
+    expect(classifyMatch(base, { ...base, id: "b", venueName: "Hazelton Manor" })?.confidence).toBe("medium"); // same last name + date only
+  });
+});

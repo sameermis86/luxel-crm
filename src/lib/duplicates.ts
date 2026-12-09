@@ -12,9 +12,11 @@ export interface DupLead {
   lastName: string | null;
   partnerName: string | null;
   eventDate: string | null;
+  venueName?: string | null;
 }
 
 export type MatchReason =
+  | "same_name_date_venue"
   | "same_email"
   | "same_phone"
   | "same_last_name_and_date"
@@ -28,6 +30,8 @@ export interface MatchResult {
 }
 
 export const FUZZY_NAME_THRESHOLD = 0.8;
+/** With the same event date and venue, a looser name match is enough (typos: "Rossi" / "Rosi"). */
+export const VENUE_NAME_THRESHOLD = 0.6;
 
 /** Same algorithm as Postgres pg_trgm `similarity()`. */
 export function trigrams(s: string): Set<string> {
@@ -49,6 +53,17 @@ export function trigramSimilarity(a: string, b: string): number {
 }
 
 const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+
+/** Venue names compare loosely: case, accents, punctuation and a leading "the" don't matter; "Liberty Grand" = "The Liberty Grand Entertainment Complex". */
+const venueKey = (s: string | null | undefined) =>
+  norm(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").replace(/^the /, "").trim();
+export function sameVenue(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = venueKey(a), y = venueKey(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return short.length >= 5 && (long + " ").startsWith(short + " ");
+}
 const lastToken = (s: string | null | undefined) => norm(s).split(/\s+/).filter(Boolean).pop() ?? "";
 export const fullName = (l: Pick<DupLead, "firstName" | "lastName">) => norm(`${l.firstName ?? ""} ${l.lastName ?? ""}`);
 
@@ -58,9 +73,15 @@ export function classifyMatch(a: DupLead, b: DupLead): MatchResult | null {
 
   if (a.emailNormalized && a.emailNormalized === b.emailNormalized) reasons.push("same_email");
   if (a.phoneE164 && a.phoneE164 === b.phoneE164) reasons.push("same_phone");
+  const sameDate = !!a.eventDate && a.eventDate === b.eventDate;
+  // the same couple at the same venue on the same day is the same event: strong enough to merge on
+  if (sameDate && sameVenue(a.venueName, b.venueName)) {
+    const an0 = fullName(a), bn0 = fullName(b);
+    const sameLast = !!norm(a.lastName) && norm(a.lastName) === norm(b.lastName);
+    if (sameLast || (an0 && bn0 && trigramSimilarity(an0, bn0) >= VENUE_NAME_THRESHOLD - 1e-9)) reasons.push("same_name_date_venue");
+  }
   if (reasons.length) return { confidence: "high", reasons, similarity: null };
 
-  const sameDate = !!a.eventDate && a.eventDate === b.eventDate;
   const sameMonth = !!a.eventDate && !!b.eventDate && a.eventDate.slice(0, 7) === b.eventDate.slice(0, 7);
 
   if (sameDate && norm(a.lastName) && norm(a.lastName) === norm(b.lastName)) reasons.push("same_last_name_and_date");
@@ -85,6 +106,7 @@ export function classifyMatch(a: DupLead, b: DupLead): MatchResult | null {
 }
 
 export const MATCH_REASON_LABELS: Record<MatchReason, string> = {
+  same_name_date_venue: "Same name, event date and venue",
   same_email: "Same email",
   same_phone: "Same phone",
   same_last_name_and_date: "Same last name and event date",
