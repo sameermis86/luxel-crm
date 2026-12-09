@@ -27,3 +27,24 @@ account per day in `wave_balance_snapshots` (Toronto date; the day's last sync w
 Wave" shows today's balance-sheet groups (Wave's internal TRANSFERS accounts hidden), the change since the
 snapshots ~7 and ~30 days back, and the daily cash & bank trend. History starts the day snapshots began.
 `?inspect=wave` on the cron endpoint lists what Wave's API exposes (names only).
+
+## Profit & cash (transactions uploaded as CSV)
+
+Wave's public API has no transaction query, so the P&L and cash flow come from a CSV export.
+**Finance → Profit & cash → Upload from Wave** (Finance: manage):
+
+1. In Wave: Reports → Account Transactions (General Ledger), dates (e.g. Jan 1 to today), All accounts → Export → CSV.
+2. Choose the file: it's read in the browser (`parseLedger` in `src/lib/ledger.ts`) and a preview shows dates, lines,
+   income and net profit, and any accounts that don't match Wave's chart of accounts. Check them against Wave's P&L.
+3. Upload: sent in chunks (start → lines → finish, `src/server/ledger.ts`). Finishing replaces earlier lines for the
+   same dates in one transaction and writes `finance.wave_transactions_imported` to the audit log. Unfinished uploads
+   are never read and are dropped after a day.
+
+Also accepted: a flat transactions export with an account column on every row (Debit/Credit or one signed Amount
+column; with one column, the sign is fixed on finish so income comes out as credits).
+
+Report (`ledgerReport`): accounts are classified by matching names to `wave_accounts` (type/subtype), else the file's
+own Account Type text. P&L by month (income, cost of goods sold → gross profit, other expenses → net profit); cash
+flow = money in/out of CASH_AND_BANK accounts, with same-day equal transfers between two bank accounts cancelled;
+month-end bank balance from the report's starting balances, or walked back from the daily Wave snapshot on the
+upload's last day. Balance sheet = live balances from the API (same component as the overview).

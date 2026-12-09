@@ -639,3 +639,45 @@ export const waveBalanceSnapshots = pgTable(
   },
   (t) => [primaryKey({ columns: [t.orgId, t.waveId, t.day] }), index("wave_snapshots_day_idx").on(t.orgId, t.day)],
 );
+
+/**
+ * Wave transactions uploaded as CSV (Wave's API can't list transactions). One upload = one import; finishing an
+ * upload replaces older lines for the same dates, so lines from "staging" imports are never read.
+ */
+export const waveLedgerImports = pgTable("wave_ledger_imports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull().references(() => orgs.id),
+  filename: text("filename"),
+  format: text("format").notNull(), // general_ledger | transactions
+  dateFrom: date("date_from").notNull(),
+  dateTo: date("date_to").notNull(),
+  status: text("status").notNull().default("staging"), // staging | done
+  amountOnly: boolean("amount_only").notNull().default(false), // one signed amount column: sign checked on finish
+  lines: integer("lines").notNull().default(0),
+  /** starting balances by account name (general ledger report only) */
+  openings: jsonb("openings").$type<Record<string, number>>(),
+  summary: jsonb("summary").$type<Record<string, unknown>>(),
+  importedBy: uuid("imported_by").references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  finishedAt: ts("finished_at"),
+});
+export type WaveLedgerImport = typeof waveLedgerImports.$inferSelect;
+
+export const waveLedgerLines = pgTable(
+  "wave_ledger_lines",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    importId: uuid("import_id").notNull().references(() => waveLedgerImports.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    account: text("account").notNull(),
+    waveId: text("wave_id"), // matched Wave account, when the name matches
+    type: text("type"), // ASSET, LIABILITY, EQUITY, INCOME, EXPENSE (null: unknown account)
+    subtype: text("subtype"),
+    description: text("description"),
+    txn: text("txn"),
+    debit: money("debit").notNull().default(0),
+    credit: money("credit").notNull().default(0),
+  },
+  (t) => [index("wave_ledger_lines_day_idx").on(t.orgId, t.day), index("wave_ledger_lines_import_idx").on(t.importId)],
+);

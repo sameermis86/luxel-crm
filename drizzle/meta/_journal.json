@@ -169,6 +169,13 @@
       "when": 1795740958131,
       "tag": "0023_wave_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796851816181,
+      "tag": "0024_wave_ledger",
+      "breakpoints": true
     }
   ]
 }

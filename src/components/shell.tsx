@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine, Bell, CalendarCheck2, CalendarRange, ChevronsUpDown, Flower2, LayoutDashboard, LogOut, Menu, Plus,
-  Settings, Truck, Users, X, Handshake, type LucideIcon, Landmark, ShieldCheck, UserCog, ScrollText, UserRound,
+  Settings, Truck, Users, X, Handshake, type LucideIcon, Landmark, LineChart, ShieldCheck, UserCog, ScrollText, UserRound,
 } from "lucide-react";
 
 type DivisionKey = "sales" | "ops" | "floral" | "finance" | "admin";
@@ -41,7 +41,11 @@ export interface ShellProps {
 
 function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSettings" | "access">): Section[] {
   if (division === "ops") return [{ href: "/ops", label: "Event board", icon: CalendarRange, exact: true }];
-  if (division === "finance") return [{ href: "/finance", label: "Overview", icon: Landmark, exact: true }];
+  if (division === "finance")
+    return [
+      { href: "/finance", label: "Contracts & revenue", icon: Landmark, exact: true },
+      { href: "/finance/accounts", label: "Profit & cash", icon: LineChart },
+    ];
   if (division === "admin")
     return [
       { href: "/settings", label: "Settings", icon: Settings, exact: true },
