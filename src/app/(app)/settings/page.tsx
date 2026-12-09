@@ -93,6 +93,18 @@ export default async function SettingsPage() {
           <p className="hint">Clear a template&apos;s text to remove it.</p>
         </section>
 
+        {/* Playbook */}
+        <section className="card p-5" id="playbook">
+          <h2 className="text-[19px]">Sales playbook</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Drafted first replies, quote follow-ups (day 2, 7 and 14), review requests and anniversary notes on each lead. Every draft can be edited before sending, and nothing goes out without a click.
+          </p>
+          <div className="mt-3 flex flex-wrap items-end gap-4">
+            <label className="block"><span className="label">Google review link (used by {"{review_link}"})</span><input name="playbook.reviewUrl" defaultValue={s.playbook.reviewUrl} placeholder="https://g.page/r/…/review" className="input w-96 max-w-full" /></label>
+            <N name="playbook.maxEventsPerDay" value={s.playbook.maxEventsPerDay} label="Busy day: events per day" w="w-28" />
+          </div>
+        </section>
+
         {/* Reminder emails */}
         <section className="card p-5" id="emails">
           <h2 className="text-[19px]">Reminders: emails</h2>

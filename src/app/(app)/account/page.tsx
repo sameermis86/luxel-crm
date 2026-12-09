@@ -11,6 +11,10 @@ import { PageHeader } from "@/components/page-header";
 import { ActionForm } from "@/components/action-form";
 import { changePasswordAction, signOutEverywhereAction, untrustDeviceAction } from "./actions";
 import { TwoStep } from "./two-step";
+import { DeviceAlerts } from "./alerts";
+import { vapidKeys } from "@/server/alerts";
+import { pushSubscriptions } from "@/db/schema";
+import { BellRing } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My account" };
@@ -30,6 +34,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const recent = await withCtx(systemCtx(s.orgId), (tx) =>
     tx.select().from(auditLog).where(and(eq(auditLog.orgId, s.orgId), eq(auditLog.actorUserId, s.userId))).orderBy(desc(auditLog.at)).limit(8),
   );
+  const devices = await withCtx(systemCtx(s.orgId), (tx) => tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, s.userId)));
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader eyebrow="Account" title="My account & security" description={`${s.name} · ${s.email}`} />
@@ -55,6 +60,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </form>
         )}
         <p className="hint mt-2">When you enter a code you can tick &ldquo;Trust this device for 30 days&rdquo;. Sign out everywhere or a password change ends that on every device.</p>
+      </section>
+
+      <section className="card p-5" id="alerts">
+        <h2 className="flex items-center gap-2 text-[19px]"><BellRing size={18} strokeWidth={1.75} className="text-muted" aria-hidden /> New inquiry alerts</h2>
+        <p className="mt-1 text-sm text-muted">A notification on your phone the moment a new inquiry comes in, with a first reply already drafted. If no device is set up, the alert comes by email from info@.</p>
+        <div className="mt-3"><DeviceAlerts publicKey={vapidKeys()?.publicKey ?? null} devices={devices.length} /></div>
       </section>
 
       <section className="card p-5" id="password">

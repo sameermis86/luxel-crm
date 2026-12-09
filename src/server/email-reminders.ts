@@ -1,7 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { withCtx, type Ctx, type Tx } from "@/db/client";
 import { leadEvents, leads } from "@/db/schema";
-import { emailEligibility, emailFooter } from "@/lib/sms";
+import { emailFooter } from "@/lib/sms";
+import type { Purpose } from "@/lib/playbook";
+import { contactFacts, messageEligibility } from "@/server/playbook";
 import { suggestNextFollowUp } from "@/lib/business-hours";
 import { getSettings } from "@/server/settings";
 import { logActivity, setFollowUp, LeadError } from "@/server/leads/service";
@@ -14,7 +16,7 @@ import { appUrl } from "@/server/email";
  * the email is logged on the lead (the mailbox sync recognises it by Message-ID and won't log it twice).
  */
 
-export interface OutgoingMail { from: string; to: string; subject: string; text: string; replyTo?: string }
+export interface OutgoingMail { from: string; to: string; subject: string; text: string; replyTo?: string; inReplyTo?: string; references?: string }
 export interface MailTransport {
   send(m: OutgoingMail): Promise<{ messageId: string; raw: Buffer }>;
   /** best effort: put a copy in the Sent folder so the team sees it in their mail app */
@@ -72,20 +74,27 @@ export async function lastReminders(tx: Tx, leadIds: string[]): Promise<Map<stri
   return new Map(rows.map((r) => [r.leadId, r.at]));
 }
 
-/** Send one reviewed reminder email to a lead, then log it. */
-export async function sendReminderEmail(ctx: Ctx, input: { leadId: string; subject: string; body: string }, transport: MailTransport, now = new Date()) {
-  const { lead, settings } = await withCtx(ctx, async (tx) => {
+/** Send one reviewed email to a lead (any playbook purpose), then log it. */
+export async function sendReminderEmail(
+  ctx: Ctx,
+  input: { leadId: string; subject: string; body: string; purpose?: Purpose; inReplyTo?: string | null },
+  transport: MailTransport,
+  now = new Date(),
+) {
+  const purpose = input.purpose ?? "reminder";
+  const { lead, settings, facts } = await withCtx(ctx, async (tx) => {
     const [l] = await tx.select().from(leads).where(eq(leads.id, input.leadId));
-    return { lead: l, settings: await getSettings(tx, ctx.orgId) };
+    return { lead: l, settings: await getSettings(tx, ctx.orgId), facts: l ? (await contactFacts(tx, [l.id], now)).get(l.id) : undefined };
   });
   if (!lead) throw new LeadError("Lead not found");
   // spacing is a guide for the queue; a person reviewing may send sooner
-  const e = emailEligibility(lead, now, { ...settings.sms, minDaysBetween: 0 }, null);
+  const e = messageEligibility(lead, purpose, "email", settings, now, facts?.lastInboundAt ?? null, true);
   if (!e.ok) throw new LeadError(e.reason);
+  lead.email = lead.emailNormalized ?? lead.email;
 
   const from = process.env.MAILBOX_IMAP_USER!.trim();
   const text = input.body.trim() + emailFooter({ senderName: settings.sms.senderName, signature: settings.emailReminders.signature, unsubscribeUrl: appUrl(`/unsubscribe/${unsubscribeToken(ctx.orgId, lead.id)}`) });
-  const sent = await transport.send({ from: `"${settings.sms.senderName.replace(/"/g, "")}" <${from}>`, to: lead.email!, subject: input.subject.trim(), text, replyTo: from });
+  const sent = await transport.send({ from: `"${settings.sms.senderName.replace(/"/g, "")}" <${from}>`, to: lead.email!, subject: input.subject.trim(), text, replyTo: from, ...(input.inReplyTo ? { inReplyTo: input.inReplyTo, references: input.inReplyTo } : {}) });
   let savedToSent = true;
   try {
     await transport.saveToSent?.(sent.raw);
@@ -96,10 +105,10 @@ export async function sendReminderEmail(ctx: Ctx, input: { leadId: string; subje
 
   await withCtx(ctx, async (tx) => {
     const { lead: after } = await logActivity(tx, ctx, lead.id, { kind: "email", direction: "outbound", summary: input.subject.trim(), occurredAt: now }, now, {
-      extraPayload: { via: "crm", messageId: sent.messageId },
+      extraPayload: { via: "crm", messageId: sent.messageId, purpose },
     });
     if (!after.nextFollowUpAt && !["won", "lost", "unqualified", "not_reachable"].includes(after.status)) {
-      await setFollowUp(tx, ctx, lead.id, { dueAt: suggestNextFollowUp(after.status, now, settings.followUps), note: "After reminder email" }, now);
+      await setFollowUp(tx, ctx, lead.id, { dueAt: suggestNextFollowUp(after.status, now, settings.followUps), note: purpose === "quote_follow_up" ? "After quote follow-up" : "After email" }, now);
     }
   });
   return { messageId: sent.messageId, savedToSent };

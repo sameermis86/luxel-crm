@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Check, Mail, MessageSquareText } from "lucide-react";
 import { renderEmail, renderSms, smsHref, type SmsLead } from "@/lib/sms";
+import { PURPOSE_LABELS, type Purpose } from "@/lib/playbook";
 import { logTextAction } from "./actions";
 
 export interface ComposerLead extends Omit<SmsLead, "createdAt" | "smsOptOutAt"> {
@@ -15,10 +16,10 @@ export interface ComposerLead extends Omit<SmsLead, "createdAt" | "smsOptOutAt">
  * One-tap SMS from the office iPhone: pick a template, adjust it, "Open in Messages" fills the text
  * in the phone's Messages app (sms: link); after sending there, "Mark as sent" logs it on the lead.
  */
-export function TextComposer({ lead, templates, senderName, compact }: { lead: ComposerLead; templates: { label: string; body: string }[]; senderName: string; compact?: boolean }) {
+export function TextComposer({ lead, templates, senderName, compact, purpose = "reminder", reviewUrl, initialIndex = 0 }: { lead: ComposerLead; templates: { label: string; body: string }[]; senderName: string; compact?: boolean; purpose?: Purpose; reviewUrl?: string; initialIndex?: number }) {
   const router = useRouter();
-  const [t, setT] = useState(0);
-  const initial = useMemo(() => renderSms(templates[0]?.body ?? "", { ...lead, createdAt: new Date(), smsOptOutAt: null }, { senderName }), [lead, templates, senderName]);
+  const [t, setT] = useState(Math.min(initialIndex, templates.length - 1));
+  const initial = useMemo(() => renderSms(templates[Math.min(initialIndex, templates.length - 1)]?.body ?? "", { ...lead, createdAt: new Date(), smsOptOutAt: null }, { senderName, reviewUrl }), [lead, templates, senderName, reviewUrl, initialIndex]);
   const [text, setText] = useState(initial);
   const [opened, setOpened] = useState(false);
   const [pending, start] = useTransition();
@@ -26,7 +27,7 @@ export function TextComposer({ lead, templates, senderName, compact }: { lead: C
 
   const pick = (i: number) => {
     setT(i);
-    setText(renderSms(templates[i].body, { ...lead, createdAt: new Date(), smsOptOutAt: null }, { senderName }));
+    setText(renderSms(templates[i].body, { ...lead, createdAt: new Date(), smsOptOutAt: null }, { senderName, reviewUrl }));
     setOpened(false);
   };
 
@@ -56,7 +57,7 @@ export function TextComposer({ lead, templates, senderName, compact }: { lead: C
           className={opened ? "btn-primary btn-sm" : "btn btn-sm"}
           onClick={() =>
             start(async () => {
-              const r = await logTextAction(lead.id, text);
+              const r = await logTextAction(lead.id, text, purpose);
               setMsg(r.ok ? { ok: true, text: "Text logged on the lead" } : { ok: false, text: r.error });
               if (r.ok) router.refresh();
             })
@@ -105,14 +106,16 @@ export function SmsOptOutToggle({ leadId, optedOut }: { leadId: string; optedOut
 export interface EmailComposerLead { id: string; email: string; firstName: string | null; eventType: SmsLead["eventType"]; eventDate: string | null; venueName: string | null }
 
 /** Reviewed reminder email: pick a template, edit, Send (from info@; nothing goes out without the click). */
-export function EmailComposer({ lead, templates, senderName, signature, compact }: {
+export function EmailComposer({ lead, templates, senderName, signature, compact, purpose = "reminder", reviewUrl, inReplyTo = null, initialIndex = 0 }: {
   lead: EmailComposerLead; templates: { label: string; subject: string; body: string }[]; senderName: string; signature: string; compact?: boolean;
+  purpose?: Purpose; reviewUrl?: string; inReplyTo?: string | null; initialIndex?: number;
 }) {
   const router = useRouter();
-  const fill = (i: number) => renderEmail(templates[i], lead, { senderName, signature, unsubscribeUrl: "" });
-  const [t, setT] = useState(0);
-  const [subject, setSubject] = useState(() => fill(0).subject);
-  const [body, setBody] = useState(() => fill(0).body);
+  const fill = (i: number) => renderEmail(templates[i], lead, { senderName, signature, unsubscribeUrl: "", reviewUrl });
+  const first = Math.min(initialIndex, templates.length - 1);
+  const [t, setT] = useState(first);
+  const [subject, setSubject] = useState(() => fill(first).subject);
+  const [body, setBody] = useState(() => fill(first).body);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const pick = (i: number) => { setT(i); const f = fill(i); setSubject(f.subject); setBody(f.body); };
@@ -120,14 +123,14 @@ export function EmailComposer({ lead, templates, senderName, signature, compact 
   if (msg?.ok) return <p role="status" className="flex items-center gap-1.5 text-sm text-stem-strong"><Check size={15} aria-hidden /> {msg.text}</p>;
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Email template">
+      {templates.length > 1 && <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Email template">
         {templates.map((x, i) => (
           <button key={i} type="button" role="radio" aria-checked={t === i} onClick={() => pick(i)}
             className={`chip cursor-pointer ${t === i ? "border-ink bg-ink text-white" : "border-edge-strong bg-card text-ink/80 hover:border-ink/30"}`}>
             {x.label}
           </button>
         ))}
-      </div>
+      </div>}
       <p className="text-xs text-muted">To <span className="font-medium text-ink">{lead.email}</span> · from info@</p>
       <label className="block"><span className="sr-only">Subject</span>
         <input value={subject} onChange={(e) => setSubject(e.target.value)} className="input text-[13px] font-medium" aria-label="Subject" />
@@ -147,7 +150,7 @@ export function EmailComposer({ lead, templates, senderName, signature, compact 
             if (!confirm(`Send this email to ${lead.email}?`)) return;
             start(async () => {
               const { sendReminderEmailAction } = await import("./actions");
-              const r = await sendReminderEmailAction(lead.id, subject, body);
+              const r = await sendReminderEmailAction(lead.id, subject, body, purpose, inReplyTo);
               setMsg(r.ok ? { ok: true, text: r.message ?? "Email sent" } : { ok: false, text: r.error });
               if (r.ok) router.refresh();
             });
@@ -167,6 +170,7 @@ export function ReminderComposer(props: {
   sms: { templates: { label: string; body: string }[]; senderName: string };
   email: { templates: { label: string; subject: string; body: string }[]; signature: string };
   compact?: boolean;
+  purpose?: Purpose; reviewUrl?: string; inReplyTo?: string | null; initialIndex?: number;
 }) {
   const [ch, setCh] = useState<"text" | "email">(props.canText ? "text" : "email");
   const both = props.canText && props.canEmail;
@@ -181,8 +185,8 @@ export function ReminderComposer(props: {
           ))}
         </div>
       )}
-      {ch === "text" && props.canText && props.textLead && <TextComposer compact={props.compact} lead={props.textLead} templates={props.sms.templates} senderName={props.sms.senderName} />}
-      {ch === "email" && props.canEmail && props.emailLead && <EmailComposer compact={props.compact} lead={props.emailLead} templates={props.email.templates} senderName={props.sms.senderName} signature={props.email.signature} />}
+      {ch === "text" && props.canText && props.textLead && <TextComposer compact={props.compact} lead={props.textLead} templates={props.sms.templates} senderName={props.sms.senderName} purpose={props.purpose} reviewUrl={props.reviewUrl} initialIndex={props.initialIndex} />}
+      {ch === "email" && props.canEmail && props.emailLead && <EmailComposer compact={props.compact} lead={props.emailLead} templates={props.email.templates} senderName={props.sms.senderName} signature={props.email.signature} purpose={props.purpose} reviewUrl={props.reviewUrl} inReplyTo={props.inReplyTo} initialIndex={props.initialIndex} />}
     </div>
   );
 }
@@ -204,5 +208,59 @@ export function EmailOptOutToggle({ leadId, optedOut }: { leadId: string; optedO
       }} />
       Unsubscribed from emails
     </label>
+  );
+}
+
+/* ----------------------------- message panel (all playbook purposes) ----------------------------- */
+
+export interface PurposeOption {
+  purpose: Purpose;
+  canText: boolean;
+  canEmail: boolean;
+  /** why a channel isn't available (shown under the composer) */
+  note: string | null;
+  sms: { label: string; body: string }[];
+  email: { label: string; subject: string; body: string }[];
+  /** which template to start on (e.g. quote follow-up 2) */
+  initialIndex?: number;
+}
+
+/** Chips for each kind of message this lead can get now, over the Text | Email composer. */
+export function MessagePanel(props: {
+  options: PurposeOption[]; initial: Purpose | null; textLead: ComposerLead | null; emailLead: EmailComposerLead | null;
+  senderName: string; signature: string; reviewUrl: string; inReplyTo: string | null;
+}) {
+  const usable = props.options.filter((o) => o.canText || o.canEmail);
+  const [p, setP] = useState<Purpose | null>(props.initial && usable.some((o) => o.purpose === props.initial) ? props.initial : usable[0]?.purpose ?? null);
+  const o = usable.find((x) => x.purpose === p);
+  if (!usable.length) return <p className="text-sm text-muted">No message can go to this lead right now.</p>;
+  return (
+    <div className="space-y-3">
+      {usable.length > 1 && (
+        <div className="seg flex-wrap" role="tablist" aria-label="Kind of message">
+          {usable.map((x) => (
+            <button key={x.purpose} type="button" role="tab" aria-selected={p === x.purpose} aria-current={p === x.purpose ? "page" : undefined} onClick={() => setP(x.purpose)} className="seg-item text-[13px]">
+              {PURPOSE_LABELS[x.purpose]}
+            </button>
+          ))}
+        </div>
+      )}
+      {o && (
+        <ReminderComposer
+          key={o.purpose}
+          canText={o.canText}
+          canEmail={o.canEmail}
+          textLead={o.canText ? props.textLead : null}
+          emailLead={o.canEmail ? props.emailLead : null}
+          sms={{ templates: o.sms, senderName: props.senderName }}
+          email={{ templates: o.email, signature: props.signature }}
+          purpose={o.purpose}
+          reviewUrl={props.reviewUrl}
+          inReplyTo={o.purpose === "reply" ? props.inReplyTo : null}
+          initialIndex={o.initialIndex}
+        />
+      )}
+      {o?.note && <p className="text-xs text-muted">{o.note}</p>}
+    </div>
   );
 }

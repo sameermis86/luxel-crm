@@ -30,6 +30,8 @@ export interface IngestOptions {
   onDuplicate?: "create" | "skip" | "merge_blanks";
   autoFollowUp?: boolean;
   autoAssign?: boolean;
+  /** send the new-inquiry alert (default: live intakes) */
+  alert?: boolean;
   now?: Date;
   settings?: Settings;
 }
@@ -209,6 +211,11 @@ export async function ingestLead(tx: Tx, ctx: Ctx, input: IngestInput, opts: Ing
   }
 
   onCommit(() => emitJob("lead/created", { orgId: ctx.orgId, leadId: lead.id }));
+  // a live inquiry (not an import or backfill, and not a days-old submission caught up by the sync): alert the team now
+  const fresh = now.getTime() - (opts.createdAt ?? now).getTime() < settings.followUps.newLeadAlertHours * 3_600_000;
+  if (opts.mode !== "import" && (opts.alert ?? opts.autoFollowUp !== false) && fresh) {
+    onCommit(() => import("@/server/alerts").then((m) => m.newInquiryAlert(ctx.orgId, lead.id)));
+  }
   return { outcome: "created", lead: current, matches };
 }
 

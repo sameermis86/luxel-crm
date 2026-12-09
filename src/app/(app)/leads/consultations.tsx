@@ -116,6 +116,7 @@ function Item({ r, isOwner }: { r: ConsultRow; isOwner: boolean }) {
         <div className="truncate text-xs text-muted">
           {[r.serviceName, r.staffName && `with ${r.staffName}`].filter(Boolean).join(" · ") || "Consultation"}
           {cancelled && <span className="ml-1 text-bloom">· cancelled</span>}
+          {!cancelled && r.leadId && <> · <Link href={`/leads/${r.leadId}/prep`} className="text-ink underline-offset-2 hover:underline">Prep sheet</Link></>}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">

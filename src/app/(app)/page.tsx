@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { withPage } from "@/server/page";
 import { computeDashboard, type Dashboard } from "@/server/dashboard";
+import { replySpeed } from "@/server/sales-insights";
+import { startOfDayInTz, endOfDayExclusiveInTz } from "@/lib/dates";
 import { listUsers } from "@/server/leads/queries";
 import { dashToParams, parseDashFilter, RANGE_LABELS, type DashFilter } from "@/lib/metrics";
 import { fmtDate, titleCase } from "@/lib/format";
@@ -20,11 +22,11 @@ const PILL_LABEL: Record<(typeof RANGE_PILLS)[number], string> = { this_month: "
 
 export default async function DashboardPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const { df, d, users, now, tz } = await withPage(async (tx, p) => {
+  const { df, d, users, now, tz, speed } = await withPage(async (tx, p) => {
     const tz = p.settings.businessHours.timezone;
     const df = parseDashFilter(sp, p.now, tz);
-    const [d, users] = await Promise.all([computeDashboard(tx, df, p.wc), listUsers(tx)]);
-    return { df, d, users, now: p.now, tz };
+    const [d, users, speed] = await Promise.all([computeDashboard(tx, df, p.wc), listUsers(tx), replySpeed(tx, startOfDayInTz(df.from, tz), endOfDayExclusiveInTz(df.to, tz))]);
+    return { df, d, users, now: p.now, tz, speed };
   }, "sales:view");
 
   const one = (v?: string[]) => (v?.length === 1 ? v[0] : "");
@@ -70,6 +72,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
           {channels.map((c) => <Kpi key={c.key} c={c} sub={`${share(c.value, leadsN)} of leads`} swatch={C[c.key as keyof typeof C]} />)}
           <Kpi c={lead("needs_follow_up")} sub={`${share(lead("needs_follow_up").value, leadsN)} of leads`} alert />
         </div>
+        {speed.n > 0 && (
+          <p className="border-t border-edge px-5 py-2.5 text-sm">
+            <span className="text-muted">Time to first reply: </span>
+            <span className="font-medium tabular">{speed.median == null ? "—" : speed.median < 1 ? `${Math.round(speed.median * 60)} min` : `${speed.median.toFixed(1)} h`}</span>
+            <span className="text-muted"> typical · {Math.round((speed.in1 / speed.n) * 100)}% within 1 hour · {Math.round((speed.in4 / speed.n) * 100)}% within 4 hours · <a href="/insights" className="underline">how speed affects wins</a></span>
+          </p>
+        )}
       </section>
 
       {/* Quotes: total = sent + action needed + signed + lost; each as a share of total */}

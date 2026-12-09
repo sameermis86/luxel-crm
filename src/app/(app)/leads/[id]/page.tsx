@@ -14,10 +14,12 @@ import { Timeline } from "./timeline";
 import { EditDetails } from "./edit-details";
 import { CompleteFollowUpButton, DismissDuplicateButton, MarkSeen } from "./small-actions";
 import { PlannerButton, RestoreLeadButton } from "../planner-actions";
-import { EmailOptOutToggle, ReminderComposer, SmsOptOutToggle } from "../text-composer";
+import { EmailOptOutToggle, MessagePanel, SmsOptOutToggle } from "../text-composer";
 import { lastReminders, emailRemindersConfigured } from "@/server/email-reminders";
-import { emailEligibility, smsEligibility, textable } from "@/lib/sms";
-import { MessageSquareText } from "lucide-react";
+import { MessageSquareText, ClipboardList, CalendarDays, MapPin, ArrowRight } from "lucide-react";
+import { contactFacts, dateCheck, lastInboundEmail, messageOptions } from "@/server/playbook";
+import { nextStep, venueKey, PURPOSE_LABELS } from "@/lib/playbook";
+import { dateInTz } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -26,27 +28,36 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const tl = (["all", "activities", "changes"].includes(sp.tl ?? "") ? sp.tl : "all") as TimelineFilter;
-  const data = await withPage(async (tx) => {
+  const data = await withPage(async (tx, p) => {
     const detail = await getLeadDetail(tx, id);
-    if (!detail) return { detail: null, timeline: [], users: [], lastText: null };
-    const [timeline, users, texts] = await Promise.all([getTimeline(tx, id, tl), listUsers(tx), lastReminders(tx, [id])]);
-    return { detail, timeline, users, lastText: texts.get(id) ?? null };
+    if (!detail) return { detail: null, timeline: [], users: [], lastText: null, facts: null, inbound: null, check: null };
+    const [timeline, users, texts, facts, inbound, check] = await Promise.all([
+      getTimeline(tx, id, tl),
+      listUsers(tx),
+      lastReminders(tx, [id]),
+      contactFacts(tx, [id], p.now),
+      lastInboundEmail(tx, id),
+      detail.lead.eventDate ? dateCheck(tx, detail.lead.eventDate, id, p.settings.playbook.maxEventsPerDay) : Promise.resolve(null),
+    ]);
+    return { detail, timeline, users, lastText: texts.get(id) ?? null, facts: facts.get(id)!, inbound, check };
   }, "sales:view");
   if (!data.detail) notFound();
-  const { detail, timeline, users, lastText, page } = data;
+  const { detail, timeline, users, lastText, page, facts, inbound, check } = data;
   const { lead, owner, mergedInto, mergedChildren, followUps, duplicates } = detail;
   const readOnly = !!lead.duplicateOfId || !!lead.archivedAt;
   const openFollowUps = followUps.filter((f) => !f.f.doneAt);
   const overdue = lead.nextFollowUpAt && lead.nextFollowUpAt < page.now && !["won", "lost", "unqualified", "not_reachable"].includes(lead.status);
   const suggested = suggestNextFollowUp(lead.status, page.now, page.settings.followUps);
   const isOwner = can(page.session, "settings:manage");
-  const sms = textable(detail.lead.phoneE164) ? smsEligibility(detail.lead, page.now, { ...page.settings.sms, minDaysBetween: 0 }, lastText) : ({ ok: false, reason: "No Canadian/US mobile number" } as const);
-  // the reminder panel opens on its own when this lead is waiting on a follow-up, or when asked (?remind=1)
-  const waiting = !["won", "lost", "unqualified", "not_reachable"].includes(detail.lead.status) && (!detail.lead.nextFollowUpAt || detail.lead.nextFollowUpAt <= page.now);
-  const mail = emailRemindersConfigured()
-    ? emailEligibility({ ...detail.lead, email: detail.lead.emailNormalized }, page.now, { ...page.settings.sms, minDaysBetween: 0 }, lastText)
-    : ({ ok: false, reason: "The info@ mailbox isn't connected" } as const);
-  const remindOpen = (sms.ok || mail.ok) && can(page.session, "leads:write") && (sp.remind === "1" || waiting);
+  const today = dateInTz(page.now);
+  const step = nextStep(detail.lead, facts!, page.now, today);
+  const canWrite = can(page.session, "leads:write") && !(!!detail.lead.duplicateOfId || !!detail.lead.archivedAt);
+  const options = messageOptions(detail.lead, facts!, page.settings, page.now, emailRemindersConfigured(), inbound);
+  const canMessage = canWrite && options.some((o) => o.canText || o.canEmail);
+  const wantPurpose = (sp.msg as typeof step.purpose) ?? step.purpose;
+  // the message panel opens on its own when the next step is a message, or when asked (?msg=… / ?remind=1)
+  const remindOpen = canMessage && (!!sp.msg || sp.remind === "1" || (!!step.purpose && step.urgency === "now"));
+  const vKey = venueKey(detail.lead.venueName);
   const archiveEvent = lead.archivedAt ? [...timeline].sort((a, b) => b.e.seq - a.e.seq).find((t) => t.e.field === "archivedAt" && t.e.newValue)?.e : null;
   const archiveVia = (archiveEvent?.payload as { via?: string; entry?: string } | null) ?? null;
   const archiveWhy = !archiveEvent ? null : archiveVia?.via === "planner" ? `marked as a planner/partner (${archiveVia.entry})` : "import undone";
@@ -107,12 +118,27 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             {lead.status === "unqualified" && lead.unqualifiedReason && <p className="mt-1 text-sm text-muted">Unqualified: {lead.unqualifiedReason}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!readOnly && (sms.ok || mail.ok) && can(page.session, "leads:write") && (
-              <a href={`/leads/${lead.id}?remind=1#reminder`} className="btn"><MessageSquareText size={15} strokeWidth={1.75} aria-hidden /> Remind</a>
+            {canMessage && (
+              <a href={`/leads/${lead.id}?remind=1#reminder`} className="btn"><MessageSquareText size={15} strokeWidth={1.75} aria-hidden /> Message</a>
             )}
+            {!readOnly && <Link href={`/leads/${lead.id}/prep`} className="btn"><ClipboardList size={15} strokeWidth={1.75} aria-hidden /> Prep sheet</Link>}
             {isOwner && !readOnly && lead.email && <PlannerButton leadId={lead.id} email={lead.email} />}
           </div>
         </div>
+        {!readOnly && step.urgency !== "none" && (
+          <div className={`mt-4 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${step.urgency === "now" ? "border-bloom/30 bg-bloom-soft/60" : "border-edge bg-card"}`}>
+            <div className="min-w-0">
+              <p className="eyebrow">Next step</p>
+              <p className="mt-0.5 font-medium">{step.title}</p>
+              <p className="text-muted">{step.why}</p>
+            </div>
+            {step.href === "prep" ? (
+              <Link href={`/leads/${lead.id}/prep`} className="btn btn-sm">Open prep sheet <ArrowRight size={13} aria-hidden /></Link>
+            ) : step.purpose && canMessage && options.some((o) => o.purpose === step.purpose && (o.canText || o.canEmail)) ? (
+              <a href={`/leads/${lead.id}?msg=${step.purpose}#reminder`} className="btn-primary btn-sm">{PURPOSE_LABELS[step.purpose]} <ArrowRight size={13} aria-hidden /></a>
+            ) : null}
+          </div>
+        )}
         {!readOnly && (
           <QuickActions
             leadId={lead.id}
@@ -127,24 +153,23 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
         {!readOnly && (lead.phoneE164 || lead.email) && (
           <details id="reminder" open={remindOpen} className="card mt-4 max-w-2xl scroll-mt-20 p-4 [&[open]>summary]:mb-3">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
-              <span className="flex items-center gap-2 text-sm font-medium"><MessageSquareText size={15} strokeWidth={1.75} className="text-muted" aria-hidden /> Reminder</span>
-              <span className="text-xs text-muted">{lastText ? `Last reminded ${fmtRelative(lastText, page.now)}` : "No reminder yet"}</span>
+              <span className="flex items-center gap-2 text-sm font-medium"><MessageSquareText size={15} strokeWidth={1.75} className="text-muted" aria-hidden /> Message</span>
+              <span className="text-xs text-muted">{lastText ? `Last sent ${fmtRelative(lastText, page.now)}` : "Nothing sent yet"}</span>
             </summary>
-            {sms.ok || mail.ok ? (
-              <ReminderComposer
-                canText={sms.ok}
-                canEmail={mail.ok}
-                textLead={sms.ok && lead.phoneE164 ? { id: lead.id, firstName: lead.firstName, phoneE164: lead.phoneE164, status: lead.status, eventType: lead.eventType, eventDate: lead.eventDate, venueName: lead.venueName } : null}
-                emailLead={mail.ok && lead.emailNormalized ? { id: lead.id, email: lead.emailNormalized, firstName: lead.firstName, eventType: lead.eventType, eventDate: lead.eventDate, venueName: lead.venueName } : null}
-                sms={{ templates: page.settings.sms.templates, senderName: page.settings.sms.senderName }}
-                email={{ templates: page.settings.emailReminders.templates, signature: page.settings.emailReminders.signature }}
+            {canWrite ? (
+              <MessagePanel
+                key={wantPurpose ?? "none"}
+                options={options}
+                initial={wantPurpose}
+                textLead={lead.phoneE164 ? { id: lead.id, firstName: lead.firstName, phoneE164: lead.phoneE164, status: lead.status, eventType: lead.eventType, eventDate: lead.eventDate, venueName: lead.venueName } : null}
+                emailLead={lead.emailNormalized ? { id: lead.id, email: lead.emailNormalized, firstName: lead.firstName, eventType: lead.eventType, eventDate: lead.eventDate, venueName: lead.venueName } : null}
+                senderName={page.settings.sms.senderName}
+                signature={page.settings.emailReminders.signature}
+                reviewUrl={page.settings.playbook.reviewUrl}
+                inReplyTo={inbound?.messageId ?? null}
               />
-            ) : null}
-            {(!sms.ok || !mail.ok) && (
-              <p className="mt-2 text-xs text-muted">
-                {!sms.ok && <>Text: {sms.reason.toLowerCase()}. </>}
-                {!mail.ok && <>Email: {mail.reason.toLowerCase()}.</>}
-              </p>
+            ) : (
+              <p className="text-sm text-muted">You can view this lead but not message it.</p>
             )}
             <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-edge pt-3">
               {lead.phoneE164 && <SmsOptOutToggle leadId={lead.id} optedOut={!!lead.smsOptOutAt} />}
@@ -183,6 +208,13 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
         {/* Sidebar */}
         <aside className="space-y-4">
+          {check && <DateCheckCard c={check} status={lead.status} />}
+          {vKey && (
+            <Link href={`/venues/${encodeURIComponent(vKey)}`} className="card flex items-center justify-between gap-2 p-4 text-sm hover:border-edge-strong">
+              <span className="flex min-w-0 items-center gap-2"><MapPin size={15} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden /><span className="truncate">{lead.venueName}</span></span>
+              <span className="shrink-0 text-xs text-muted">Venue history <ArrowRight size={12} className="inline" aria-hidden /></span>
+            </Link>
+          )}
 
           <EditDetails
             readOnly={readOnly}
@@ -253,5 +285,39 @@ function Row({ k, v }: { k: string; v: string }) {
       <dt className="text-muted">{k}</dt>
       <dd className="truncate" title={v}>{v}</dd>
     </>
+  );
+}
+
+function DateCheckCard({ c, status }: { c: NonNullable<Awaited<ReturnType<typeof dateCheck>>>; status: string }) {
+  const booked = c.sameDay.filter((x) => x.kind === "booked");
+  const quotes = c.sameDay.filter((x) => x.kind === "quote");
+  const fmt = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  return (
+    <section className={`card p-4 text-sm ${c.busy && status !== "won" ? "border-amber/40" : ""}`}>
+      <h2 className="mb-2 flex items-center gap-2 text-[17px]"><CalendarDays size={16} strokeWidth={1.75} className="text-muted" aria-hidden /> {fmt(c.date)}</h2>
+      {c.busy && status !== "won" ? (
+        <p className="rounded-[var(--radius-control)] bg-amber-soft px-2.5 py-1.5 text-amber">Busy day: {booked.length} event{booked.length === 1 ? "" : "s"} already booked (limit {c.max}). Check the team and stock before quoting.</p>
+      ) : (
+        <p className="text-muted">{booked.length ? `${booked.length} other event${booked.length === 1 ? "" : "s"} booked that day.` : "Nothing else booked that day."}{quotes.length ? ` ${quotes.length} other open quote${quotes.length === 1 ? "" : "s"}.` : ""}</p>
+      )}
+      {c.sameDay.length > 0 && (
+        <ul className="mt-2 space-y-1 text-xs">
+          {c.sameDay.slice(0, 6).map((x, i) => (
+            <li key={i} className="flex justify-between gap-2">
+              <span className="truncate">{x.leadId ? <Link href={`/leads/${x.leadId}`} className="hover:underline">{x.label}</Link> : x.label}{x.venue ? <span className="text-muted"> · {x.venue}</span> : null}</span>
+              <span className={x.kind === "booked" ? "text-stem-strong" : "text-muted"}>{x.kind === "booked" ? "Booked" : "Quote"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 grid grid-cols-3 gap-1 text-center text-[11px]">
+        {c.weekend.map((d) => (
+          <div key={d.date} className={`rounded-md px-1 py-1 ${d.date === c.date ? "bg-card-2 font-medium" : ""}`}>
+            <div className="text-muted">{fmt(d.date).split(",")[0]}</div>
+            <div className="tabular">{d.booked} booked{d.quotes ? ` · ${d.quotes} quoted` : ""}</div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

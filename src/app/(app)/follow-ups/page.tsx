@@ -9,6 +9,9 @@ import { DoneButton } from "./done-button";
 import { remindableLeadIds } from "@/server/sms";
 import { emailRemindersConfigured } from "@/server/email-reminders";
 import { PageHeader } from "@/components/page-header";
+import { clientCareQueue } from "@/server/playbook";
+import { dateInTz } from "@/lib/dates";
+import { PURPOSE_LABELS } from "@/lib/playbook";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +26,10 @@ export default async function FollowUpsPage() {
       remindable,
       none,
       unassigned: can(p.session, "leads:read_all") ? await newUnassignedLeads(tx) : [],
+      care: await clientCareQueue(tx, p.now, dateInTz(p.now)),
     };
   }, "sales:view");
-  const { overdue, today, upcoming, none, unassigned, remindable, page } = data;
+  const { overdue, today, upcoming, none, unassigned, remindable, page, care } = data;
 
   return (
     <div className="space-y-6">
@@ -48,6 +52,21 @@ export default async function FollowUpsPage() {
               <li key={l.id} className="flex items-center justify-between gap-2 py-2">
                 <Link href={`/leads/${l.id}`} className="hover:underline"><span className="text-muted tabular">{l.recordId}</span> {fullName(l)}</Link>
                 <span className="flex items-center gap-2"><StatusPill status={l.status as Status} />{remindable.has(l.id) && <Link href={`/leads/${l.id}?remind=1#reminder`} className="btn btn-sm">Remind</Link>}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {care.length > 0 && (
+        <section className="card p-5">
+          <h2 className="text-xl">Client care <span className="text-sm text-muted">({care.length})</span></h2>
+          <p className="mt-1 text-xs text-muted">Booked clients: a thank-you with your review link after the event, and a note on their anniversary. Drafted for you; within 2 years of the booking (CASL).</p>
+          <ul className="mt-2 divide-y divide-edge text-sm">
+            {care.map(({ lead: l, step }) => (
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="min-w-0"><Link href={`/leads/${l.id}`} className="hover:underline"><span className="text-muted tabular">{l.recordId}</span> {fullName(l)}</Link> <span className="block text-xs text-muted">{step.why}</span></span>
+                {can(page.session, "leads:write") && step.purpose && <Link href={`/leads/${l.id}?msg=${step.purpose}#reminder`} className="btn btn-sm">{PURPOSE_LABELS[step.purpose]}</Link>}
               </li>
             ))}
           </ul>

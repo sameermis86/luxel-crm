@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine, Bell, CalendarCheck2, CalendarRange, ChevronsUpDown, Flower2, LayoutDashboard, LogOut, Menu, Plus,
-  Settings, Truck, Users, X, Handshake, type LucideIcon, Landmark, LineChart, ShieldCheck, UserCog, ScrollText, UserRound,
+  Settings, Truck, Users, X, Handshake, type LucideIcon, Landmark, LineChart, TrendingUp, ShieldCheck, FileText, MapPin, PieChart, UserCog, ScrollText, UserRound,
 } from "lucide-react";
 
 type DivisionKey = "sales" | "ops" | "floral" | "finance" | "admin";
@@ -45,6 +45,7 @@ function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSet
     return [
       { href: "/finance", label: "Contracts & revenue", icon: Landmark, exact: true },
       { href: "/finance/accounts", label: "Profit & cash", icon: LineChart },
+      { href: "/finance/forecast", label: "Forecast", icon: TrendingUp },
     ];
   if (division === "admin")
     return [
@@ -57,6 +58,9 @@ function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSet
     { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
     { href: "/leads", label: "Leads", icon: Users },
     { href: "/follow-ups", label: "My follow-ups", icon: CalendarCheck2 },
+    { href: "/quotes", label: "Quotes", icon: FileText },
+    { href: "/venues", label: "Venues & partners", icon: MapPin },
+    { href: "/insights", label: "Win/loss insights", icon: PieChart },
     { href: "/imports", label: "Import", icon: ArrowDownToLine, show: p.canImport },
   ].filter((s) => s.show !== false);
 }

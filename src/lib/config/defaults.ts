@@ -26,6 +26,8 @@ export const followUpSchema = z.object({
   freshInquiryDays: z.number().int().min(1).default(14),
   /** dashboard action queue: chase a quote with no decision after this many days */
   chaseQuoteDays: z.number().int().min(1).default(7),
+  /** new-inquiry alerts only for submissions this recent (a sync catching up on old ones stays quiet) */
+  newLeadAlertHours: z.number().min(1).default(6),
 });
 
 export const utmRuleSchema = z.object({
@@ -112,10 +114,72 @@ export const emailRemindersSchema = z.object({
   templates: z.array(emailTemplateSchema).min(1),
 });
 
+
+function DEFAULT_PLAYBOOK() {
+  return {
+    reviewUrl: "",
+    maxEventsPerDay: 3,
+    email: {
+      first_reply: [
+        { label: "Wedding", subject: "Your wedding{event_date} with Luxel Decor", body: "Hi {first_name},\n\nThank you for reaching out, and congratulations! We'd love to help with the decor and florals for your wedding{event_date}{venue}.\n\nThe best next step is a short consultation (call or a visit to our Vaughan studio) so we can hear your vision and show you ideas. Would one of these work: a weekday evening this week, or Saturday morning?\n\nIf you have a Pinterest board or a few photos you love, feel free to send them over." },
+        { label: "Event", subject: "Your {event}{event_date} with Luxel Decor", body: "Hi {first_name},\n\nThanks for getting in touch about your {event}{event_date}{venue}. We'd be glad to help.\n\nCould you share the guest count, the look you have in mind, and roughly the budget you're working with? Then we can put together ideas and a quote, or set up a quick call if that's easier." },
+      ],
+      quote_follow_up: [
+        { label: "Follow-up 1 (day 2)", subject: "Your quote from Luxel Decor", body: "Hi {first_name},\n\nI wanted to make sure the quote for your {event}{event_date} came through. Do you have any questions, or anything you'd like us to adjust? We're happy to walk you through it on a quick call." },
+        { label: "Follow-up 2 (day 7)", subject: "Ideas for your {event}{event_date}", body: "Hi {first_name},\n\nJust checking in on your {event}{event_date}{venue}. If it helps, we can put together a couple of options at different price points, or swap pieces to match your theme.\n\nWould a short call this week work?" },
+        { label: "Follow-up 3 (day 14)", subject: "Holding your date", body: "Hi {first_name},\n\nWe're still holding your date{event_date} for now, but dates in our busy season go quickly. Would you like us to keep it, or have your plans changed?\n\nEither way, just reply and let us know." },
+      ],
+      review: [
+        { label: "Thank you + review", subject: "Thank you from Luxel Decor", body: "Hi {first_name},\n\nThank you for letting us be part of your {event}{venue}. We loved creating it with you.\n\nIf you have a minute, a short Google review would mean a lot to our small team: {review_link}\n\nWe'd also love any photos you'd like to share." },
+      ],
+      anniversary: [
+        { label: "Anniversary", subject: "Happy anniversary from Luxel", body: "Hi {first_name},\n\nHappy anniversary! We still remember your {event}{venue} and hope the year has been wonderful.\n\nIf friends or family are planning something, we'd be honoured if you passed our name along." },
+      ],
+    },
+    sms: {
+      first_reply: [
+        { label: "First reply", body: "Hi {first_name}, it's {sender}. Thanks for your inquiry about your {event}{event_date}! We'd love to help. When's a good time for a quick call?" },
+      ],
+      quote_follow_up: [
+        { label: "Follow-up 1", body: "Hi {first_name}, it's {sender}. Just making sure the quote for your {event}{event_date} came through. Any questions?" },
+        { label: "Follow-up 2", body: "Hi {first_name}, it's {sender}. Happy to adjust your quote or show a couple of options. Would a quick call this week work?" },
+        { label: "Follow-up 3", body: "Hi {first_name}, it's {sender}. We're holding your date{event_date} for now. Would you like us to keep it?" },
+      ],
+      review: [{ label: "Review", body: "Hi {first_name}, it's {sender}. Thank you again for having us at your {event}! A quick Google review would mean so much: {review_link}" }],
+      anniversary: [{ label: "Anniversary", body: "Hi {first_name}, it's {sender}. Happy anniversary! Hope the year has been wonderful." }],
+    },
+  };
+}
+
+const purposeTemplates = <T extends z.ZodTypeAny>(t: T) =>
+  z.object({ first_reply: z.array(t).min(1), quote_follow_up: z.array(t).min(1), review: z.array(t).min(1), anniversary: z.array(t).min(1) });
+
+/** Drafted messages for each step of the playbook (src/lib/playbook.ts). Sent only by a person. */
+export const playbookSchema = z.object({
+  /** Google review link used by {review_link} */
+  reviewUrl: z.string().trim().max(500).default(""),
+  /** "Can we take this date?": warn when this many events are already booked that day */
+  maxEventsPerDay: z.number().int().min(1).max(50).default(3),
+  email: purposeTemplates(emailTemplateSchema),
+  sms: purposeTemplates(smsTemplateSchema),
+});
+
+/** Finance → Forecast. */
+export const forecastSchema = z.object({
+  /** Goodshuffle contract totals include sales tax: divide by (1 + this) for revenue */
+  salesTaxRate: z.number().min(0).max(0.5).default(0.13),
+  /** open quotes are weighted by the win rate of the last 12 months; this is used until 10 quotes are decided */
+  defaultWinRate: z.number().min(0).max(1).default(0.3),
+  /** months of uploaded Wave transactions used for the cost run-rate */
+  costMonths: z.number().int().min(1).max(24).default(6),
+});
+
 export const settingsSchema = z.object({
   businessHours: businessHoursSchema,
   sms: smsSchema.default(DEFAULT_SMS()),
   emailReminders: emailRemindersSchema.default(DEFAULT_EMAIL_REMINDERS()),
+  playbook: playbookSchema.default(DEFAULT_PLAYBOOK()),
+  forecast: forecastSchema.default({ salesTaxRate: 0.13, defaultWinRate: 0.3, costMonths: 6 }),
   mailbox: mailboxSchema.default({ backfillDays: 700, batchSize: 1500, followUpGraceHours: 12 }),
   setmore: setmoreSchema.default({ proposalServices: ["existing booking", "quote review"], excludeContacts: [] }),
   ops: opsSchema.default({ setupSteps: [], teardownSteps: [], keepDaysAfter: 14 }),
@@ -142,6 +206,8 @@ export const DEFAULT_SERVICE_AREA = [
 export const DEFAULT_SETTINGS: Settings = {
   sms: DEFAULT_SMS(),
   emailReminders: DEFAULT_EMAIL_REMINDERS(),
+  playbook: DEFAULT_PLAYBOOK(),
+  forecast: { salesTaxRate: 0.13, defaultWinRate: 0.3, costMonths: 6 },
   mailbox: { backfillDays: 700, batchSize: 1500, followUpGraceHours: 12 },
   setmore: { proposalServices: ["existing booking", "quote review"], excludeContacts: [] },
 
@@ -160,6 +226,7 @@ export const DEFAULT_SETTINGS: Settings = {
     digestHour: 8,
     freshInquiryDays: 14,
     chaseQuoteDays: 7,
+    newLeadAlertHours: 6,
   },
   utmRules: [
     { source: "google", medium: "cpc", result: "google_ads" },

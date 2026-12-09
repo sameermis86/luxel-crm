@@ -681,3 +681,37 @@ export const waveLedgerLines = pgTable(
   },
   (t) => [index("wave_ledger_lines_day_idx").on(t.orgId, t.day), index("wave_ledger_lines_import_idx").on(t.importId)],
 );
+
+/** What the team knows about a venue (load-in, contacts, rules), keyed by venueKey() of its name. */
+export const venueNotes = pgTable(
+  "venue_notes",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    address: text("address"),
+    contact: text("contact"),
+    loadIn: text("load_in"),
+    notes: text("notes"),
+    updatedBy: uuid("updated_by").references(() => users.id),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.key] })],
+);
+
+/** Web push subscriptions (phone / browser) for instant new-inquiry alerts. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    label: text("label"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    lastOkAt: ts("last_ok_at"),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
+);

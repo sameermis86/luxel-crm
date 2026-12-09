@@ -1,5 +1,7 @@
 "use server";
 
+import { PURPOSES, type Purpose } from "@/lib/playbook";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -477,7 +479,7 @@ export async function restoreLeadAction(leadId: string): Promise<ActionResult> {
  * due now) and, if nothing is planned next, sets the default follow-up for its stage.
  * Re-checks eligibility so an opted-out or out-of-consent lead can't be logged as texted.
  */
-export async function logTextAction(leadId: string, body: string): Promise<ActionResult> {
+export async function logTextAction(leadId: string, body: string, purpose: Purpose = "reminder"): Promise<ActionResult> {
   const session = await requireSession();
   const res = await run(async () => {
     authorize(session, "leads:write");
@@ -488,12 +490,12 @@ export async function logTextAction(leadId: string, body: string): Promise<Actio
       const s = await getSettings(tx, ctx.orgId);
       const [l] = await tx.select().from(leads).where(eq(leads.id, id));
       if (!l) throw new LeadError("Lead not found");
-      const { smsEligibility } = await import("@/lib/sms");
-      const { lastTexts } = await import("@/server/sms");
+      const p = z.enum(PURPOSES).parse(purpose);
+      const { messageEligibility } = await import("@/server/playbook");
       // the min-days gap is a guide for the queue; a person sending by hand may override it
-      const e = smsEligibility(l, new Date(), { ...s.sms, minDaysBetween: 0 }, (await lastTexts(tx, [id])).get(id) ?? null);
+      const e = messageEligibility(l, p, "text", s, new Date(), null, false);
       if (!e.ok) throw new LeadError(e.reason);
-      const { lead } = await logActivity(tx, ctx, id, { kind: "text", direction: "outbound", summary: text });
+      const { lead } = await logActivity(tx, ctx, id, { kind: "text", direction: "outbound", summary: text }, new Date(), { extraPayload: { purpose: p } });
       if (!lead.nextFollowUpAt && !["won", "lost", "unqualified", "not_reachable"].includes(lead.status)) {
         await setFollowUp(tx, ctx, id, { dueAt: suggestNextFollowUp(lead.status, new Date(), s.followUps), note: "After text reminder" });
       }
@@ -526,14 +528,14 @@ export async function setSmsOptOutAction(leadId: string, optOut: boolean): Promi
 /* ----------------------------- reminder emails (reviewed, sent by a person) ---------------------------- */
 
 /** Send the reviewed email from info@ to the lead, save a copy in Sent, log it. Never automatic. */
-export async function sendReminderEmailAction(leadId: string, subject: string, body: string): Promise<ActionResult> {
+export async function sendReminderEmailAction(leadId: string, subject: string, body: string, purpose: Purpose = "reminder", inReplyTo: string | null = null): Promise<ActionResult> {
   const session = await requireSession();
   let savedToSent = true;
   const res = await run(async () => {
     authorize(session, "leads:write");
     const v = z
-      .object({ leadId: z.string().uuid(), subject: z.string().trim().min(1, "Add a subject").max(200), body: z.string().trim().min(1, "The email is empty").max(5000) })
-      .parse({ leadId, subject, body });
+      .object({ leadId: z.string().uuid(), subject: z.string().trim().min(1, "Add a subject").max(200), body: z.string().trim().min(1, "The email is empty").max(5000), purpose: z.enum(PURPOSES), inReplyTo: z.string().max(500).nullable() })
+      .parse({ leadId, subject, body, purpose, inReplyTo });
     const { emailRemindersConfigured, sendReminderEmail, smtpTransport } = await import("@/server/email-reminders");
     if (!emailRemindersConfigured()) throw new LeadError("The info@ mailbox isn't connected (Vercel: MAILBOX_IMAP_USER / MAILBOX_IMAP_PASSWORD)");
     try {
