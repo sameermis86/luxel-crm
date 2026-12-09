@@ -46,7 +46,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const mail = emailRemindersConfigured()
     ? emailEligibility({ ...detail.lead, email: detail.lead.emailNormalized }, page.now, { ...page.settings.sms, minDaysBetween: 0 }, lastText)
     : ({ ok: false, reason: "The info@ mailbox isn't connected" } as const);
-  const remindOpen = (sms.ok || mail.ok) && (sp.remind === "1" || waiting);
+  const remindOpen = (sms.ok || mail.ok) && can(page.session, "leads:write") && (sp.remind === "1" || waiting);
   const archiveEvent = lead.archivedAt ? [...timeline].sort((a, b) => b.e.seq - a.e.seq).find((t) => t.e.field === "archivedAt" && t.e.newValue)?.e : null;
   const archiveVia = (archiveEvent?.payload as { via?: string; entry?: string } | null) ?? null;
   const archiveWhy = !archiveEvent ? null : archiveVia?.via === "planner" ? `marked as a planner/partner (${archiveVia.entry})` : "import undone";
@@ -107,7 +107,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             {lead.status === "unqualified" && lead.unqualifiedReason && <p className="mt-1 text-sm text-muted">Unqualified: {lead.unqualifiedReason}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!readOnly && (sms.ok || mail.ok) && (
+            {!readOnly && (sms.ok || mail.ok) && can(page.session, "leads:write") && (
               <a href={`/leads/${lead.id}?remind=1#reminder`} className="btn"><MessageSquareText size={15} strokeWidth={1.75} aria-hidden /> Remind</a>
             )}
             {isOwner && !readOnly && lead.email && <PlannerButton leadId={lead.id} email={lead.email} />}

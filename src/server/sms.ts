@@ -73,3 +73,21 @@ export async function reminderQueue(tx: Tx, now: Date, settings: Settings) {
   }
   return { rows, skipped };
 }
+
+/**
+ * Which of these leads can get a reminder right now (by text or email), with the same rules as the lead
+ * page's Reminder panel: CASL consent window, opt-outs, open lead, a usable number/address; no spacing rule
+ * (a person reviewing may remind sooner). Email only counts when the info@ mailbox is connected.
+ */
+export async function remindableLeadIds(tx: Tx, leadIds: string[], now: Date, settings: Settings, emailConnected: boolean): Promise<Set<string>> {
+  if (!leadIds.length) return new Set();
+  const rows = await tx.select(cols).from(leads).leftJoin(users, eq(users.id, leads.ownerId)).where(inArray(leads.id, leadIds));
+  const s = { ...settings.sms, minDaysBetween: 0 };
+  const out = new Set<string>();
+  for (const l of rows) {
+    const text = textable(l.phoneE164) && smsEligibility(l as SmsLead, now, s, null).ok;
+    const email = emailConnected && emailEligibility(l, now, s, null).ok;
+    if (text || email) out.add(l.id);
+  }
+  return out;
+}

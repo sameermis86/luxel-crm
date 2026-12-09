@@ -6,6 +6,8 @@ import { StatusPill } from "@/components/badges";
 import { fmtDate, fmtShortDateTime, fmtRelative, fullName } from "@/lib/format";
 import type { Status } from "@/db/schema";
 import { DoneButton } from "./done-button";
+import { remindableLeadIds } from "@/server/sms";
+import { emailRemindersConfigured } from "@/server/email-reminders";
 import { PageHeader } from "@/components/page-header";
 
 export const dynamic = "force-dynamic";
@@ -13,13 +15,17 @@ export const dynamic = "force-dynamic";
 export default async function FollowUpsPage() {
   const data = await withPage(async (tx, p) => {
     const f = await myFollowUps(tx, p.session.userId, p.now, p.settings.businessHours.timezone);
+    const none = await myLeadsWithoutFollowUp(tx, p.session.userId);
+    const ids = [...f.overdue, ...f.today, ...f.upcoming.slice(0, 50)].map((r) => r.leadId).concat(none.map((l) => l.id));
+    const remindable = can(p.session, "leads:write") ? await remindableLeadIds(tx, [...new Set(ids)], p.now, p.settings, emailRemindersConfigured()) : new Set<string>();
     return {
       ...f,
-      none: await myLeadsWithoutFollowUp(tx, p.session.userId),
+      remindable,
+      none,
       unassigned: can(p.session, "leads:read_all") ? await newUnassignedLeads(tx) : [],
     };
   }, "sales:view");
-  const { overdue, today, upcoming, none, unassigned, page } = data;
+  const { overdue, today, upcoming, none, unassigned, remindable, page } = data;
 
   return (
     <div className="space-y-6">
@@ -30,9 +36,9 @@ export default async function FollowUpsPage() {
         actions={<Link href="/leads?owner=me&awaiting=1" className="btn">All my leads awaiting follow-up</Link>}
       />
 
-      <Section title="Overdue" tone="bloom" rows={overdue} now={page.now} empty="Nothing overdue." />
-      <Section title="Due today" tone="ink" rows={today} now={page.now} empty="Nothing else due today." />
-      <Section title="Upcoming" tone="muted" rows={upcoming.slice(0, 50)} now={page.now} empty="Nothing scheduled." />
+      <Section title="Overdue" tone="bloom" rows={overdue} now={page.now} empty="Nothing overdue." remindable={remindable} />
+      <Section title="Due today" tone="ink" rows={today} now={page.now} empty="Nothing else due today." remindable={remindable} />
+      <Section title="Upcoming" tone="muted" rows={upcoming.slice(0, 50)} now={page.now} empty="Nothing scheduled." remindable={remindable} />
 
       {none.length > 0 && (
         <section className="card p-5">
@@ -41,7 +47,7 @@ export default async function FollowUpsPage() {
             {none.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-2 py-2">
                 <Link href={`/leads/${l.id}`} className="hover:underline"><span className="text-muted tabular">{l.recordId}</span> {fullName(l)}</Link>
-                <span className="flex items-center gap-2"><StatusPill status={l.status as Status} /><Link href={`/leads/${l.id}?remind=1#reminder`} className="btn btn-sm">Remind</Link></span>
+                <span className="flex items-center gap-2"><StatusPill status={l.status as Status} />{remindable.has(l.id) && <Link href={`/leads/${l.id}?remind=1#reminder`} className="btn btn-sm">Remind</Link>}</span>
               </li>
             ))}
           </ul>
@@ -65,7 +71,7 @@ export default async function FollowUpsPage() {
   );
 }
 
-function Section({ title, tone, rows, now, empty }: { title: string; tone: "bloom" | "ink" | "muted"; rows: FollowUpRow[]; now: Date; empty: string }) {
+function Section({ title, tone, rows, now, empty, remindable }: { title: string; tone: "bloom" | "ink" | "muted"; rows: FollowUpRow[]; now: Date; empty: string; remindable: Set<string> }) {
   const color = tone === "bloom" ? "text-bloom" : tone === "ink" ? "text-ink" : "text-muted";
   return (
     <section className={`card p-4 ${tone === "bloom" && rows.length ? "border-bloom/40" : ""}`}>
@@ -89,7 +95,7 @@ function Section({ title, tone, rows, now, empty }: { title: string; tone: "bloo
                 <span className={`tabular ${tone === "bloom" ? "font-medium text-bloom" : ""}`} title={fmtShortDateTime(r.dueAt)}>
                   {fmtShortDateTime(r.dueAt)} <span className="text-xs text-muted">({fmtRelative(r.dueAt, now)})</span>
                 </span>
-                <Link href={`/leads/${r.leadId}?remind=1#reminder`} className="btn btn-sm" title="Text or email a reminder from the lead">Remind</Link>
+                {remindable.has(r.leadId) && <Link href={`/leads/${r.leadId}?remind=1#reminder`} className="btn btn-sm" title="Text or email a reminder from the lead">Remind</Link>}
                 <DoneButton followUpId={r.id} leadId={r.leadId} />
               </div>
             </li>

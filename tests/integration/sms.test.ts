@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { withCtx, closeDb } from "@/db/client";
 import { leads } from "@/db/schema";
 import { createLead, logActivity, updateLead } from "@/server/leads/service";
-import { reminderQueue as textQueue, lastTexts } from "@/server/sms";
+import { reminderQueue as textQueue, lastTexts, remindableLeadIds } from "@/server/sms";
 import { getSettings } from "@/server/settings";
 import { freshOrg } from "../helpers";
 
@@ -43,5 +43,15 @@ describe("text reminders", () => {
     expect((await withCtx(env.sys, (tx) => textQueue(tx, later, settings))).rows.map((r) => r.id)).toEqual([fresh]);
     await withCtx(env.sys, (tx) => updateLead(tx, env.sys, fresh, { smsOptOutAt: NOW }));
     expect((await withCtx(env.sys, (tx) => textQueue(tx, later, settings))).rows).toEqual([]);
+  });
+
+  it("Remind buttons only for leads that can get a reminder (same rules as the lead page)", async () => {
+    const settings = await withCtx(env.sys, (tx) => getSettings(tx, env.orgId));
+    const ok = await withCtx(env.sys, (tx) => remindableLeadIds(tx, [fresh, old, noPhone], NOW, settings, false));
+    // fresh opted out of texts in the test above; old is outside the 6-month window; noPhone has nothing to text or email
+    expect([...ok]).toEqual([]);
+    const okEmail = (await withCtx(env.sys, (tx) => createLead(tx, env.sys, { firstName: "Mail", lastName: "Only", email: "mail@x.com", eventType: "wedding" }))).id;
+    expect([...(await withCtx(env.sys, (tx) => remindableLeadIds(tx, [okEmail], NOW, settings, true)))]).toEqual([okEmail]);
+    expect([...(await withCtx(env.sys, (tx) => remindableLeadIds(tx, [okEmail], NOW, settings, false)))]).toEqual([]); // mailbox not connected
   });
 });
