@@ -56,7 +56,8 @@ describe("helpers", () => {
   });
   it("venueKey groups spellings of the same venue", () => {
     expect(venueKey("The Royal Ambassador Banquet Hall")).toBe(venueKey("Royal Ambassador"));
-    expect(venueKey("Paradise Banquet & Convention Centre")).toBe("paradise convention");
+    expect(venueKey("Paradise Banquet & Convention Centre")).toBe("paradise");
+    expect(venueKey("Paradise Banquet & Convetion center")).toBe(venueKey("Paradise Banquet Hall"));
     expect(venueKey("Hall")).toBeNull();
     expect(venueKey(null)).toBeNull();
   });

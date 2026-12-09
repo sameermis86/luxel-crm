@@ -150,6 +150,8 @@ export function venueKey(name: string | null | undefined): string | null {
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9 ]+/g, " ")
     .split(/\s+/)
+    // "convention" and its usual misspellings ("convetion", "convension")
+    .filter((w) => !/^conv[a-z]*ion$/.test(w))
     .filter((w) => w && !["the", "banquet", "hall", "halls", "event", "events", "centre", "center", "venue", "inc", "ltd", "and"].includes(w))
     .join(" ")
     .trim();
