@@ -16,7 +16,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
   return (
     <main className="flex min-h-dvh items-center justify-center bg-paper px-4">
       <div className="w-full max-w-[380px]">
-        <div className="mb-8"><Logo /></div>
+        <div className="mb-8"><Logo height={96} /></div>
         <h1 className="text-[28px]">Enter your code</h1>
         <p className="mt-2 text-sm text-muted">Open your authenticator app and enter the 6-digit code for Luxel.</p>
         <VerifyForm url={process.env.NEXT_PUBLIC_SUPABASE_URL!} anonKey={process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!} next={next} />

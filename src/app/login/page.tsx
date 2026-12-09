@@ -36,11 +36,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {/* brand panel */}
       <section className="relative hidden overflow-hidden bg-ink text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16" aria-hidden>
         <Botanical />
-        <span className="relative inline-flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-[9px] bg-white/10 ring-1 ring-white/15">
-            <svg width="20" height="20" viewBox="0 0 32 32"><path d="M12 7.5v17h9.5" fill="none" stroke="#f5f3ee" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /><path d="M12.2 15.2c2.6-3.6 6.4-4.4 8.6-3.6-.6 3.3-4.4 5.8-8.6 3.6Z" fill="#8aa890" /><circle cx="22.6" cy="24.5" r="2.3" fill="#bc5468" /></svg>
-          </span>
-          <span className="font-display text-xl tracking-[-0.02em]">Luxel</span>
+        <span className="relative inline-flex self-start rounded-2xl bg-paper px-6 py-4 shadow-lg ring-1 ring-white/10">
+          <Logo height={128} />
         </span>
         <div className="relative max-w-md">
           <p className="eyebrow text-white/50">Luxel Decor &amp; Flowers · Vaughan</p>
@@ -49,7 +46,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             One back office for the studio: leads from the website and Goodshuffle, pull sheets and teardown for signed events, and floral orders next.
           </p>
           <ul className="mt-8 flex flex-wrap gap-2 text-xs text-white/70">
-            {["Sales & CRM", "Fulfillment & Ops", "Floral orders"].map((d) => (
+            {["Sales & CRM", "Fulfillment & Ops", "Finance", "Floral orders"].map((d) => (
               <li key={d} className="rounded-full border border-white/15 px-3 py-1">{d}</li>
             ))}
           </ul>
@@ -59,7 +56,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {/* sign in */}
       <section className="flex items-center justify-center px-6 py-12 sm:px-10">
         <div className="w-full max-w-[380px]">
-          <div className="mb-10 lg:hidden"><Logo /></div>
+          <div className="mb-8 lg:hidden"><Logo height={110} /></div>
           <h2 className="text-[30px]">Welcome back</h2>
           <p className="mt-2 text-[15px] text-muted">Sign in to the studio back office.</p>
           {reason && <p className="mt-4 rounded-lg border border-amber/30 bg-amber-soft px-3 py-2 text-sm text-ink/80" role="status">{reason}</p>}

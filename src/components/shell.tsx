@@ -59,19 +59,18 @@ function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSet
 
 const isActive = (path: string, s: Section) => (s.exact ? path === s.href : path === s.href || path.startsWith(s.href + "/"));
 
-export function Logo({ size = 28 }: { size?: number }) {
+/** The Luxel Decor & Flowers logo (floral wreath). `height` in px; width follows (about 1.22 × height). */
+export function Logo({ height = 64, className = "" }: { height?: number; className?: string }) {
   return (
-    <span className="inline-flex items-center gap-2.5">
-      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="shrink-0">
-        <rect width="32" height="32" rx="9" fill="#17201c" />
-        {/* a cut stem with one leaf, the "L" of Luxel */}
-        <path d="M12 7.5v17h9.5" fill="none" stroke="#f5f3ee" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M12.2 15.2c2.6-3.6 6.4-4.4 8.6-3.6-.6 3.3-4.4 5.8-8.6 3.6Z" fill="#8aa890" />
-        <circle cx="22.6" cy="24.5" r="2.1" fill="#bc5468" />
-      </svg>
-      <span className="font-display leading-none tracking-[-0.02em]" style={{ fontSize: Math.round(size * 0.7) }}>Luxel</span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/brand/luxel-logo.png" alt="Luxel Decor & Flowers" height={height} width={Math.round(height * 1.22)} className={`h-auto select-none ${className}`} style={{ height, width: "auto" }} draggable={false} />
   );
+}
+
+/** Just the rose from the logo, for small places (footer, favicon). */
+export function LogoMark({ size = 20 }: { size?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/brand/luxel-mark.png" alt="" aria-hidden width={size} height={size} style={{ width: size, height: size }} draggable={false} />;
 }
 
 function Initials({ name }: { name: string }) {
@@ -88,9 +87,9 @@ function NavPanel(props: Omit<ShellProps, "children"> & { onNavigate?: () => voi
   const [switcher, setSwitcher] = useState(false);
   return (
     <div className="flex h-full flex-col">
-      <div className="px-4 pt-5 pb-4">
+      <div className="px-4 pt-3 pb-2">
         <Link href="/" onClick={props.onNavigate} className="inline-flex rounded-md" aria-label="Luxel home">
-          <Logo />
+          <Logo height={92} />
         </Link>
       </div>
 
@@ -254,7 +253,7 @@ export function Shell(props: ShellProps) {
         <button type="button" className="btn-ghost -ml-2 h-9 w-9 px-0" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}>
           <Menu size={20} strokeWidth={1.75} />
         </button>
-        <Link href="/" aria-label="Luxel home"><Logo size={26} /></Link>
+        <Link href="/" aria-label="Luxel home"><Logo height={46} /></Link>
         <span className="truncate text-sm text-muted">/ {section?.label ?? division.label}</span>
         <span className="flex-1" />
         {division.key === "sales" && ["edit", "manage"].includes(props.access.sales) && (
@@ -279,7 +278,7 @@ export function Shell(props: ShellProps) {
       <main id="main" className="mx-auto w-full max-w-[1320px] min-w-0 overflow-x-clip px-4 pt-6 pb-10 sm:px-6 lg:px-10 lg:pt-9">
         {props.children}
         <footer className="mt-16 flex flex-col gap-2 border-t border-edge pt-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between print:hidden">
-          <span className="inline-flex items-center gap-2"><Logo size={18} /><span className="text-faint">·</span> Decor &amp; Flowers, Vaughan, Ontario</span>
+          <span className="inline-flex items-center gap-2"><LogoMark size={20} /> Luxel Decor &amp; Flowers <span className="text-faint">·</span> Vaughan, Ontario</span>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-1">
             {props.access.sales !== "none" && <Link href="/" className="hover:text-ink">Sales &amp; CRM</Link>}
             {props.access.ops !== "none" && <Link href="/ops" className="hover:text-ink">Fulfillment &amp; Ops</Link>}
