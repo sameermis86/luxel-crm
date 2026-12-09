@@ -10,6 +10,8 @@ import { and, eq } from "drizzle-orm";
 import { integrationState } from "@/db/schema";
 import { dateInTz } from "@/lib/dates";
 import { runNightly } from "@/server/jobs";
+import { buildWeeklySummary, sendWeeklySummary, weeklySummaryTiming } from "@/server/reports/weekly-summary-job";
+import { emailRemindersConfigured, smtpTransport } from "@/server/email-reminders";
 import { applyPastReplies, imapClient, mailboxConfigured, runMailboxSync } from "@/server/integrations/mailbox";
 import { inspectWaveSchema, runWaveSync, waveConfigured, waveGraphqlClient } from "@/server/integrations/wave";
 
@@ -49,6 +51,12 @@ async function handle(req: NextRequest) {
   // ?inspect=wave: what Wave's API offers (schema names only, no data)
   if (req.nextUrl.searchParams.get("inspect") === "wave" && waveConfigured()) {
     return NextResponse.json({ ok: true, wave: await inspectWaveSchema(process.env.WAVE_ACCESS_TOKEN!.trim()) });
+  }
+  // ?preview=weekly-summary: the Monday summary text, without sending anything
+  if (req.nextUrl.searchParams.get("preview") === "weekly-summary") {
+    const week = req.nextUrl.searchParams.get("week") ?? weeklySummaryTiming().weekStart;
+    const { subject, text } = await buildWeeklySummary(orgId, week);
+    return NextResponse.json({ ok: true, subject, text });
   }
   // ?mailbox=apply-replies: one-off, leads still New that already emailed us become Contacted
   if (req.nextUrl.searchParams.get("mailbox") === "apply-replies") {
@@ -139,6 +147,16 @@ async function handle(req: NextRequest) {
       console.error("[cron] mailbox sync failed", e);
       out.mailbox = { error: (e as Error).message };
       failed = true;
+    }
+  }
+  // Monday from 8:00 Toronto: weekly sales summary to the two owners (once per week; ?only=weekly-summary&force=1 resends)
+  if ((step("weekly-summary") || only === "weekly-summary") && emailRemindersConfigured()) {
+    try {
+      const r = await sendWeeklySummary(orgId, await smtpTransport(), { force: only === "weekly-summary" && req.nextUrl.searchParams.get("force") === "1" });
+      if (r.sent) out.weeklySummary = r;
+    } catch (e) {
+      console.error("[cron] weekly summary failed", e);
+      out.weeklySummary = { error: (e as Error).message };
     }
   }
   // once a day: duplicate scan across all leads (flags same email/phone, same name + date + venue, …)
