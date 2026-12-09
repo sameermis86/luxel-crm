@@ -41,7 +41,7 @@ export default async function FollowUpsPage() {
             {none.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-2 py-2">
                 <Link href={`/leads/${l.id}`} className="hover:underline"><span className="text-muted tabular">{l.recordId}</span> {fullName(l)}</Link>
-                <span className="flex items-center gap-2"><StatusPill status={l.status as Status} /></span>
+                <span className="flex items-center gap-2"><StatusPill status={l.status as Status} /><Link href={`/leads/${l.id}?remind=1#reminder`} className="btn btn-sm">Remind</Link></span>
               </li>
             ))}
           </ul>
@@ -89,6 +89,7 @@ function Section({ title, tone, rows, now, empty }: { title: string; tone: "bloo
                 <span className={`tabular ${tone === "bloom" ? "font-medium text-bloom" : ""}`} title={fmtShortDateTime(r.dueAt)}>
                   {fmtShortDateTime(r.dueAt)} <span className="text-xs text-muted">({fmtRelative(r.dueAt, now)})</span>
                 </span>
+                <Link href={`/leads/${r.leadId}?remind=1#reminder`} className="btn btn-sm" title="Text or email a reminder from the lead">Remind</Link>
                 <DoneButton followUpId={r.id} leadId={r.leadId} />
               </div>
             </li>

@@ -3,7 +3,10 @@
 The office number is a Fido iPhone. iOS doesn't let apps send texts in the background, so texts go out
 one tap at a time from the phone's own Messages app, from the office number, at no cost.
 
-- **Texts to send** (`/texts`): leads waiting on a follow-up that may be texted now, most overdue first.
+- **On each lead** (no separate page): the lead's **Reminder** panel (Text | Email) opens by itself when the lead
+  is waiting on a follow-up and may be reminded; **Remind** at the top of the lead, and **Remind** next to each item
+  on My follow-ups, open it (`/leads/<id>?remind=1#reminder`). `/reminders` and `/texts` forward to My follow-ups.
+- Per lead:
   Pick a template, adjust, **Open in Messages** (an `sms:` link fills in the number and text), send, then
   **Mark as sent**, which logs a `text_logged` event (timeline "Text sent from the office phone"): counts as
   contact (New → Contacted), closes follow-ups due now, and sets the next follow-up if none.
@@ -20,7 +23,7 @@ on the Mac and send from the iPhone's number too.
 
 # Reminder emails (reviewed, sent from info@)
 
-Same page (**Reminders**, `/reminders`; `/texts` redirects) and the lead page **Reminder** panel have an **Email** tab.
+The lead page **Reminder** panel has an **Email** tab.
 Pick a template, edit subject and text, click **Send email** (with a confirm). Never automatic.
 
 - Sent over SMTP with the mailbox login (`MAILBOX_IMAP_USER` / `MAILBOX_IMAP_PASSWORD`; host `MAILBOX_SMTP_HOST` or the IMAP

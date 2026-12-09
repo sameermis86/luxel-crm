@@ -41,9 +41,12 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const suggested = suggestNextFollowUp(lead.status, page.now, page.settings.followUps);
   const isOwner = can(page.session, "settings:manage");
   const sms = textable(detail.lead.phoneE164) ? smsEligibility(detail.lead, page.now, { ...page.settings.sms, minDaysBetween: 0 }, lastText) : ({ ok: false, reason: "No Canadian/US mobile number" } as const);
+  // the reminder panel opens on its own when this lead is waiting on a follow-up, or when asked (?remind=1)
+  const waiting = !["won", "lost", "unqualified", "not_reachable"].includes(detail.lead.status) && (!detail.lead.nextFollowUpAt || detail.lead.nextFollowUpAt <= page.now);
   const mail = emailRemindersConfigured()
     ? emailEligibility({ ...detail.lead, email: detail.lead.emailNormalized }, page.now, { ...page.settings.sms, minDaysBetween: 0 }, lastText)
     : ({ ok: false, reason: "The info@ mailbox isn't connected" } as const);
+  const remindOpen = (sms.ok || mail.ok) && (sp.remind === "1" || waiting);
   const archiveEvent = lead.archivedAt ? [...timeline].sort((a, b) => b.e.seq - a.e.seq).find((t) => t.e.field === "archivedAt" && t.e.newValue)?.e : null;
   const archiveVia = (archiveEvent?.payload as { via?: string; entry?: string } | null) ?? null;
   const archiveWhy = !archiveEvent ? null : archiveVia?.via === "planner" ? `marked as a planner/partner (${archiveVia.entry})` : "import undone";
@@ -103,7 +106,12 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             {lead.status === "lost" && lead.lostReason && <p className="mt-1 text-sm text-muted">Lost: {LOST_REASON_LABELS[lead.lostReason]}{lead.lostReasonDetail ? `: ${lead.lostReasonDetail}` : ""}</p>}
             {lead.status === "unqualified" && lead.unqualifiedReason && <p className="mt-1 text-sm text-muted">Unqualified: {lead.unqualifiedReason}</p>}
           </div>
-          {isOwner && !readOnly && lead.email && <PlannerButton leadId={lead.id} email={lead.email} />}
+          <div className="flex flex-wrap items-center gap-2">
+            {!readOnly && (sms.ok || mail.ok) && (
+              <a href={`/leads/${lead.id}?remind=1#reminder`} className="btn"><MessageSquareText size={15} strokeWidth={1.75} aria-hidden /> Remind</a>
+            )}
+            {isOwner && !readOnly && lead.email && <PlannerButton leadId={lead.id} email={lead.email} />}
+          </div>
         </div>
         {!readOnly && (
           <QuickActions
@@ -117,7 +125,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           />
         )}
         {!readOnly && (lead.phoneE164 || lead.email) && (
-          <details className="card mt-4 max-w-2xl p-4 [&[open]>summary]:mb-3">
+          <details id="reminder" open={remindOpen} className="card mt-4 max-w-2xl scroll-mt-20 p-4 [&[open]>summary]:mb-3">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
               <span className="flex items-center gap-2 text-sm font-medium"><MessageSquareText size={15} strokeWidth={1.75} className="text-muted" aria-hidden /> Reminder</span>
               <span className="text-xs text-muted">{lastText ? `Last reminded ${fmtRelative(lastText, page.now)}` : "No reminder yet"}</span>

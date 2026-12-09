@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine, Bell, CalendarCheck2, CalendarRange, ChevronsUpDown, Flower2, LayoutDashboard, LogOut, Menu, Plus,
   Settings, Truck, Users, X, Handshake, type LucideIcon, Landmark, ShieldCheck, UserCog, ScrollText, UserRound,
-  MessageSquareText,
 } from "lucide-react";
 
 type DivisionKey = "sales" | "ops" | "floral" | "finance" | "admin";
@@ -54,7 +53,6 @@ function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSet
     { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
     { href: "/leads", label: "Leads", icon: Users },
     { href: "/follow-ups", label: "My follow-ups", icon: CalendarCheck2 },
-    { href: "/reminders", label: "Reminders", icon: MessageSquareText },
     { href: "/imports", label: "Import", icon: ArrowDownToLine, show: p.canImport },
   ].filter((s) => s.show !== false);
 }

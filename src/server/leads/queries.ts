@@ -26,7 +26,7 @@ export const listColumns = {
   proposalSentAt: leads.proposalSentAt,
   lastContactedAt: leads.lastContactedAt,
   /** next confirmed consultation booked in Setmore (null when none) */
-  nextConsultAt: sql<string | null>`(select min(a.starts_at) from appointments a where a.lead_id = ${leads.id} and a.status = 'confirmed' and a.starts_at >= now())`,
+  nextConsultAt: sql<string | null>`(select min(a.starts_at) from appointments a where a.lead_id = ${leads.id} and a.status = 'confirmed' and a.starts_at >= now())`, // replaced per query with the list's "now" (nextConsultSql)
   createdAt: leads.createdAt,
   returningInquiry: leads.returningInquiry,
   duplicateOfId: leads.duplicateOfId,
@@ -44,13 +44,17 @@ export async function countLeads(tx: Tx, filter: LeadFilter, wc: WhereContext, e
   return r.n;
 }
 
+/** Next confirmed consultation from `now` (the same "now" the consult filter uses). */
+export const nextConsultSql = (now: Date) =>
+  sql<string | null>`(select min(a.starts_at) from appointments a where a.lead_id = ${leads.id} and a.status = 'confirmed' and a.starts_at >= ${now.toISOString()}::timestamptz)`;
+
 export async function listLeads(tx: Tx, filter: LeadFilter, wc: WhereContext, p: ListParams) {
   const where = leadWhere(filter, wc);
   const col = SORTABLE[p.sort];
   const order = p.dir === "asc" ? sql`${col} asc nulls last` : sql`${col} desc nulls last`;
   const [rows, total] = await Promise.all([
     tx
-      .select(listColumns)
+      .select({ ...listColumns, nextConsultAt: nextConsultSql(wc.now) })
       .from(leads)
       .leftJoin(users, eq(users.id, leads.ownerId))
       .where(where)
