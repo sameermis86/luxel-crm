@@ -2,6 +2,7 @@ import { and, desc, gte, isNull, lt, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { leads, users } from "@/db/schema";
 import { budgetBucket, nextQuoteStepAt, quoteStepDue, QUOTE_STEPS, speedBucket, venueKey } from "@/lib/playbook";
+import { venueResolver } from "./venues";
 import { contactFacts } from "./playbook";
 
 const live = and(isNull(leads.duplicateOfId), isNull(leads.archivedAt));
@@ -76,9 +77,11 @@ export async function winLoss(tx: Tx, from: Date, to: Date) {
       .sort((a, b) => b.won + b.lost - (a.won + a.lost));
   };
   const venueNames = new Map<string, string>();
+  const { keyOf } = await venueResolver(tx);
   for (const r of rows) {
-    const k = venueKey(r.venueName);
-    if (k && !venueNames.has(k)) venueNames.set(k, r.venueName!);
+    const k = keyOf(r.venueName);
+    // label: a name that is the venue's own (not one merged into it), else the first seen
+    if (k && (!venueNames.has(k) || (venueKey(r.venueName) === k && venueKey(venueNames.get(k)) !== k))) venueNames.set(k, r.venueName!);
   }
   const won = rows.filter((r) => r.status === "won").length;
   const lost = rows.length - won;
@@ -90,7 +93,7 @@ export async function winLoss(tx: Tx, from: Date, to: Date) {
     total: { won, lost, rate: rows.length ? won / rows.length : null },
     quoted: { won: quotedWon, lost: quotedRows.length - quotedWon, rate: quotedRows.length ? quotedWon / quotedRows.length : null },
     bySource: group((r) => r.source),
-    byVenue: group((r) => venueKey(r.venueName), 2).slice(0, 12).map((g) => ({ ...g, label: venueNames.get(g.key) ?? g.key })),
+    byVenue: group((r) => keyOf(r.venueName), 2).slice(0, 12).map((g) => ({ ...g, label: venueNames.get(g.key) ?? g.key })),
     byBudget: inOrder(group((r) => budgetBucket(r.budget)), ["Under $3k", "$3k–7.5k", "$7.5k–15k", "$15k+", "Not known"]),
     byType: group((r) => r.eventType),
     bySpeed: inOrder(group((r) => speedBucket(r.createdAt, r.firstReplyAt)), ["Within 1 hour", "1–4 hours", "4–24 hours", "Over a day", "No reply logged"]),

@@ -682,6 +682,20 @@ export const waveLedgerLines = pgTable(
   (t) => [index("wave_ledger_lines_day_idx").on(t.orgId, t.day), index("wave_ledger_lines_import_idx").on(t.importId)],
 );
 
+/** Venues the team merged by hand: every name grouped under from_key counts as into_key. Undo deletes the row. */
+export const venueMerges = pgTable(
+  "venue_merges",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    fromKey: text("from_key").notNull(),
+    intoKey: text("into_key").notNull(),
+    fromName: text("from_name").notNull(),
+    mergedBy: uuid("merged_by").references(() => users.id),
+    mergedAt: ts("merged_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.fromKey] }), index("venue_merges_into_idx").on(t.orgId, t.intoKey)],
+);
+
 /** What the team knows about a venue (load-in, contacts, rules), keyed by venueKey() of its name. */
 export const venueNotes = pgTable(
   "venue_notes",

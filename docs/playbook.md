@@ -72,7 +72,11 @@ booked ≥ `playbook.maxEventsPerDay` (default 3). Shown on the lead page, the p
 ## Venues & partners (`/venues`)
 
 Every venue we've had an inquiry for, grouped by `venueKey()` (drops "the", "banquet hall", "centre" etc.), with
-win rate, upcoming and past events, and team notes (load-in, contact; `venue_notes`, audited). Partners: referral
+win rate, upcoming and past events, and team notes (load-in, contact; `venue_notes`, audited).
+Names `venueKey()` can't join (same place, different name) are merged by hand on the venue page: `venue_merges`
+maps one key into another (chains follow through, loops are refused), leads themselves are not changed, notes
+move over when the target has none, and Undo deletes the merge. Audited as venue.merged / venue.unmerged.
+Everything that groups by venue uses `venueResolver()` (list, venue page, win/loss, prep sheet). Partners: referral
 sources by leads and bookings.
 
 ## Prep sheet (`/leads/[id]/prep`)

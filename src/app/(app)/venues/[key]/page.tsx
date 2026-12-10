@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { withPage } from "@/server/page";
 import { can } from "@/server/auth";
-import { venueDetail } from "@/server/venues";
+import { venueDetail, venueList } from "@/server/venues";
+import { dateInTz } from "@/lib/dates";
 import { StatusPill } from "@/components/badges";
 import { fmtDate, fmtMoney, fullName } from "@/lib/format";
 import { VenueNotesForm } from "./notes-form";
+import { VenueMerge } from "./merge-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Venue" };
@@ -14,8 +16,12 @@ export const metadata = { title: "Venue" };
 export default async function VenuePage({ params }: { params: Promise<{ key: string }> }) {
   const key = decodeURIComponent((await params).key);
   if (key.length > 200) notFound();
-  const { v, page } = await withPage(async (tx) => ({ v: await venueDetail(tx, key) }), "sales:view");
+  const { v, all, page } = await withPage(async (tx, p) => ({ v: await venueDetail(tx, key), all: await venueList(tx, dateInTz(p.now)) }), "sales:view");
   if (!v) notFound();
+  // a venue that was merged away opens the venue it now belongs to
+  if (v.key !== key) redirect(`/venues/${encodeURIComponent(v.key)}`);
+  const canEdit = can(page.session, "leads:write");
+  const options = all.filter((o) => o.key !== v.key).sort((a, b) => a.name.localeCompare(b.name)).map((o) => ({ key: o.key, name: o.name, inquiries: o.inquiries }));
   const won = v.leads.filter((l) => l.status === "won");
   const decided = v.leads.filter((l) => l.status === "won" || l.status === "lost").length;
   return (
@@ -57,15 +63,22 @@ export default async function VenuePage({ params }: { params: Promise<{ key: str
             </section>
           )}
         </div>
+        <div className="space-y-6">
         <section className="card p-5">
           <h2 className="mb-3 text-[17px]">Team notes</h2>
           <VenueNotesForm
             venueKey={v.key}
-            canEdit={can(page.session, "leads:write")}
+            canEdit={canEdit}
             initial={{ name: v.name, address: v.note?.address ?? null, contact: v.note?.contact ?? null, loadIn: v.note?.loadIn ?? null, notes: v.note?.notes ?? null }}
           />
           {v.note && <p className="hint mt-3">Updated {v.note.updatedAt.toLocaleDateString("en-CA", { timeZone: "America/Toronto", dateStyle: "medium" })}</p>}
         </section>
+        <section className="card p-5">
+          <h2 className="mb-1 text-[17px]">Merge venues</h2>
+          <p className="hint mb-3">Same place under another name? Merge it here so its leads and history count as one venue.</p>
+          <VenueMerge venueKey={v.key} venueName={v.name} options={options} merged={v.merged} canEdit={canEdit} />
+        </section>
+        </div>
       </div>
     </div>
   );

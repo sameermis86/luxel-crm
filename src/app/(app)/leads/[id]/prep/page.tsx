@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { withPage } from "@/server/page";
-import { appointments, leads, venueNotes } from "@/db/schema";
+import { appointments, leads } from "@/db/schema";
 import { getTimeline } from "@/server/leads/queries";
 import { dateCheck } from "@/server/playbook";
 import { venueDetail } from "@/server/venues";
@@ -51,7 +51,7 @@ export default async function PrepPage({ params }: { params: Promise<{ id: strin
     const timeline = (await getTimeline(tx, id, "activities")).slice(-12).reverse();
     const vKey = venueKey(lead.venueName);
     const venue = vKey ? await venueDetail(tx, vKey) : null;
-    const [note] = vKey ? await tx.select().from(venueNotes).where(eq(venueNotes.key, vKey)) : [];
+    const note = venue?.note;
     const check = lead.eventDate ? await dateCheck(tx, lead.eventDate, id, p.settings.playbook.maxEventsPerDay) : null;
     return { lead, consult: consult ?? null, timeline, venue, note: note ?? null, check };
   }, "sales:view");
