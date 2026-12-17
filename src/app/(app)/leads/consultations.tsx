@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import type { Status } from "@/db/schema";
 import { StatusPill } from "@/components/badges";
 import { STATUS_LABELS } from "@/lib/status";
-import { addLeadFromAppointmentAction, applyConsultStatusesAction } from "./actions";
+import { addLeadFromAppointmentAction, applyConsultStatusesAction, syncSetmoreNowAction } from "./actions";
 import { PlannerButton } from "./planner-actions";
 
 export interface ConsultRow {
@@ -74,9 +74,12 @@ export function ConsultationsPanel({ data }: { data: ConsultPanelData }) {
                 />
                 <List title="Met in the last 14 days" empty="No consultations in the last 14 days." rows={data.recent} isOwner={data.isOwner} />
               </div>
-              <p className="border-t border-edge px-4 py-2 text-[11px] text-muted">
-                Synced {data.lastRunAt ? new Date(data.lastRunAt).toLocaleString("en-CA", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "not yet"} · bookings move lead statuses forward automatically on each sync
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-4 py-2">
+                <p className="text-[11px] text-muted">
+                  Synced {data.lastRunAt ? new Date(data.lastRunAt).toLocaleString("en-CA", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "not yet"} · bookings move lead statuses forward automatically on each sync
+                </p>
+                {data.isOwner && <SyncNow />}
+              </div>
             </>
           )}
         </div>
@@ -241,5 +244,31 @@ function StatusPlan({ plan, onDone }: { plan: NonNullable<ConsultPanelData["stat
         <p className="hint">Forward only: a past booking means Consult held, one still ahead means Consult scheduled. Won, lost, unqualified and on-hold leads are left alone, and cancelled bookings don&apos;t count.</p>
       </details>
     </div>
+  );
+}
+
+/** Owners: run the Setmore sync now instead of waiting for the morning run (e.g. after replacing the API token). */
+function SyncNow() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <span className="flex items-center gap-2">
+      {msg && <span role="status" className={`text-xs ${msg.ok ? "text-stem-strong" : "text-bloom"}`}>{msg.text}</span>}
+      <button
+        type="button"
+        className="btn btn-sm"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const r = await syncSetmoreNowAction();
+            setMsg(r.ok ? { ok: true, text: r.message ?? "Synced" } : { ok: false, text: r.error });
+            router.refresh();
+          })
+        }
+      >
+        {pending ? "Syncing…" : "Sync now"}
+      </button>
+    </span>
   );
 }

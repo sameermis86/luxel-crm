@@ -424,6 +424,29 @@ export async function applyConsultStatusesAction(): Promise<ActionResult> {
   };
 }
 
+/** Owners: run the Setmore sync now (same steps as the daily cron), e.g. right after replacing the API token. */
+export async function syncSetmoreNowAction(): Promise<ActionResult> {
+  const session = await requireSession();
+  let out = { fetched: 0, created: 0, linkedByName: 0 };
+  const res = await run(async () => {
+    authorize(session, "settings:manage");
+    const { applyBookings, runSetmoreSync, setmoreConfigured, setmoreRestClient } = await import("@/server/integrations/setmore");
+    const { systemCtx } = await import("@/db/client");
+    if (!setmoreConfigured()) throw new LeadError("Setmore isn't connected (SETMORE_REFRESH_TOKEN missing)");
+    try {
+      const sm = await runSetmoreSync(session.orgId, setmoreRestClient(process.env.SETMORE_REFRESH_TOKEN!.trim()));
+      const b = await applyBookings(systemCtx(session.orgId));
+      out = { fetched: sm.fetched ?? 0, created: b.created, linkedByName: b.linkedByName };
+    } catch (e) {
+      // the sync already recorded the error for the panel; show the same plain message here
+      throw new LeadError((e as Error).message);
+    }
+  });
+  revalidatePath("/leads");
+  if (!res.ok) return res;
+  return { ok: true, data: out, message: `Synced: ${out.fetched} booking${out.fetched === 1 ? "" : "s"} read${out.created ? `, ${out.created} new lead${out.created === 1 ? "" : "s"}` : ""}` };
+}
+
 /** Owners: this contact is a planner/partner, not a lead (by email, or the whole company domain). */
 export async function markPlannerAction(input: { leadId?: string; appointmentId?: string; scope: "email" | "domain" }): Promise<ActionResult> {
   const session = await requireSession();

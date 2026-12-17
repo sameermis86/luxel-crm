@@ -17,6 +17,8 @@ import { isExcludedContact } from "@/lib/setmore";
 import { leadsHref } from "@/lib/lead-filters";
 import { SaveViewForm, DeleteViewButton } from "./saved-views";
 
+export const maxDuration = 60; // "Sync now" on the Consultations panel runs the Setmore sync
+
 export const dynamic = "force-dynamic";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
