@@ -35,7 +35,16 @@ export function setmoreRestClient(refreshToken: string, fetcher: typeof fetch = 
   const auth = async () => {
     if (token) return token;
     const r = await fetcher(`${BASE}/o/oauth2/token?refreshToken=${encodeURIComponent(refreshToken)}`);
-    if (!r.ok) throw new Error(`Setmore token exchange failed (${r.status})`);
+    if (!r.ok) {
+      const body = (await r.json().catch(() => ({}))) as { error?: string };
+      if (body.error === "invalid_refresh_token") {
+        throw new Error(
+          `Setmore token exchange failed (${r.status}): Setmore no longer accepts the saved API token. ` +
+            "Generate a new refresh token in Setmore and replace SETMORE_REFRESH_TOKEN in Vercel, then redeploy.",
+        );
+      }
+      throw new Error(`Setmore token exchange failed (${r.status}${body.error ? " " + body.error : ""})`);
+    }
     const j = (await r.json()) as { data?: { token?: { access_token?: string } } };
     token = j.data?.token?.access_token ?? null;
     if (!token) throw new Error("Setmore token exchange returned no access token");

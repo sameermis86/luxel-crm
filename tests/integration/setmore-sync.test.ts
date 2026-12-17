@@ -197,4 +197,13 @@ describe("Setmore sync", () => {
     expect(st.lastError).toMatch(/401/);
     expect(st.fetched).toBe(3);
   });
+
+  it("says what to do when Setmore rejects the saved refresh token", async () => {
+    const revoked = setmoreRestClient(
+      "old",
+      (async () => new Response(JSON.stringify({ response: false, error: "invalid_refresh_token" }), { status: 400 })) as unknown as typeof fetch,
+    );
+    await expect(runSetmoreSync(env.orgId, revoked, { now: NOW })).rejects.toThrow(/\(400\): Setmore no longer accepts the saved API token/);
+    expect((await getSetmoreState(env.orgId)).lastError).toMatch(/replace SETMORE_REFRESH_TOKEN in Vercel/);
+  });
 });
