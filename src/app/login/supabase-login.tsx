@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 
-/** Email + password only (no email-link sign-in). "Forgot password?" sends a reset link. */
+/** Email + password only (no email-link sign-in). "Forgot password?" asks the server to email a reset link (/api/auth/forgot). */
 export function SupabaseLogin({ url, anonKey }: { url: string; anonKey: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,9 +32,11 @@ export function SupabaseLogin({ url, anonKey }: { url: string; anonKey: string }
   async function forgot(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/api/auth/callback?next=/account/password` });
+    // sent by the app from info@ (works on any device); the answer is the same whether or not the email has an account
+    const r = await fetch("/api/auth/forgot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }).catch(() => null);
     setBusy(false);
-    setMsg({ ok: true, text: "If that email has an account, a link to set a new password is on its way. It works once and expires in an hour." });
+    if (r && r.status === 400) return setMsg({ ok: false, text: "Enter a valid email address." });
+    setMsg({ ok: true, text: "If that email has an account, a link to set a new password is on its way from info@luxeldecor.com. It works once, on any device, and expires in an hour. Check your spam folder if it hasn't arrived in a few minutes." });
   }
 
   return mode === "signin" ? (

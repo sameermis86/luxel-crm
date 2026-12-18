@@ -13,7 +13,7 @@ export type AccountLinkKind = "invite" | "recovery";
 export async function sendAccountLink(
   admin: { auth: { admin: { generateLink(p: { type: AccountLinkKind; email: string }): Promise<{ data: { properties?: { hashed_token?: string } } | null; error: { message: string } | null }> } } },
   transport: MailTransport,
-  o: { kind: AccountLinkKind; email: string; name: string; invitedBy: string; senderName: string },
+  o: { kind: AccountLinkKind; email: string; name: string; invitedBy: string; senderName: string; self?: boolean },
 ): Promise<void> {
   const { data, error } = await admin.auth.admin.generateLink({ type: o.kind, email: o.email });
   if (error) throw new Error(error.message);
@@ -24,7 +24,9 @@ export async function sendAccountLink(
   const text =
     o.kind === "invite"
       ? `Hi ${first},\n\n${o.invitedBy} has invited you to the Luxel app, the back office for Luxel Decor & Flowers.\n\nSet your password here (the link works once and expires in 1 hour):\n${link}\n\nAfter that, sign in at ${appUrl("/login")} with this email address and your new password.\n\nIf you weren't expecting this, you can ignore this email.`
-      : `Hi ${first},\n\n${o.invitedBy} sent you a link to set a new password for the Luxel app.\n\nSet your new password here (the link works once and expires in 1 hour):\n${link}\n\nIf you didn't ask for this, you can ignore this email; your current password keeps working.`;
+      : o.self
+        ? `Hi ${first},\n\nSomeone (hopefully you) asked to reset your password for the Luxel app.\n\nSet your new password here (the link works once and expires in 1 hour, and opens on any device):\n${link}\n\nIf you didn't ask for this, you can ignore this email; your current password keeps working.`
+        : `Hi ${first},\n\n${o.invitedBy} sent you a link to set a new password for the Luxel app.\n\nSet your new password here (the link works once and expires in 1 hour):\n${link}\n\nIf you didn't ask for this, you can ignore this email; your current password keeps working.`;
   const from = process.env.MAILBOX_IMAP_USER!.trim();
   await transport.send({
     from: `"${o.senderName.replace(/"/g, "")}" <${from}>`,

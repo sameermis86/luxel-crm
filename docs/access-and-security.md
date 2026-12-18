@@ -17,8 +17,11 @@ else the role default (manager: sales manage, ops edit; staff: sales edit, ops e
   Team & access. The app sends these itself from info@ (SMTP): `generateLink` gives a one-time token, the link
   goes to `/api/auth/confirm` (verifyOtp → session → "Set your password", no current password needed for 30
   minutes via the `luxel_pw_link` cookie). Needs `SUPABASE_SERVICE_ROLE_KEY` and the mailbox login. Links expire
-  after 1 hour (Supabase email OTP lifetime). "Forgot password?" on the sign-in page uses Supabase's own email
-  (PKCE, `/api/auth/callback`).
+  after 1 hour (Supabase email OTP lifetime). "Forgot password?" on the sign-in page uses the same path
+  (`/api/auth/forgot` → `requestPasswordReset`): active members only, at most 3 emails per person per 15 minutes,
+  every request audited as `auth.password_reset_requested`, and the page answers the same way whether or not the
+  email has an account. (It used to use Supabase's own email with a PKCE link, which only opened in the browser that
+  asked for it and depended on Supabase's rate-limited mailer.)
 - Passwords: 12+ characters, letters and numbers, not name/email/"Luxel", and not found in known breaches
   (Have I Been Pwned range API: only a 5-character hash prefix leaves the server). Changing it needs the
   current password (except within 30 minutes of an invite/reset link) and signs out other devices.
