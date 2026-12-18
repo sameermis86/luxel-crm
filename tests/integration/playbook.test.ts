@@ -95,6 +95,21 @@ describe("new inquiry alerts", () => {
     expect(bells.length).toBe(r.recipients);
   });
 
+  it("a reservation request is labelled and emailed to everyone alerted, even people a push reached", async () => {
+    const pushes: string[] = [];
+    const push: PushSender = { async send(_sub, p) { pushes.push(p.title); return "ok"; } };
+    const before = sent.length;
+    const l = await newLead({ firstName: "Rae", eventDate: day(200) });
+    const r = await newInquiryAlert(env.orgId, l.id, { push, mail: transport }, { reservation: true, message: "RESERVATION REQUEST: wants to reserve and book a consultation." });
+    expect(pushes.every((t) => t === "Reservation request: Rae Test")).toBe(true);
+    expect(r.emailed).toBe(r.recipients);
+    const mails = sent.slice(before);
+    expect(mails.length).toBe(r.recipients);
+    expect(mails[0].subject).toMatch(/^Reservation request: Rae Test/);
+    expect(mails[0].text).toContain("Reserve my date");
+    expect(mails[0].text).toContain("RESERVATION REQUEST");
+  });
+
   it("never throws", async () => {
     const push: PushSender = { async send() { throw new Error("boom"); } };
     const l = await newLead({ firstName: "Zed" });

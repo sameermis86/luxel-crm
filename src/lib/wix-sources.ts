@@ -31,8 +31,12 @@ export interface QuoteLeadItem {
   estimateHigh?: number;
   vision?: string;
   itemsList?: string;
-  status?: string; // "full_submission" | "gate_captured"
+  status?: string; // "full_submission" | "gate_captured" | "custom_request" (a reservation is a full_submission whose vision starts with RESERVATION_MARKER)
 }
+
+/** The estimator's "Reserve my date" button puts this at the start of the lead's note (`vision`). */
+export const RESERVATION_MARKER = "RESERVATION REQUEST";
+export const isReservationRequest = (text: string | null | undefined) => !!text && text.includes(RESERVATION_MARKER);
 
 /** Forms that aren't client inquiries. */
 export const NON_LEAD_FORM = /job|career|subscri|newsletter/i;

@@ -10,6 +10,7 @@ import { createLead, setFollowUp, updateLead, writeEvents, type LeadFields } fro
 import { findDuplicates, recordDuplicateCandidates, type DuplicateMatch } from "./duplicates";
 import { autoAssign } from "./assignment";
 import { emitJob } from "@/inngest/emit";
+import { isReservationRequest } from "@/lib/wix-sources";
 
 export type IngestInput = Partial<LeadFields> & {
   fullName?: string | null;
@@ -163,6 +164,19 @@ export async function ingestLead(tx: Tx, ctx: Ctx, input: IngestInput, opts: Ing
         { now, settings, payload: { via: policy === "attach" ? "repeat_submission" : "import_merge", importBatchId: opts.importBatchId ?? null } },
       );
       await linkSubmission(lead.id);
+      // "Reserve my date" from the estimator by someone we already have: that's the moment to call, so it alerts
+      // the team and gets a follow-up, unlike an ordinary repeat submission
+      if (policy === "attach" && opts.mode !== "import" && isReservationRequest(fields.message)) {
+        await setFollowUp(
+          tx,
+          ctx,
+          lead.id,
+          { dueAt: addBusinessHours(now, settings.followUps.firstResponseBusinessHours, settings.businessHours), note: "Reservation request: confirm the date and book the consultation", ownerId: lead.ownerId },
+          now,
+        );
+        const message = fields.message ?? null;
+        onCommit(() => import("@/server/alerts").then((m) => m.newInquiryAlert(ctx.orgId, lead.id, {}, { reservation: true, message })));
+      }
       return { outcome: policy === "attach" ? "attached" : "merged_blanks", lead, matches };
     }
   }
@@ -214,7 +228,8 @@ export async function ingestLead(tx: Tx, ctx: Ctx, input: IngestInput, opts: Ing
   // a live inquiry (not an import or backfill, and not a days-old submission caught up by the sync): alert the team now
   const fresh = now.getTime() - (opts.createdAt ?? now).getTime() < settings.followUps.newLeadAlertHours * 3_600_000;
   if (opts.mode !== "import" && (opts.alert ?? opts.autoFollowUp !== false) && fresh) {
-    onCommit(() => import("@/server/alerts").then((m) => m.newInquiryAlert(ctx.orgId, lead.id)));
+    const reservation = isReservationRequest(fields.message);
+    onCommit(() => import("@/server/alerts").then((m) => m.newInquiryAlert(ctx.orgId, lead.id, {}, { reservation })));
   }
   return { outcome: "created", lead: current, matches };
 }

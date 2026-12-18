@@ -69,7 +69,12 @@ export async function alertRecipients(ctx: Ctx, lead: Pick<Lead, "ownerId">) {
 const fmtDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** Send the alert for one new lead. Never throws (a failed alert must not fail the intake). */
-export async function newInquiryAlert(orgId: string, leadId: string, deps: { push?: PushSender | null; mail?: MailTransport | null; now?: Date } = {}) {
+export async function newInquiryAlert(
+  orgId: string,
+  leadId: string,
+  deps: { push?: PushSender | null; mail?: MailTransport | null; now?: Date } = {},
+  opts: { reservation?: boolean; message?: string | null } = {},
+) {
   const ctx = systemCtx(orgId);
   const now = deps.now ?? new Date();
   try {
@@ -86,7 +91,10 @@ export async function newInquiryAlert(orgId: string, leadId: string, deps: { pus
     const booked = check ? check.sameDay.filter((x) => x.kind === "booked").length : 0;
     const dateLine = check ? (check.busy ? `Busy day: ${booked} events already booked.` : booked ? `${booked} other event(s) booked that day.` : "Date is open.") : "";
     const url = appUrl(`/leads/${lead.id}?msg=first_reply#reminder`);
-    const payload: PushPayload = { title: `New inquiry: ${name}`, body: [what, dateLine].filter(Boolean).join("\n"), url, tag: `lead-${lead.id}` };
+    // "Reserve my date" from the estimator: they want a consultation now
+    const label = opts.reservation ? "Reservation request" : "New inquiry";
+    const note = opts.message ?? lead.message;
+    const payload: PushPayload = { title: `${label}: ${name}`, body: [what, dateLine].filter(Boolean).join("\n"), url, tag: `lead-${lead.id}` };
 
     const subs = await withCtx(ctx, (tx) => tx.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, who.map((u) => u.id).concat("00000000-0000-0000-0000-000000000000"))));
     const push = deps.push === undefined ? await webPushSender() : deps.push;
@@ -110,20 +118,21 @@ export async function newInquiryAlert(orgId: string, leadId: string, deps: { pus
     // in-app bell for everyone alerted; email for anyone a push didn't reach
     if (who.length) {
       await withCtx(ctx, async (tx) => {
-        await tx.insert(notifications).values(who.map((u) => ({ orgId, userId: u.id, kind: "new_inquiry", title: `New inquiry: ${lead.recordId} ${name}`, leadId: lead.id })));
+        await tx.insert(notifications).values(who.map((u) => ({ orgId, userId: u.id, kind: "new_inquiry", title: `${label}: ${lead.recordId} ${name}`, leadId: lead.id })));
       });
     }
     let emailed = 0;
     const mail = deps.mail === undefined ? (emailRemindersConfigured() ? await smtpTransport() : null) : deps.mail;
     const from = process.env.MAILBOX_IMAP_USER?.trim();
     if (mail && from) {
-      for (const u of who.filter((x) => !reached.has(x.id))) {
+      // a reservation is also emailed to people the push reached (Sameer: "send us an email")
+      for (const u of who.filter((x) => opts.reservation || !reached.has(x.id))) {
         try {
           await mail.send({
             from: `"Luxel CRM" <${from}>`,
             to: u.email,
-            subject: `New inquiry: ${name}${lead.eventDate ? ` (${fmtDay(lead.eventDate)})` : ""}`,
-            text: `${what}\n${dateLine}\n\n${lead.message ? `"${lead.message.slice(0, 400)}"\n\n` : ""}A first reply is drafted for you: ${url}\n\nThe sooner they hear back, the better the odds.`,
+            subject: `${label}: ${name}${lead.eventDate ? ` (${fmtDay(lead.eventDate)})` : ""}`,
+            text: `${opts.reservation ? "They chose \"Reserve my date\" in the estimator and were offered a consultation booking (Setmore). Call to confirm the date.\n\n" : ""}${what}\n${dateLine}\n\n${note ? `"${note.slice(0, opts.reservation ? 1200 : 400)}"\n\n` : ""}A first reply is drafted for you: ${url}\n\nThe sooner they hear back, the better the odds.`,
           });
           emailed++;
         } catch (e) {
