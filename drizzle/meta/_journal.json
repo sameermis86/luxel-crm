@@ -190,6 +190,13 @@
       "when": 1796915681157,
       "tag": "0026_venue_merges",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797650456727,
+      "tag": "0027_spotty_vanisher",
+      "breakpoints": true
     }
   ]
 }

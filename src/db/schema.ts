@@ -127,6 +127,9 @@ export const users = pgTable(
     acceptsLeads: boolean("accepts_leads").notNull().default(false),
     /** sessions that started before this are no longer valid ("sign out everywhere", password change) */
     sessionsValidAfter: ts("sessions_valid_after"),
+    /** removed from the team (Admin → Team & access): can't sign in, hidden from lists; kept so history still names them */
+    removedAt: ts("removed_at"),
+    removedBy: uuid("removed_by"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("users_org_email_uq").on(t.orgId, t.email)],

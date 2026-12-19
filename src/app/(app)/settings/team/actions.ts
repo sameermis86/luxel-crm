@@ -79,3 +79,40 @@ export async function inviteMemberAction(userId: string): Promise<R> {
     return { ok: false, error: "Couldn't send" };
   }
 }
+
+/** Remove someone from the team (their history stays; open work moves to `reassignTo`). Admin: manage. */
+export async function removeMemberAction(userId: string, reassignTo: string | null): Promise<R> {
+  const session = await requireSession();
+  try {
+    authorize(session, "users:manage");
+    const { removeMember } = await import("@/server/team");
+    const { supabaseAdmin } = await import("@/server/supabase");
+    const r = await removeMember(ctxFor(session), { id: userId, reassignTo: reassignTo || null }, { admin: (await supabaseAdmin()) as never });
+    revalidatePath("/settings/team");
+    revalidatePath("/settings/audit");
+    const moved = r.leads || r.followUps ? ` ${r.leads} open lead${r.leads === 1 ? "" : "s"} and ${r.followUps} follow-up${r.followUps === 1 ? "" : "s"} moved to ${r.to}.` : "";
+    return { ok: true, message: `${r.name} was removed and can no longer sign in.${moved}` };
+  } catch (e) {
+    if (e instanceof ForbiddenError || e instanceof TeamError) return { ok: false, error: e.message };
+    if (e instanceof z.ZodError) return { ok: false, error: "Choose a valid person" };
+    console.error(e);
+    return { ok: false, error: "Couldn't remove" };
+  }
+}
+
+/** Undo a removal (they come back unable to sign in until you tick "Can sign in" and send an invite). */
+export async function restoreMemberAction(userId: string): Promise<R> {
+  const session = await requireSession();
+  try {
+    authorize(session, "users:manage");
+    const { restoreMember } = await import("@/server/team");
+    const r = await restoreMember(ctxFor(session), userId);
+    revalidatePath("/settings/team");
+    revalidatePath("/settings/audit");
+    return { ok: true, message: `${r.name} is back on the team. Tick "Can sign in" and send an invite to let them in.` };
+  } catch (e) {
+    if (e instanceof ForbiddenError || e instanceof TeamError) return { ok: false, error: e.message };
+    console.error(e);
+    return { ok: false, error: "Couldn't restore" };
+  }
+}

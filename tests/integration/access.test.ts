@@ -74,3 +74,52 @@ describe("module access", () => {
     }
   });
 });
+
+describe("removing someone from the team", () => {
+  it("keeps their history, moves their open work, ends their access, and can be undone", async () => {
+    const { removeMember, restoreMember } = await import("@/server/team");
+    const { leads: L, followUps: F, users: U, leadEvents: E } = await import("@/db/schema");
+    const { and: AND, isNull: NULL } = await import("drizzle-orm");
+    const { setFollowUp } = await import("@/server/leads/service");
+    const owner = as({ id: env.sameer.id, role: "owner" });
+    const leaver = await addUser(env.orgId, "Leah", "staff", true);
+    const lead = await withCtx(env.sys, (tx) => createLead(tx, env.sys, { firstName: "Noor", lastName: "Ali", eventType: "wedding", ownerId: leaver.id } as never));
+    await withCtx(env.sys, (tx) => setFollowUp(tx, env.sys, lead.id, { dueAt: new Date(Date.now() + 86_400_000), ownerId: leaver.id }));
+    const deleted: string[] = [];
+    const admin = { auth: { admin: { deleteUser: async (id: string) => { deleted.push(id); return { error: null }; } } } };
+
+    await expect(removeMember(owner, { id: env.sameer.id, reassignTo: null })).rejects.toThrow(/yourself/);
+    await expect(removeMember(owner, { id: leaver.id, reassignTo: null })).rejects.toThrow(/takes over/);
+
+    const r = await removeMember(owner, { id: leaver.id, reassignTo: env.mansi.id }, { admin });
+    expect(r).toMatchObject({ name: "Leah", leads: 1, followUps: 1, to: "Mansi" });
+    const [u] = await withCtx(env.sys, (tx) => tx.select().from(U).where(eq(U.id, leaver.id)));
+    expect(u).toMatchObject({ active: false, acceptsLeads: false });
+    expect(u.removedAt).not.toBeNull();
+    expect(u.removedBy).toBe(env.sameer.id);
+    const [l] = await withCtx(env.sys, (tx) => tx.select().from(L).where(eq(L.id, lead.id)));
+    expect(l.ownerId).toBe(env.mansi.id);
+    const fus = await withCtx(env.sys, (tx) => tx.select().from(F).where(AND(eq(F.leadId, lead.id), NULL(F.doneAt))));
+    expect(fus.every((f) => f.ownerId === env.mansi.id)).toBe(true);
+    const ev = await withCtx(env.sys, (tx) => tx.select().from(E).where(eq(E.leadId, lead.id)));
+    expect(ev.some((e) => e.actorId === env.sameer.id)).toBe(true); // the move is on the lead's timeline, by the remover
+    const a = await withCtx(env.sys, (tx) => tx.select().from(auditLog).where(eq(auditLog.target, `user:${leaver.id}`)));
+    expect(a.map((x) => x.action)).toContain("user.removed");
+    expect(deleted).toEqual([]); // never signed in: no login to delete
+
+    // the email can't be re-added as a new person; restore brings them back (still unable to sign in)
+    await expect(saveMember(owner, { name: "Leah 2", email: "leah@luxeldecor.com", role: "staff", active: true, acceptsLeads: false, access: {} })).rejects.toThrow(/restore/);
+    await restoreMember(owner, leaver.id);
+    const [back] = await withCtx(env.sys, (tx) => tx.select().from(U).where(eq(U.id, leaver.id)));
+    expect(back).toMatchObject({ removedAt: null, active: false });
+  });
+
+  it("protects the last owner", async () => {
+    const { removeMember } = await import("@/server/team");
+    // earlier in this file Mansi became a manager, so Sameer is the only active owner
+    const owners = (await listTeam(env.sys)).filter((p) => p.role === "owner" && p.active);
+    expect(owners.map((o) => o.id)).toEqual([env.sameer.id]);
+    const admin = as({ id: env.mansi.id, role: "manager" });
+    await expect(removeMember(admin, { id: env.sameer.id, reassignTo: env.mansi.id })).rejects.toThrow(/at least one active owner/);
+  });
+});

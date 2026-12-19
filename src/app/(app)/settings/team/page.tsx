@@ -10,13 +10,17 @@ import { ActionForm } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
 import { saveMemberAction } from "./actions";
 import { InviteButton } from "./invite-button";
+import { RemoveMember, RestoreMember } from "./remove-member";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Team & access" };
 
 export default async function TeamPage() {
   const { page } = await withPage(async () => ({}), "users:manage");
-  const team = await listTeam(ctxFor(page.session));
+  const everyone = await listTeam(ctxFor(page.session));
+  const team = everyone.filter((u) => !u.removedAt);
+  const removed = everyone.filter((u) => u.removedAt);
+  const fmtDay = (d: Date) => d.toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Toronto" });
   const blank = { id: "", name: "", email: "", role: "staff" as const, active: true, acceptsLeads: false, explicit: {}, access: Object.fromEntries(MODULE_LIST.map((m) => [m, defaultLevel("staff", m)])) as Record<string, string>, authUserId: null };
   return (
     <div className="space-y-6">
@@ -77,11 +81,36 @@ export default async function TeamPage() {
                   ))}
                 </fieldset>
               </ActionForm>
-              {u && u.active && u.id !== page.session.userId && <div className="mt-2 flex justify-end"><InviteButton userId={u.id} signedIn={!!u.authUserId} /></div>}
+              {u && u.id !== page.session.userId && (
+                <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
+                  <RemoveMember
+                    user={{ id: u.id, name: u.name }}
+                    openLeads={u.openLeads}
+                    openFollowUps={u.openFollowUps}
+                    others={team.filter((o) => o.id !== u.id && o.active).map((o) => ({ id: o.id, name: o.name }))}
+                  />
+                  {u.active && <InviteButton userId={u.id} signedIn={!!u.authUserId} />}
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
+
+      {removed.length > 0 && (
+        <section className="space-y-2" aria-labelledby="removed-h">
+          <h2 id="removed-h" className="text-[19px]">Removed</h2>
+          <p className="hint">They can't sign in and don't appear in lists. Their history is kept. Restore someone to bring them back.</p>
+          <ul className="card divide-y divide-edge">
+            {removed.map((u) => (
+              <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+                <span><span className="font-medium">{u.name}</span> <span className="text-muted">{u.email} · removed {fmtDay(new Date(u.removedAt!))}</span></span>
+                <RestoreMember userId={u.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

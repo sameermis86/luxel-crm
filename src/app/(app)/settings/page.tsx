@@ -171,7 +171,7 @@ export default async function SettingsPage() {
                       <span className="label">Assign to</span>
                       <select name="assignTo" defaultValue={r?.assignToUserId ?? "round_robin"} className="input">
                         <option value="round_robin">Round robin</option>
-                        {people.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                        {people.filter((u) => !u.removedAt || u.id === r?.assignToUserId).map((u) => <option key={u.id} value={u.id}>{u.name}{u.removedAt ? " (removed)" : ""}</option>)}
                       </select>
                     </label>
                     <label className="flex items-center gap-1 pb-2"><input type="checkbox" name="active" defaultChecked={r ? r.active : true} /> Active</label>
@@ -186,7 +186,7 @@ export default async function SettingsPage() {
                         <label className="block"><span className="label">Budget at most</span><input name="budgetMax" defaultValue={c.budgetMax ?? ""} className="input w-28" /></label>
                       </div>
                       <label className="block"><span className="label">Venue partner (comma separated, matches source detail or venue)</span><input name="venuePartners" defaultValue={(c.venuePartners ?? []).join(", ")} className="input" /></label>
-                      <Checks name="pool" label="Round-robin pool (empty = everyone receiving leads)" options={people.map((u) => [u.id, u.name])} selected={r?.roundRobinPool ?? []} />
+                      <Checks name="pool" label="Round-robin pool (empty = everyone receiving leads)" options={people.filter((u) => !u.removedAt || (r?.roundRobinPool ?? []).includes(u.id)).map((u) => [u.id, u.removedAt ? `${u.name} (removed)` : u.name])} selected={r?.roundRobinPool ?? []} />
                     </div>
                   </details>
                 </ActionForm>
