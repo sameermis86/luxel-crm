@@ -16,11 +16,18 @@ export async function sendAccountLink(
   transport: MailTransport,
   o: { kind: AccountLinkKind; email: string; name: string; invitedBy: string; senderName: string; self?: boolean },
 ): Promise<void> {
-  const { data, error } = await admin.auth.admin.generateLink({ type: o.kind, email: o.email });
+  let type: AccountLinkKind = o.kind;
+  let { data, error } = await admin.auth.admin.generateLink({ type, email: o.email });
+  // invited before but never finished: Supabase already has their login, so an invite link is refused; a recovery
+  // link for that login does the same job (set a password and sign in)
+  if (error && type === "invite" && /already (been )?registered|already exists|email_exists/i.test(error.message)) {
+    type = "recovery";
+    ({ data, error } = await admin.auth.admin.generateLink({ type, email: o.email }));
+  }
   if (error) throw new Error(error.message);
   const token = data?.properties?.hashed_token;
   if (!token) throw new Error("Supabase returned no link");
-  const link = appUrl(`/api/auth/confirm?token_hash=${encodeURIComponent(token)}&type=${o.kind}&next=/account/password`);
+  const link = appUrl(`/api/auth/confirm?token_hash=${encodeURIComponent(token)}&type=${type}&next=/account/password`);
   const first = o.name.split(" ")[0] || "there";
   const text =
     o.kind === "invite"
