@@ -108,6 +108,14 @@ describe("POST /api/intake/wix", () => {
     expect(fus.map((f) => f.note)).toContain("Reservation request: confirm the date and book the consultation");
   });
 
+  it("a rental-store inquiry by someone we already have also gets a follow-up", async () => {
+    const res = await post(quote("qb-rent", { form: "contact_us", message: "RENTAL INQUIRY from the website store.\nSelected: 2 × Gold charger plate" }), "bearer");
+    expect((await res.json()).outcome).toBe("attached");
+    const [lead] = await withCtx(env.sys, (tx) => tx.select().from(leads).where(eq(leads.emailNormalized, "sofiarossi@gmail.com")));
+    const fus = await withCtx(env.sys, (tx) => tx.select().from(followUps).where(and(eq(followUps.leadId, lead.id), isNull(followUps.doneAt))));
+    expect(fus.map((f) => f.note)).toContain("Rental inquiry: confirm the items and the date, then book the consultation");
+  });
+
   it("medium-confidence matches create a lead plus a duplicate candidate", async () => {
     const res = await post({ form: "contact_us", submission_id: "cu-1", first_name: "Marco", last_name: "Rossi", email: "marco@example.com", event_date: "2027-08-14" }, "query");
     const json = await res.json();

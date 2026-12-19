@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formSubmissionToPayload, quoteLeadToPayload, shouldImport, isLeadForm, submissionEventDate } from "@/lib/wix-sources";
+import { formSubmissionToPayload, quoteLeadToPayload, priorityInquiry, shouldImport, isLeadForm, submissionEventDate } from "@/lib/wix-sources";
 import { mapWixPayload } from "@/lib/wix-mapping";
 
 const NOW = new Date("2026-11-23T17:00:00Z");
@@ -81,5 +81,23 @@ describe("Quote Builder (QuoteLeads)", () => {
     const m = mapWixPayload(quoteLeadToPayload({ _id: "g1", name: "Ana", email: "ana@example.com", eventDate: "2027-01-01", eventType: "Social Events", status: "gate_captured" }));
     expect(m.input.eventType).toBe("social");
     expect(m.input.message).toMatch(/partial estimate/);
+  });
+  it("a rental-store inquiry is a Contact form lead with the items and the RENTAL INQUIRY marker", () => {
+    const p = quoteLeadToPayload({ _id: "r1", name: "Ana", email: "ana@example.com", eventDate: "2027-06-05", eventType: "Wedding", itemsList: "2 × Gold charger plate; 1 × Arch", vision: "Garden look", status: "rental_inquiry" });
+    expect(p.form).toBe("contact_us");
+    const m = mapWixPayload(p);
+    expect(m.form).toBe("contact_us");
+    expect(m.input.message).toMatch(/^RENTAL INQUIRY/);
+    expect(m.input.message).toContain("Selected: 2 × Gold charger plate; 1 × Arch");
+    expect(priorityInquiry(m.input.message)).toBe("rental");
+    // a note that already carries the marker isn't doubled
+    const q = quoteLeadToPayload({ _id: "r2", name: "Ana", email: "ana@example.com", vision: "RENTAL INQUIRY from the website: hi", status: "rental_inquiry" });
+    expect(String(q.message).match(/RENTAL INQUIRY/g)?.length).toBe(1);
+  });
+  it("priority inquiries: reservation wins over rental, plain notes are neither", () => {
+    expect(priorityInquiry("RESERVATION REQUEST: x")).toBe("reservation");
+    expect(priorityInquiry("RENTAL INQUIRY from the website: x")).toBe("rental");
+    expect(priorityInquiry("just a question")).toBeNull();
+    expect(priorityInquiry(null)).toBeNull();
   });
 });

@@ -31,12 +31,21 @@ export interface QuoteLeadItem {
   estimateHigh?: number;
   vision?: string;
   itemsList?: string;
-  status?: string; // "full_submission" | "gate_captured" | "custom_request" (a reservation is a full_submission whose vision starts with RESERVATION_MARKER)
+  status?: string; // "full_submission" | "gate_captured" | "custom_request" | "rental_inquiry" (a reservation is a full_submission whose vision starts with RESERVATION_MARKER)
 }
 
 /** The estimator's "Reserve my date" button puts this at the start of the lead's note (`vision`). */
 export const RESERVATION_MARKER = "RESERVATION REQUEST";
 export const isReservationRequest = (text: string | null | undefined) => !!text && text.includes(RESERVATION_MARKER);
+
+/** The rental store's "Send inquiry" page (items added to the cart, no prices) starts the note with this. */
+export const RENTAL_INQUIRY_MARKER = "RENTAL INQUIRY";
+export const isRentalInquiry = (text: string | null | undefined) => !!text && text.includes(RENTAL_INQUIRY_MARKER);
+
+/** Inquiries the team should hear about even from someone we already have (alert + email + follow-up). */
+export type PriorityInquiry = "reservation" | "rental";
+export const priorityInquiry = (text: string | null | undefined): PriorityInquiry | null =>
+  isReservationRequest(text) ? "reservation" : isRentalInquiry(text) ? "rental" : null;
 
 /** Forms that aren't client inquiries. */
 export const NON_LEAD_FORM = /job|career|subscri|newsletter/i;
@@ -117,9 +126,13 @@ export function quoteLeadToPayload(q: QuoteLeadItem) {
     q.itemsList?.trim() ? `Selected: ${q.itemsList.trim()}` : null,
     q.status === "gate_captured" ? "Left the estimator after the contact step (partial estimate)." : null,
   ].filter(Boolean);
+  const rental = q.status === "rental_inquiry";
+  // the store page writes "RENTAL INQUIRY …" itself; make sure the marker is there whatever the note says
+  if (rental && !isRentalInquiry(notes[0])) notes.unshift(`${RENTAL_INQUIRY_MARKER} from the website store.`);
   const occasion = q.eventType || inferOccasion(notes.join(" ")) || "Wedding";
   const payload: Record<string, unknown> = {
-    form: "quote_builder",
+    // a store inquiry is a website inquiry, not an estimate: it counts as a Contact form lead
+    form: rental ? "contact_us" : "quote_builder",
     submission_id: `ql_${q._id}`,
     submitted_at: quoteLeadCreatedAt(q),
     full_name: q.name,

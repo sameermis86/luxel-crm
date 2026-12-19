@@ -100,7 +100,7 @@ describe("new inquiry alerts", () => {
     const push: PushSender = { async send(_sub, p) { pushes.push(p.title); return "ok"; } };
     const before = sent.length;
     const l = await newLead({ firstName: "Rae", eventDate: day(200) });
-    const r = await newInquiryAlert(env.orgId, l.id, { push, mail: transport }, { reservation: true, message: "RESERVATION REQUEST: wants to reserve and book a consultation." });
+    const r = await newInquiryAlert(env.orgId, l.id, { push, mail: transport }, { priority: "reservation", message: "RESERVATION REQUEST: wants to reserve and book a consultation." });
     expect(pushes.every((t) => t === "Reservation request: Rae Test")).toBe(true);
     expect(r.emailed).toBe(r.recipients);
     const mails = sent.slice(before);
@@ -108,6 +108,20 @@ describe("new inquiry alerts", () => {
     expect(mails[0].subject).toMatch(/^Reservation request: Rae Test/);
     expect(mails[0].text).toContain("Reserve my date");
     expect(mails[0].text).toContain("RESERVATION REQUEST");
+  });
+
+  it("a rental-store inquiry is labelled and emailed to everyone alerted", async () => {
+    const pushes: string[] = [];
+    const push: PushSender = { async send(_sub, p) { pushes.push(p.title); return "ok"; } };
+    const before = sent.length;
+    const l = await newLead({ firstName: "Lou", eventDate: day(210) });
+    const r = await newInquiryAlert(env.orgId, l.id, { push, mail: transport }, { priority: "rental", message: "RENTAL INQUIRY from the website store.\nSelected: 2 × Arch" });
+    expect(pushes.every((t) => t === "Rental inquiry: Lou Test")).toBe(true);
+    expect(r.emailed).toBe(r.recipients);
+    const mails = sent.slice(before);
+    expect(mails[0].subject).toMatch(/^Rental inquiry: Lou Test/);
+    expect(mails[0].text).toContain("rental items from the website store");
+    expect(mails[0].text).toContain("2 × Arch");
   });
 
   it("never throws", async () => {

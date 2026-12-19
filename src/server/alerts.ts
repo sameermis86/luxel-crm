@@ -8,6 +8,7 @@ import { getSettings } from "./settings";
 import { dateCheck } from "./playbook";
 import { appUrl } from "./email";
 import { emailRemindersConfigured, smtpTransport, type MailTransport } from "./email-reminders";
+import type { PriorityInquiry } from "@/lib/wix-sources";
 
 /**
  * Instant new-inquiry alerts: web push to the team's phones/browsers (opt-in per device on My account), and an
@@ -73,7 +74,7 @@ export async function newInquiryAlert(
   orgId: string,
   leadId: string,
   deps: { push?: PushSender | null; mail?: MailTransport | null; now?: Date } = {},
-  opts: { reservation?: boolean; message?: string | null } = {},
+  opts: { priority?: PriorityInquiry | null; message?: string | null } = {},
 ) {
   const ctx = systemCtx(orgId);
   const now = deps.now ?? new Date();
@@ -91,8 +92,15 @@ export async function newInquiryAlert(
     const booked = check ? check.sameDay.filter((x) => x.kind === "booked").length : 0;
     const dateLine = check ? (check.busy ? `Busy day: ${booked} events already booked.` : booked ? `${booked} other event(s) booked that day.` : "Date is open.") : "";
     const url = appUrl(`/leads/${lead.id}?msg=first_reply#reminder`);
-    // "Reserve my date" from the estimator: they want a consultation now
-    const label = opts.reservation ? "Reservation request" : "New inquiry";
+    // "Reserve my date" from the estimator, or the rental store's "Send inquiry": they want an answer now
+    const priority = opts.priority ?? null;
+    const label = priority === "reservation" ? "Reservation request" : priority === "rental" ? "Rental inquiry" : "New inquiry";
+    const intro =
+      priority === "reservation"
+        ? "They chose \"Reserve my date\" in the estimator and were offered a consultation booking (Setmore). Call to confirm the date.\n\n"
+        : priority === "rental"
+          ? "They sent a list of rental items from the website store (no prices were shown) and were offered a consultation booking (Setmore). Confirm the items and the date.\n\n"
+          : "";
     const note = opts.message ?? lead.message;
     const payload: PushPayload = { title: `${label}: ${name}`, body: [what, dateLine].filter(Boolean).join("\n"), url, tag: `lead-${lead.id}` };
 
@@ -125,14 +133,14 @@ export async function newInquiryAlert(
     const mail = deps.mail === undefined ? (emailRemindersConfigured() ? await smtpTransport() : null) : deps.mail;
     const from = process.env.MAILBOX_IMAP_USER?.trim();
     if (mail && from) {
-      // a reservation is also emailed to people the push reached (Sameer: "send us an email")
-      for (const u of who.filter((x) => opts.reservation || !reached.has(x.id))) {
+      // a reservation or rental inquiry is also emailed to people the push reached (Sameer: "send us an email")
+      for (const u of who.filter((x) => priority || !reached.has(x.id))) {
         try {
           await mail.send({
             from: `"Luxel CRM" <${from}>`,
             to: u.email,
             subject: `${label}: ${name}${lead.eventDate ? ` (${fmtDay(lead.eventDate)})` : ""}`,
-            text: `${opts.reservation ? "They chose \"Reserve my date\" in the estimator and were offered a consultation booking (Setmore). Call to confirm the date.\n\n" : ""}${what}\n${dateLine}\n\n${note ? `"${note.slice(0, opts.reservation ? 1200 : 400)}"\n\n` : ""}A first reply is drafted for you: ${url}\n\nThe sooner they hear back, the better the odds.`,
+            text: `${intro}${what}\n${dateLine}\n\n${note ? `"${note.slice(0, priority ? 1200 : 400)}"\n\n` : ""}A first reply is drafted for you: ${url}\n\nThe sooner they hear back, the better the odds.`,
           });
           emailed++;
         } catch (e) {
