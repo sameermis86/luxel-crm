@@ -15,7 +15,8 @@ else the role default (manager: sales manage, ops edit; staff: sales edit, ops e
 ## Sign-in (Supabase mode)
 - Email + password only (no email-link sign-in). Invite-only: owners send invites (and password resets) from
   Team & access. The app sends these itself from info@ (SMTP): `generateLink` gives a one-time token, the link
-  goes to `/api/auth/confirm` (verifyOtp → session → "Set your password", no current password needed for 30
+  goes to `/api/auth/confirm`, which first shows `/login/continue` (a "Continue" button; the token is only used on that
+  POST, so mail scanners that open links can't burn it), then verifyOtp → session → "Set your password", no current password needed for 30
   minutes via the `luxel_pw_link` cookie). Needs `SUPABASE_SERVICE_ROLE_KEY` and the mailbox login. Links expire
   after 1 hour (Supabase email OTP lifetime). "Forgot password?" on the sign-in page uses the same path
   (`/api/auth/forgot` → `requestPasswordReset`): active members only, at most 3 emails per person per 15 minutes,

@@ -21,7 +21,7 @@ const REASONS: Record<string, string> = {
   revoked: "Your session was ended (a password change or \"sign out everywhere\"). Sign in again.",
   signed_out_everywhere: "You've been signed out on every device.",
   signin: "Please sign in.",
-  link: "That link has expired or was already used. Ask for a new one.",
+  link: "That link has expired or was already used. Use \"Forgot password?\" below to get a new one (it works once, within an hour).",
   not_member: "This email isn't set up for the Luxel app. Ask an owner to add you.",
 };
 

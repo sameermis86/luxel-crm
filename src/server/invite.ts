@@ -5,7 +5,8 @@ import type { MailTransport } from "./email-reminders";
 /**
  * Invites and admin-sent password resets, sent by the app itself (from the info@ mailbox).
  * Supabase admin links can't use the browser's PKCE code, so we ask Supabase for the one-time token
- * (generateLink) and link to /api/auth/confirm, which signs the person in and opens "Set your password".
+ * (generateLink) and link to /api/auth/confirm, which shows a "Continue" button (/login/continue; scanners can't burn the
+ * link) and then signs the person in and opens "Set your password".
  * The link works once and expires with Supabase's email OTP lifetime (1 hour).
  */
 export type AccountLinkKind = "invite" | "recovery";
