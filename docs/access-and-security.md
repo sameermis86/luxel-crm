@@ -10,7 +10,9 @@ else the role default (manager: sales manage, ops edit; staff: sales edit, ops e
 - Database: `app.has_access(module, level)`; RESTRICTIVE policies on every Sales and Ops table (read: view,
   write: edit); settings/users/rules/integrations need admin manage. Defaults are mirrored in
   `app.default_access` and `src/lib/access.ts` (a test keeps them equal).
-- Admin → Team & access: people, roles, module levels, invites / password resets. Admin → Audit log.
+- Admin → Team & access: people, roles, module levels, invites / password resets, and **Remove from team** (inactive,
+  sessions ended, Supabase login deleted, open leads and follow-ups moved to a chosen person; history kept because
+  timelines and the audit log name them; "Removed" list with Restore; not yourself, never the last owner). Admin → Audit log.
 
 ## Sign-in (Supabase mode)
 - Email + password only (no email-link sign-in). Invite-only: owners send invites (and password resets) from
