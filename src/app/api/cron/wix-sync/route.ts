@@ -4,7 +4,7 @@ import { resolveOrgId } from "@/server/org";
 import { runWixSync, wixRestClient } from "@/server/intake/wix-sync";
 import { configuredCalendars, inspectCalendars, inspectItems, runGoodshuffleSync, setGsCreateLeads } from "@/server/integrations/goodshuffle";
 import { runOpsSync } from "@/server/ops/sync";
-import { applyBookings, undoBookingWins, runSetmoreSync, setmoreConfigured, setmoreRestClient } from "@/server/integrations/setmore";
+import { applyBookings, undoBookingWins, runSetmoreSync, setmoreConfigured, setmoreRestClient, dbTokenStore } from "@/server/integrations/setmore";
 import { systemCtx, withCtx } from "@/db/client";
 import { and, eq } from "drizzle-orm";
 import { integrationState } from "@/db/schema";
@@ -117,7 +117,7 @@ async function handle(req: NextRequest) {
   }
   if (step("setmore") && setmoreConfigured()) {
     try {
-      const sm = await runSetmoreSync(orgId, setmoreRestClient(process.env.SETMORE_REFRESH_TOKEN!.trim()));
+      const sm = await runSetmoreSync(orgId, setmoreRestClient(process.env.SETMORE_REFRESH_TOKEN!.trim(), fetch, dbTokenStore(orgId)));
       // bookings → leads: link or create, move statuses forward, replace stale follow-ups (see applyBookings)
       const b = await applyBookings(systemCtx(orgId));
       out.setmore = { ...sm, linkedByName: b.linkedByName, created: b.created, statusesApplied: b.statusesApplied, followUpsMoved: b.followUpsMoved, errors: b.errors.length, firstErrors: b.errors.slice(0, 3) };

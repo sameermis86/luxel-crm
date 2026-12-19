@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { eq } from "drizzle-orm";
 import { withCtx, closeDb } from "@/db/client";
-import { appointments, leads } from "@/db/schema";
+import { appointments, integrationTokens, leads } from "@/db/schema";
 import { createLead } from "@/server/leads/service";
-import { runSetmoreSync, getSetmoreState, setmoreRestClient, planConsultStatuses, applyConsultStatuses, applyBookings, undoBookingWins, markPlanner, type SetmoreClient } from "@/server/integrations/setmore";
+import { runSetmoreSync, getSetmoreState, setmoreRestClient, planConsultStatuses, applyConsultStatuses, applyBookings, undoBookingWins, markPlanner, dbTokenStore, type SetmoreClient } from "@/server/integrations/setmore";
 import { leadEvents, followUps } from "@/db/schema";
 import { and, isNull } from "drizzle-orm";
 import { listLeads } from "@/server/leads/queries";
@@ -205,5 +205,60 @@ describe("Setmore sync", () => {
     );
     await expect(runSetmoreSync(env.orgId, revoked, { now: NOW })).rejects.toThrow(/\(400\): Setmore no longer accepts the saved API token/);
     expect((await getSetmoreState(env.orgId)).lastError).toMatch(/replace SETMORE_REFRESH_TOKEN in Vercel/);
+  });
+
+  describe("access token reuse (Setmore: one token until it expires, not one per run)", () => {
+    // a fake Setmore: counts token exchanges; only the newest access token is accepted, like the real API
+    const fakeSetmore = () => {
+      let n = 0;
+      let current = "";
+      const calls = { exchanges: 0, api: 0 };
+      const fetcher = (async (url: string, init?: RequestInit) => {
+        if (String(url).includes("/o/oauth2/token")) {
+          calls.exchanges++;
+          current = `tok${++n}`;
+          return new Response(JSON.stringify({ data: { token: { access_token: current, expires_in: 7199, token_type: "BEARER" } } }), { status: 200 });
+        }
+        calls.api++;
+        const auth = (init?.headers as Record<string, string>)?.Authorization;
+        if (auth !== `Bearer ${current}`) return new Response("{}", { status: 401 });
+        return new Response(JSON.stringify({ data: [{ id: "s1", name: "Staff" }] }), { status: 200 });
+      }) as unknown as typeof fetch;
+      return { fetcher, calls, mint: () => { current = `tok${++n}`; } };
+    };
+    const at = (iso: string) => () => new Date(iso);
+
+    it("reuses the stored token across runs and renews it only near expiry", async () => {
+      await withCtx(env.sys, (tx) => tx.delete(integrationTokens));
+      const sm = fakeSetmore();
+      const store = dbTokenStore(env.orgId, "test_access");
+      await setmoreRestClient("r", sm.fetcher, store, at("2027-01-05T15:00:00Z")).staff();
+      await setmoreRestClient("r", sm.fetcher, store, at("2027-01-05T15:15:00Z")).staff();
+      await setmoreRestClient("r", sm.fetcher, store, at("2027-01-05T16:30:00Z")).staff();
+      expect(sm.calls.exchanges).toBe(1); // three runs within the 2 hours: one token
+      await setmoreRestClient("r", sm.fetcher, store, at("2027-01-05T16:55:00Z")).staff(); // < 10 min left
+      expect(sm.calls.exchanges).toBe(2);
+      const row = await store.get();
+      expect(row?.token).toBe("tok2");
+      expect(row!.expiresAt.toISOString()).toBe("2027-01-05T18:54:59.000Z");
+    });
+
+    it("a refused token (another run minted a newer one) is replaced once and the call retried", async () => {
+      const sm = fakeSetmore();
+      const store = dbTokenStore(env.orgId, "test_access2");
+      const clock = at("2027-01-05T15:00:00Z");
+      await setmoreRestClient("r", sm.fetcher, store, clock).staff();
+      sm.mint(); // someone else invalidated our token
+      const staff = await setmoreRestClient("r", sm.fetcher, store, clock).staff();
+      expect(staff).toHaveLength(1);
+      expect(sm.calls.exchanges).toBe(2);
+    });
+
+    it("signed-in people (even owners) can't read cached tokens", async () => {
+      const owner = { ...env.as(env.sameer), role: "owner" as const };
+      const rows = await withCtx(owner, (tx) => tx.select().from(integrationTokens));
+      expect(rows).toHaveLength(0);
+      expect((await withCtx(env.sys, (tx) => tx.select().from(integrationTokens))).length).toBeGreaterThan(0);
+    });
   });
 });

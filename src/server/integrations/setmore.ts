@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { withCtx, systemCtx, type Ctx, type Tx } from "@/db/client";
-import { appointments, followUps, integrationState, leads, orgSettings, type Status } from "@/db/schema";
+import { appointments, followUps, integrationState, integrationTokens, leads, orgSettings, type Status } from "@/db/schema";
 import { bookingToRow, emailDomain, isExcludedContact, PUBLIC_EMAIL_DOMAINS, matchLead, matchLeadByName, plannedConsultStatus, statusForNewLead, type SmBooking, type SmCustomer, type SmNamed } from "@/lib/setmore";
 import { updateLead, setFollowUp, completeFollowUp, LeadError } from "@/server/leads/service";
 import { ingestLead } from "@/server/leads/intake";
@@ -30,10 +30,45 @@ export function setmoreConfigured(env: Record<string, string | undefined> = proc
 
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z"); // whole seconds, as Setmore requires
 
-export function setmoreRestClient(refreshToken: string, fetcher: typeof fetch = fetch): SetmoreClient {
+/** Where the current access token is kept between runs (Setmore: reuse it until it expires, don't mint one per run). */
+export interface TokenStore {
+  get(): Promise<{ token: string; expiresAt: Date } | null>;
+  set(token: string, expiresAt: Date): Promise<void>;
+}
+
+/** The cached token lives in `integration_tokens`, which only the system role can read (RLS). */
+export function dbTokenStore(orgId: string, key = "setmore_access"): TokenStore {
+  const ctx = systemCtx(orgId);
+  return {
+    async get() {
+      const [row] = await withCtx(ctx, (tx) =>
+        tx.select().from(integrationTokens).where(and(eq(integrationTokens.orgId, orgId), eq(integrationTokens.key, key))),
+      );
+      return row ? { token: row.token, expiresAt: row.expiresAt } : null;
+    },
+    async set(token, expiresAt) {
+      await withCtx(ctx, (tx) =>
+        tx
+          .insert(integrationTokens)
+          .values({ orgId, key, token, expiresAt, updatedAt: new Date() })
+          .onConflictDoUpdate({ target: [integrationTokens.orgId, integrationTokens.key], set: { token, expiresAt, updatedAt: new Date() } }),
+      );
+    },
+  };
+}
+
+/** Renew this long before expiry (a sync run takes well under this). */
+export const TOKEN_RENEW_MARGIN_MS = 10 * 60_000;
+
+export function setmoreRestClient(
+  refreshToken: string,
+  fetcher: typeof fetch = fetch,
+  store: TokenStore | null = null,
+  clock: () => Date = () => new Date(),
+): SetmoreClient {
   let token: string | null = null;
-  const auth = async () => {
-    if (token) return token;
+  // Setmore: a new access token cancels the previous one, so mint one only when the stored one is missing or about to expire
+  const exchange = async () => {
     const r = await fetcher(`${BASE}/o/oauth2/token?refreshToken=${encodeURIComponent(refreshToken)}`);
     if (!r.ok) {
       const body = (await r.json().catch(() => ({}))) as { error?: string };
@@ -45,13 +80,36 @@ export function setmoreRestClient(refreshToken: string, fetcher: typeof fetch = 
       }
       throw new Error(`Setmore token exchange failed (${r.status}${body.error ? " " + body.error : ""})`);
     }
-    const j = (await r.json()) as { data?: { token?: { access_token?: string } } };
-    token = j.data?.token?.access_token ?? null;
-    if (!token) throw new Error("Setmore token exchange returned no access token");
+    const j = (await r.json()) as { data?: { token?: { access_token?: string; expires?: number; expires_in?: number } } };
+    const t = j.data?.token;
+    if (!t?.access_token) throw new Error("Setmore token exchange returned no access token");
+    const now = clock().getTime();
+    const expiresAt = new Date(
+      typeof t.expires === "number" && t.expires > now ? t.expires : now + (typeof t.expires_in === "number" ? t.expires_in : 3600) * 1000,
+    );
+    if (store) await store.set(t.access_token, expiresAt).catch((e) => console.error("[setmore] couldn't cache token", (e as Error).message));
+    return t.access_token;
+  };
+  const stored = async () => {
+    const s = store ? await store.get().catch(() => null) : null;
+    return s && s.expiresAt.getTime() - clock().getTime() > TOKEN_RENEW_MARGIN_MS ? s.token : null;
+  };
+  const auth = async () => {
+    if (token) return token;
+    token = (await stored()) ?? (await exchange());
+    return token;
+  };
+  // the token was refused (expired early, or another run minted a newer one): take the newer stored one, else mint one
+  const reauth = async (refused: string) => {
+    const s = await stored();
+    token = s && s !== refused ? s : await exchange();
     return token;
   };
   const get = async <T>(path: string): Promise<{ data: T; cursor?: string }> => {
-    const r = await fetcher(BASE + path, { headers: { Authorization: `Bearer ${await auth()}`, Accept: "application/json" } });
+    const call = (t: string) => fetcher(BASE + path, { headers: { Authorization: `Bearer ${t}`, Accept: "application/json" } });
+    const used = await auth();
+    let r = await call(used);
+    if (r.status === 401) r = await call(await reauth(used));
     if (r.status === 404) return { data: undefined as T };
     if (!r.ok) {
       const body = (await r.json().catch(() => ({}))) as { errors?: { code?: string }[] };

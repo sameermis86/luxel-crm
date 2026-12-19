@@ -430,11 +430,11 @@ export async function syncSetmoreNowAction(): Promise<ActionResult> {
   let out = { fetched: 0, created: 0, linkedByName: 0 };
   const res = await run(async () => {
     authorize(session, "settings:manage");
-    const { applyBookings, runSetmoreSync, setmoreConfigured, setmoreRestClient } = await import("@/server/integrations/setmore");
+    const { applyBookings, runSetmoreSync, setmoreConfigured, setmoreRestClient, dbTokenStore } = await import("@/server/integrations/setmore");
     const { systemCtx } = await import("@/db/client");
     if (!setmoreConfigured()) throw new LeadError("Setmore isn't connected (SETMORE_REFRESH_TOKEN missing)");
     try {
-      const sm = await runSetmoreSync(session.orgId, setmoreRestClient(process.env.SETMORE_REFRESH_TOKEN!.trim()));
+      const sm = await runSetmoreSync(session.orgId, setmoreRestClient(process.env.SETMORE_REFRESH_TOKEN!.trim(), fetch, dbTokenStore(session.orgId)));
       const b = await applyBookings(systemCtx(session.orgId));
       out = { fetched: sm.fetched ?? 0, created: b.created, linkedByName: b.linkedByName };
     } catch (e) {

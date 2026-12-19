@@ -29,7 +29,9 @@ describe("trusted device", () => {
     const t = { uid: "u1", fid: "f1", iat: now - 1000, exp: now - 1000 + TRUST_MS };
     const v = await signTrust(t);
     expect(await readTrust(v)).toEqual(t);
-    expect(await readTrust(v.replace(/.$/, (c) => (c === "A" ? "B" : "A")))).toBeNull();
+    // tamper with a middle character of the signature (the last base64url character can differ only in padding bits)
+    const sig = v.lastIndexOf(".") + 5;
+    expect(await readTrust(v.slice(0, sig) + (v[sig] === "A" ? "B" : "A") + v.slice(sig + 1))).toBeNull();
     const ok = { uid: "u1", now, validAfter: null, factorIds: ["f1"] };
     expect(trustValid(t, ok)).toBe(true);
     expect(trustValid(t, { ...ok, uid: "u2" })).toBe(false);

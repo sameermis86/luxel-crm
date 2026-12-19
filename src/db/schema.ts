@@ -380,6 +380,22 @@ export const integrationState = pgTable(
   (t) => [primaryKey({ columns: [t.orgId, t.key] })],
 );
 
+/**
+ * Short-lived API access tokens cached between sync runs (e.g. Setmore's 2-hour token), so each run doesn't mint a
+ * new one. Only the system role can read or write it (RLS); long-lived secrets stay in Vercel env vars.
+ */
+export const integrationTokens = pgTable(
+  "integration_tokens",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    key: text("key").notNull(),
+    token: text("token").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.key] })],
+);
+
 /** Bookings pulled from a scheduler (Setmore). Read-only copy; matched to a lead by email/phone. */
 export const appointments = pgTable(
   "appointments",

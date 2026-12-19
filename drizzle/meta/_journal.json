@@ -197,6 +197,13 @@
       "when": 1797650456727,
       "tag": "0027_spotty_vanisher",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797701636799,
+      "tag": "0028_integration_tokens",
+      "breakpoints": true
     }
   ]
 }
