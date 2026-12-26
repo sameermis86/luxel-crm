@@ -47,7 +47,7 @@ async function main() {
   for (;;) {
     const v = deployVerdict(await deployments(), sha);
     if (v.status === "building" && wait && Date.now() < deadline) {
-      console.log(`… ${v.message.split(".")[0]}; checking again in 20s`);
+      console.log(`… still ${v.deployment.state?.toLowerCase() ?? "building"} (${v.deployment.url}); checking again in 20s`);
       await new Promise((r) => setTimeout(r, 20_000));
       continue;
     }
