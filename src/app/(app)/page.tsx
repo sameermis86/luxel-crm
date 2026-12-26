@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { withPage } from "@/server/page";
 import { computeDashboard, type Dashboard } from "@/server/dashboard";
-import { replySpeed } from "@/server/sales-insights";
+import { replySpeed, winLoss } from "@/server/sales-insights";
+import { change, dashboardInsights, type Insight } from "@/lib/dashboard-insights";
 import { startOfDayInTz, endOfDayExclusiveInTz } from "@/lib/dates";
 import { listUsers } from "@/server/leads/queries";
 import { dashToParams, parseDashFilter, RANGE_LABELS, type DashFilter } from "@/lib/metrics";
@@ -22,11 +23,16 @@ const PILL_LABEL: Record<(typeof RANGE_PILLS)[number], string> = { this_month: "
 
 export default async function DashboardPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const { df, d, users, now, tz, speed } = await withPage(async (tx, p) => {
+  const { df, d, users, now, tz, speed, bySpeed } = await withPage(async (tx, p) => {
     const tz = p.settings.businessHours.timezone;
     const df = parseDashFilter(sp, p.now, tz);
-    const [d, users, speed] = await Promise.all([computeDashboard(tx, df, p.wc), listUsers(tx), replySpeed(tx, startOfDayInTz(df.from, tz), endOfDayExclusiveInTz(df.to, tz))]);
-    return { df, d, users, now: p.now, tz, speed };
+    const [d, users, speed, wl] = await Promise.all([
+      computeDashboard(tx, df, p.wc),
+      listUsers(tx),
+      replySpeed(tx, startOfDayInTz(df.from, tz), endOfDayExclusiveInTz(df.to, tz)),
+      winLoss(tx, new Date(p.now.getTime() - 365 * 86_400_000), p.now),
+    ]);
+    return { df, d, users, now: p.now, tz, speed, bySpeed: wl.bySpeed };
   }, "sales:view");
 
   const one = (v?: string[]) => (v?.length === 1 ? v[0] : "");
@@ -42,6 +48,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
   const todoCount = todo.reduce((s, a) => s + a.count, 0);
   const quiet = d.actions.filter((a) => a.count > 0 && a.tone === "quiet");
   const pipeMax = Math.max(1, ...d.pipeline.map((p) => p.value));
+  const priorOf = (k: string) => d.prior.by[k]?.value ?? 0;
+  const vsLabel = `vs previous ${d.prior.days} days`;
+  const insights = dashboardInsights({
+    rangeDays: d.prior.days,
+    leads: { value: leadsN, prior: priorOf("leads"), href: lead("leads").href },
+    channels: channels.map((c) => ({ label: c.label, value: c.value, prior: priorOf(c.key), href: c.href })),
+    speed: { n: speed.n, median: speed.median, in4: speed.in4 },
+    bySpeed,
+    actions: d.actions.map((a) => {
+      // lists come oldest problem first: how long the first one has waited
+      const l = a.leads[0];
+      const since = a.key === "overdue" ? l?.nextFollowUpAt : a.key === "chase_quotes" ? l?.proposalSentAt : l?.createdAt;
+      return { key: a.key, title: a.title, count: a.count, href: a.href, oldestDays: since ? Math.floor((now.getTime() - new Date(since).getTime()) / 86_400_000) : null };
+    }),
+  });
 
   return (
     <div>
@@ -64,38 +85,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
       />
 
       <div className="space-y-6">
-      {/* Leads: total = sum of the channels */}
-      <section className="card overflow-hidden" aria-labelledby="leads-h">
-        <SectionHead id="leads-h" title="Leads" note={`came in · ${rangeLabel.toLowerCase()}`} />
-        <div className="grid grid-cols-2 border-t border-edge sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:divide-x lg:divide-edge max-lg:[&>*]:border-b max-lg:[&>*]:border-edge">
-          <Kpi c={lead("leads")} sub={`across ${channels.length} channels`} strong />
-          {channels.map((c) => <Kpi key={c.key} c={c} sub={`${share(c.value, leadsN)} of leads`} swatch={C[c.key as keyof typeof C]} />)}
-          <Kpi c={lead("needs_follow_up")} sub={`${share(lead("needs_follow_up").value, leadsN)} of leads`} alert />
-        </div>
-        {speed.n > 0 && (
-          <p className="border-t border-edge px-5 py-2.5 text-sm">
-            <span className="text-muted">Time to first reply: </span>
-            <span className="font-medium tabular">{speed.median == null ? "—" : speed.median < 1 ? `${Math.round(speed.median * 60)} min` : `${speed.median.toFixed(1)} h`}</span>
-            <span className="text-muted"> typical · {Math.round((speed.in1 / speed.n) * 100)}% within 1 hour · {Math.round((speed.in4 / speed.n) * 100)}% within 4 hours · <a href="/insights" className="underline">how speed affects wins</a></span>
-          </p>
-        )}
-      </section>
-
-      {/* Quotes: total = sent + action needed + signed + lost; each as a share of total */}
-      <section className="card overflow-hidden" aria-labelledby="quotes-h">
-        <SectionHead id="quotes-h" title="Quotes" note={`Goodshuffle stage of those leads · ${share(quotesTotal.value, leadsN)} of leads got a quote`} />
-        <div className="grid grid-cols-2 border-t border-edge sm:grid-cols-4 sm:divide-x sm:divide-edge max-sm:[&>*]:border-b max-sm:[&>*]:border-edge">
-          <Kpi c={quotesTotal} sub={stages.map((q) => q.numerator!.value).join(" + ")} strong />
-          {stages.map((q) => (
-            <Kpi key={q.key} c={q} sub={`${q.numerator!.value} of ${q.denominator!.value} quotes`} swatch={C[q.key as keyof typeof C]} />
-          ))}
-        </div>
-        {quotesTotal.value > 0 && (
-          <div className="flex h-2 border-t border-edge" aria-hidden>
-            {stages.map((q) => q.numerator!.value > 0 && <div key={q.key} style={{ width: `${(q.numerator!.value / quotesTotal.value) * 100}%`, background: C[q.key as keyof typeof C] }} className="border-r-2 border-card last:border-r-0" />)}
-          </div>
-        )}
-      </section>
+      {insights.length > 0 && <Insights items={insights} />}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* Next best actions */}
@@ -141,6 +131,44 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
         </div>
       </div>
 
+      {/* Leads: total = sum of the channels */}
+      <section className="card overflow-hidden" aria-labelledby="leads-h">
+        <SectionHead id="leads-h" title="Leads" note={`came in · ${rangeLabel.toLowerCase()}`} />
+        <div className="grid grid-cols-2 border-t border-edge sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:divide-x lg:divide-edge max-lg:[&>*]:border-b max-lg:[&>*]:border-edge">
+          <Kpi c={lead("leads")} sub={`across ${channels.length} channels`} strong delta={{ ...change(leadsN, priorOf("leads")), title: `${priorOf("leads")} ${vsLabel}`, href: d.prior.by.leads?.href }} />
+          {channels.map((c) => <Kpi key={c.key} c={c} sub={`${share(c.value, leadsN)} of leads`} swatch={C[c.key as keyof typeof C]} delta={{ ...change(c.value, priorOf(c.key)), title: `${priorOf(c.key)} ${vsLabel}`, href: d.prior.by[c.key]?.href }} />)}
+          <Kpi c={lead("needs_follow_up")} sub={`${share(lead("needs_follow_up").value, leadsN)} of leads`} alert />
+        </div>
+        {speed.n > 0 && !insights.some((x) => x.key === "speed") && (
+          <p className="border-t border-edge px-5 py-2.5 text-sm">
+            <span className="text-muted">Time to first reply: </span>
+            <span className="font-medium tabular">{speed.median == null ? "—" : speed.median < 1 ? `${Math.round(speed.median * 60)} min` : `${speed.median.toFixed(1)} h`}</span>
+            <span className="text-muted"> typical · {Math.round((speed.in1 / speed.n) * 100)}% within 1 hour · {Math.round((speed.in4 / speed.n) * 100)}% within 4 hours · <a href="/insights" className="underline">how speed affects wins</a></span>
+          </p>
+        )}
+      </section>
+
+      {quotesTotal.value === 0 ? (
+        <p className="card px-5 py-3 text-sm text-muted">
+          <span className="font-medium text-ink">Quotes:</span> none of these leads has a Goodshuffle quote yet. Quote stages show here once Goodshuffle syncs.
+        </p>
+      ) : (
+      <section className="card overflow-hidden" aria-labelledby="quotes-h">
+        <SectionHead id="quotes-h" title="Quotes" note={`Goodshuffle stage of those leads · ${share(quotesTotal.value, leadsN)} of leads got a quote`} />
+        <div className="grid grid-cols-2 border-t border-edge sm:grid-cols-4 sm:divide-x sm:divide-edge max-sm:[&>*]:border-b max-sm:[&>*]:border-edge">
+          <Kpi c={quotesTotal} sub={stages.map((q) => q.numerator!.value).join(" + ")} strong />
+          {stages.map((q) => (
+            <Kpi key={q.key} c={q} sub={`${q.numerator!.value} of ${q.denominator!.value} quotes`} swatch={C[q.key as keyof typeof C]} />
+          ))}
+        </div>
+        {quotesTotal.value > 0 && (
+          <div className="flex h-2 border-t border-edge" aria-hidden>
+            {stages.map((q) => q.numerator!.value > 0 && <div key={q.key} style={{ width: `${(q.numerator!.value / quotesTotal.value) * 100}%`, background: C[q.key as keyof typeof C] }} className="border-r-2 border-card last:border-r-0" />)}
+          </div>
+        )}
+      </section>
+      )}
+
       {/* Trend */}
       <section className="card p-5" aria-labelledby="trend-h">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -173,22 +201,27 @@ function SectionHead({ id, title, note }: { id: string; title: string; note: str
   );
 }
 
-function Kpi({ c, sub, alert, strong, swatch }: { c: Dashboard["leadNums"][number]; sub: string; alert?: boolean; strong?: boolean; swatch?: string }) {
+function Kpi({ c, sub, alert, strong, swatch, delta }: { c: Dashboard["leadNums"][number]; sub: string; alert?: boolean; strong?: boolean; swatch?: string; delta?: { pct: number | null; label: string; title: string; href?: string } }) {
   return (
     <Link
       href={c.href}
       title={c.definition}
       data-metric={c.key}
       data-value={c.numerator ? c.numerator.value : c.value}
-      className={`group relative block px-5 py-4 transition-colors duration-150 hover:bg-card-2 ${strong ? "bg-card-2/60" : ""}`}
+      className={`group relative block px-5 py-3.5 transition-colors duration-150 hover:bg-card-2 ${strong ? "bg-card-2/60" : ""}`}
     >
       <div className="flex items-center gap-1.5 text-[13px] text-muted">
         {swatch && <span className="inline-block h-2 w-2 rounded-[3px]" style={{ background: swatch }} aria-hidden />}
         {c.label}
         <ArrowRight size={13} className="ml-auto -translate-x-1 text-faint opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100" aria-hidden />
       </div>
-      <div className={`mt-1.5 font-display leading-none tabular ${strong ? "text-[38px]" : "text-[32px]"} ${alert && c.value > 0 ? "text-bloom" : ""}`}>{c.display}</div>
-      <div className="mt-2 truncate text-xs text-muted">{sub}</div>
+      <div className="mt-1.5 flex items-baseline gap-2">
+        <span className={`font-display leading-none tabular ${strong ? "text-[32px]" : "text-[26px]"} ${alert && c.value > 0 ? "text-bloom" : ""}`}>{c.display}</span>
+        {delta && delta.pct != null && delta.pct !== 0 && (
+          <span title={delta.title} className={`text-xs font-medium tabular ${delta.pct > 0 ? "text-stem-strong" : "text-bloom"}`}>{delta.label}</span>
+        )}
+      </div>
+      <div className="mt-1.5 truncate text-xs text-muted">{sub}</div>
     </Link>
   );
 }
@@ -318,5 +351,30 @@ function TableView({ head, rows }: { head: string[]; rows: React.ReactNode[][] }
         </tbody>
       </table>
     </details>
+  );
+}
+
+const INSIGHT_TONE = { urgent: "bg-bloom", watch: "bg-amber", good: "bg-stem" } as const;
+
+/** "What's changing": up to three insights, each with one next step. */
+function Insights({ items }: { items: Insight[] }) {
+  return (
+    <section aria-labelledby="insights-h">
+      <h2 id="insights-h" className="sr-only">What's changing</h2>
+      <ul className={`grid gap-3 ${items.length === 3 ? "md:grid-cols-3" : items.length === 2 ? "md:grid-cols-2" : ""}`}>
+        {items.map((i) => (
+          <li key={i.key} className="card flex flex-col p-4">
+            <p className="flex items-start gap-2 text-[15px] font-medium leading-snug">
+              <span className={`mt-1.5 size-2 shrink-0 rounded-full ${INSIGHT_TONE[i.tone]}`} aria-hidden />
+              <span>{i.title}<span className="sr-only"> ({i.tone === "urgent" ? "act now" : i.tone === "watch" ? "keep an eye on it" : "going well"})</span></span>
+            </p>
+            <p className="mt-1 flex-1 pl-4 text-sm text-muted">{i.body}</p>
+            <Link href={i.action.href} className="mt-3 ml-4 inline-flex w-fit items-center gap-1 text-sm font-medium text-ink underline-offset-4 hover:underline">
+              {i.action.label} <ArrowRight size={14} aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

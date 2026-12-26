@@ -91,9 +91,13 @@ describe("acceptance: every dashboard number lists exactly that many records", (
         }
         for (const a of d.actions) {
           checks.push([`action ${a.key}`, a.count, a.href]);
-          expect(a.leads.length).toBe(Math.min(4, a.count));
+          expect(a.leads.length).toBe(Math.min(3, a.count));
         }
         for (const p of d.pipeline) checks.push([`pipeline ${p.key}`, p.value, p.href]);
+        // "vs previous N days": the comparison numbers are LeadFilters too, and the channels add up there as well
+        for (const [k, v] of Object.entries(d.prior.by)) checks.push([`prior ${k}`, v.value, v.href]);
+        expect(Object.entries(d.prior.by).filter(([k]) => k.startsWith("ch_")).reduce((s, [, v]) => s + v.value, 0)).toBe(d.prior.by.leads.value);
+        expect(d.prior.to < df.from).toBe(true);
         for (const t of d.trend) {
           checks.push([`${d.bucket} ${t.period}`, t.total, t.href]);
           for (const k of ["quote_builder", "contact_us_form", "goodshuffle", "other"] as const) checks.push([`${d.bucket} ${t.period} ${k}`, t[k], t.hrefs[k]]);

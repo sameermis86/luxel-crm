@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { leads, type Source } from "@/db/schema";
 import { leadWhere, leadsHref, type LeadFilter, type WhereContext } from "@/lib/lead-filters";
-import { base, CHANNELS, dims, leadCards, nextActions, OTHER_CHANNELS, PIPELINE, quoteCards, type DashFilter, type Metric } from "@/lib/metrics";
-import { addDaysToDate, lastOfMonth } from "@/lib/dates";
+import { base, CHANNELS, COMPARABLE_CARDS, dims, leadCards, nextActions, OTHER_CHANNELS, PIPELINE, priorPeriod, quoteCards, type DashFilter, type Metric } from "@/lib/metrics";
+import { addDaysToDate, dateInTz, lastOfMonth } from "@/lib/dates";
 import { countLeads, listLeads } from "./leads/queries";
 
 export interface CardValue {
@@ -46,15 +46,19 @@ export async function computeDashboard(tx: Tx, df: DashFilter, wc: WhereContext)
   const b = base(df);
   const bWhere = leadWhere(b, wc);
 
-  const [leadNums, quotes] = await Promise.all([
+  // the same number of days just before (to today), for "vs previous" on lead counts; each is a LeadFilter too
+  const prev = priorPeriod(df, dateInTz(wc.now, tz));
+  const [leadNums, quotes, priorNums] = await Promise.all([
     Promise.all(leadCards(df).map((m) => evalMetric(tx, m, wc))),
     Promise.all(quoteCards(df).map((m) => evalMetric(tx, m, wc))),
+    Promise.all(leadCards({ ...df, from: prev.from, to: prev.to }).filter((m) => COMPARABLE_CARDS.has(m.key)).map((m) => evalMetric(tx, m, wc))),
   ]);
+  const prior = { days: prev.days, from: prev.from, to: prev.to, by: Object.fromEntries(priorNums.map((c) => [c.key, { value: c.value, href: c.href }])) as Record<string, { value: number; href: string }> };
 
   // Next best actions: count + the first few leads, oldest problem first
   const actions = await Promise.all(
     nextActions(df, wc.now, tz, wc.settings.followUps).map(async (a) => {
-      const { rows, total } = await listLeads(tx, a.filter, wc, { ...a.sort, page: 1, per: 4 });
+      const { rows, total } = await listLeads(tx, a.filter, wc, { ...a.sort, page: 1, per: 3 });
       return {
         key: a.key, title: a.title, hint: a.hint, tone: a.tone, why: a.why, count: total, href: leadsHref(a.filter, a.sort),
         leads: rows.map((r) => ({
@@ -115,7 +119,7 @@ export async function computeDashboard(tx: Tx, df: DashFilter, wc: WhereContext)
     };
   });
 
-  return { leadNums, quotes, actions, pipeline, trend, bucket };
+  return { leadNums, quotes, prior, actions, pipeline, trend, bucket };
 }
 
 export type Dashboard = Awaited<ReturnType<typeof computeDashboard>>;

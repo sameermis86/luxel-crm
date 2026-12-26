@@ -217,3 +217,16 @@ export const metricWhere = (f: LeadFilter, wc: WhereContext): SQL => leadWhere(f
 export const metricHref = (f: LeadFilter) => leadsHref(f);
 
 export { FUNNEL_REACHED };
+
+/**
+ * The period to compare against: the same number of days immediately before, counted up to today when the range
+ * runs into the future (e.g. "This month" on the 25th compares 25 days with the 25 days before).
+ */
+export function priorPeriod(df: DashFilter, today: string): { from: string; to: string; days: number } {
+  const end = df.to > today ? today : df.to;
+  const days = Math.max(1, Math.round((Date.parse(end) - Date.parse(df.from)) / 86_400_000) + 1);
+  return { from: addDaysToDate(df.from, -days), to: addDaysToDate(end, -days), days };
+}
+
+/** Lead cards that compare meaningfully across periods (counts of leads that came in, not "awaiting now"). */
+export const COMPARABLE_CARDS = new Set(["leads", ...CHANNELS.map((c) => `ch_${c.key}`), "ch_other"]);
