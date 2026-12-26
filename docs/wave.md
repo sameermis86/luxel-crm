@@ -7,7 +7,7 @@ changed in Wave.
 
 Finance shows: invoiced in Wave for the year (by invoice date; drafts don't count), "Invoiced in Wave" per contract
 (sum of its non-draft invoices, or *Not invoiced*), and Wave invoices without a known project number.
-Paid amounts aren't shown (Finance is revenue only).
+Amounts still due are on Finance → Receivables (below).
 
 ## Connecting
 1. In Wave, open the developer portal (Settings → Integrations → Developer / developer.waveapps.com), create an
@@ -48,3 +48,20 @@ own Account Type text. P&L by month (income, cost of goods sold → gross profit
 flow = money in/out of CASH_AND_BANK accounts, with same-day equal transfers between two bank accounts cancelled;
 month-end bank balance from the report's starting balances, or walked back from the daily Wave snapshot on the
 upload's last day. Balance sheet = live balances from the API (same component as the overview).
+
+## Receivables (Finance → Receivables)
+
+What clients still owe, from two sources (`financeReceivables` in `src/server/finance.ts`):
+- **Wave invoices** with an amount due (not drafts, not PAID), aged by due date: not yet due, 1–30, 31–60, 61–90, 90+ days late.
+- **Goodshuffle balances** (the "Amount Due" column of the project export), due on the event date or
+  `forecast.balanceDueDaysBeforeEvent` days before it (Settings → Finance: receivables). A contract that also has an
+  unpaid Wave invoice is the same money and is counted once, on the Wave side.
+- **Balance due before the event**: events from today through `forecast.dueSoonDays` (default 30) with a balance.
+
+"Draft reminder" opens an editable payment reminder (`paymentReminderDraft` in `src/lib/finance.ts`: names the sender
+and Luxel) to copy, or "Open in my email" (a mailto link, hidden for clients who unsubscribed from email).
+**The app never sends it.** Amounts are as fresh as the last Wave sync and Goodshuffle import.
+
+The overview (`/finance`) also shows a data-health strip (last Goodshuffle import, how far the uploaded Wave
+transactions go, Wave sync, invoices still to match), the year against last year by event month (Goodshuffle has no
+signing date, so this compares events held), and, when Wave is used for invoicing, signed contracts with no invoice.

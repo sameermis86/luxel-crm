@@ -172,6 +172,10 @@ export const forecastSchema = z.object({
   defaultWinRate: z.number().min(0).max(1).default(0.3),
   /** months of uploaded Wave transactions used for the cost run-rate */
   costMonths: z.number().int().min(1).max(24).default(6),
+  /** Receivables: a Goodshuffle balance is due this many days before the event (0 = on the event date) */
+  balanceDueDaysBeforeEvent: z.number().int().min(0).max(120).default(0),
+  /** Receivables: "balance due before the event" lists events this many days ahead */
+  dueSoonDays: z.number().int().min(1).max(180).default(30),
 });
 
 export const settingsSchema = z.object({
@@ -179,7 +183,7 @@ export const settingsSchema = z.object({
   sms: smsSchema.default(DEFAULT_SMS()),
   emailReminders: emailRemindersSchema.default(DEFAULT_EMAIL_REMINDERS()),
   playbook: playbookSchema.default(DEFAULT_PLAYBOOK()),
-  forecast: forecastSchema.default({ salesTaxRate: 0.13, defaultWinRate: 0.3, costMonths: 6 }),
+  forecast: forecastSchema.default({ salesTaxRate: 0.13, defaultWinRate: 0.3, costMonths: 6, balanceDueDaysBeforeEvent: 0, dueSoonDays: 30 }),
   mailbox: mailboxSchema.default({ backfillDays: 700, batchSize: 1500, followUpGraceHours: 12 }),
   setmore: setmoreSchema.default({ proposalServices: ["existing booking", "quote review"], excludeContacts: [] }),
   ops: opsSchema.default({ setupSteps: [], teardownSteps: [], keepDaysAfter: 14 }),
@@ -207,7 +211,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sms: DEFAULT_SMS(),
   emailReminders: DEFAULT_EMAIL_REMINDERS(),
   playbook: DEFAULT_PLAYBOOK(),
-  forecast: { salesTaxRate: 0.13, defaultWinRate: 0.3, costMonths: 6 },
+  forecast: { salesTaxRate: 0.13, defaultWinRate: 0.3, costMonths: 6, balanceDueDaysBeforeEvent: 0, dueSoonDays: 30 },
   mailbox: { backfillDays: 700, batchSize: 1500, followUpGraceHours: 12 },
   setmore: { proposalServices: ["existing booking", "quote review"], excludeContacts: [] },
 

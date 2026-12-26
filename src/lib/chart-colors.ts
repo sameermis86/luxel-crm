@@ -11,6 +11,7 @@ export const C = {
   leads: "#5B7FC7",
   won: "#3D8A5F",
   revenue: "#3D8A5F", // Finance: booked contract value (single series)
+  prevYear: "#5B7FC7", // Finance year over year: last year (blue) next to this year (revenue green), the validated leads/won pair
   qualified: "#3D8A5F",
   needs_info: "#D4A017",
   unqualified: "#8B6BB8",

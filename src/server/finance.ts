@@ -1,6 +1,8 @@
-import { and, asc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
 import { withCtx, type Ctx, type Tx } from "@/db/client";
-import { financeContracts, financeImports, leads, waveAccounts, waveBalanceSnapshots, waveInvoices } from "@/db/schema";
+import { financeContracts, financeImports, leads, waveAccounts, waveBalanceSnapshots, waveInvoices, waveLedgerImports } from "@/db/schema";
+import { addDaysToDate } from "@/lib/dates";
+import { agingTotals, daysBetween } from "@/lib/finance";
 import { INVOICED_STATUSES } from "@/lib/wave";
 import type { FinanceMapping, FinanceRow } from "@/lib/finance";
 import { audit } from "./audit";
@@ -158,4 +160,123 @@ export async function waveBalances(tx: Tx, today: string) {
     .groupBy(waveBalanceSnapshots.day)
     .orderBy(waveBalanceSnapshots.day);
   return { groups, firstSnapshot: dayList[0] ?? null, snapshotDays: dayList.length, weekDay: week?.day ?? null, monthDay: month?.day ?? null, cashTrend };
+}
+
+
+/* ----------------------------- data health, invoicing gaps, receivables, year over year ----------------------------- */
+
+const invoicedSql = () => sql`${waveInvoices.status} in (${sql.join(INVOICED_STATUSES.map((x) => sql`${x}`), sql`, `)})`;
+
+/** How fresh each Finance source is, and what still needs matching. */
+export async function financeHealth(tx: Tx) {
+  const [imp] = await tx.select({ at: financeImports.createdAt, filename: financeImports.filename }).from(financeImports).orderBy(desc(financeImports.createdAt)).limit(1);
+  const [ledger] = await tx
+    .select({ at: waveLedgerImports.finishedAt, dateTo: sql<string>`${waveLedgerImports.dateTo}::text` })
+    .from(waveLedgerImports)
+    .where(eq(waveLedgerImports.status, "done"))
+    .orderBy(desc(waveLedgerImports.dateTo), desc(waveLedgerImports.finishedAt))
+    .limit(1);
+  const [inv] = await tx
+    .select({ invoices: sql<number>`count(*)::int`, unmatched: sql<number>`count(*) filter (where ${waveInvoices.contractId} is null)::int` })
+    .from(waveInvoices)
+    .where(invoicedSql());
+  const [c] = await tx
+    .select({ contracts: sql<number>`count(*)::int`, undated: sql<number>`count(*) filter (where ${financeContracts.eventDate} is null)::int`, unlinked: sql<number>`count(*) filter (where ${financeContracts.leadId} is null)::int` })
+    .from(financeContracts);
+  return {
+    lastImportAt: imp?.at ?? null,
+    lastImportFile: imp?.filename ?? null,
+    ledgerUploadedAt: ledger?.at ?? null,
+    ledgerThrough: ledger?.dateTo ?? null,
+    waveInvoices: inv?.invoices ?? 0,
+    unmatchedInvoices: inv?.unmatched ?? 0,
+    contracts: c?.contracts ?? 0,
+    undatedContracts: c?.undated ?? 0,
+    unlinkedContracts: c?.unlinked ?? 0,
+  };
+}
+
+/** Signed contracts (events from `sinceDays` ago on) with no invoice in Wave yet, soonest event first. */
+export async function signedNotInvoiced(tx: Tx, today: string, sinceDays = 30) {
+  return tx
+    .select({ id: financeContracts.id, project: financeContracts.project, client: financeContracts.client, name: financeContracts.name, eventDate: financeContracts.eventDate, total: financeContracts.total, leadId: financeContracts.leadId, recordId: leads.recordId })
+    .from(financeContracts)
+    .leftJoin(leads, eq(leads.id, financeContracts.leadId))
+    .where(
+      and(
+        isNotNull(financeContracts.eventDate),
+        gte(financeContracts.eventDate, addDaysToDate(today, -sinceDays)),
+        sql`not exists (select 1 from ${waveInvoices} where ${waveInvoices.contractId} = ${financeContracts.id} and ${invoicedSql()})`,
+      ),
+    )
+    .orderBy(asc(financeContracts.eventDate))
+    .limit(200);
+}
+
+/**
+ * Money owed to the business. Wave invoices (amount due > 0, by due date) when Wave is used for invoicing;
+ * and Goodshuffle balances (balance > 0), due `dueDaysBefore` days before the event, except contracts that
+ * already have an unpaid Wave invoice (the same money, counted once).
+ */
+export async function financeReceivables(tx: Tx, today: string, opts: { dueDaysBefore: number; dueSoonDays: number }) {
+  const waveRows = await tx
+    .select({ id: waveInvoices.id, invoiceNumber: waveInvoices.invoiceNumber, customerName: waveInvoices.customerName, status: waveInvoices.status, invoiceDate: waveInvoices.invoiceDate, dueDate: waveInvoices.dueDate, total: waveInvoices.total, amountDue: waveInvoices.amountDue, viewUrl: waveInvoices.viewUrl, project: waveInvoices.project, contractId: waveInvoices.contractId, leadId: financeContracts.leadId, recordId: leads.recordId, email: leads.email, emailOptOut: sql<boolean>`${leads.emailOptOutAt} is not null` })
+    .from(waveInvoices)
+    .leftJoin(financeContracts, eq(financeContracts.id, waveInvoices.contractId))
+    .leftJoin(leads, eq(leads.id, financeContracts.leadId))
+    .where(and(invoicedSql(), sql`${waveInvoices.status} <> 'PAID'`, sql`coalesce(${waveInvoices.amountDue}, 0) > 0`))
+    .orderBy(asc(waveInvoices.dueDate));
+  const gsRows = await tx
+    .select({ id: financeContracts.id, project: financeContracts.project, client: financeContracts.client, name: financeContracts.name, eventDate: financeContracts.eventDate, total: financeContracts.total, paid: financeContracts.paid, balance: financeContracts.balance, leadId: financeContracts.leadId, recordId: leads.recordId, email: leads.email, emailOptOut: sql<boolean>`${leads.emailOptOutAt} is not null` })
+    .from(financeContracts)
+    .leftJoin(leads, eq(leads.id, financeContracts.leadId))
+    .where(sql`coalesce(${financeContracts.balance}, 0) > 0`)
+    .orderBy(asc(financeContracts.eventDate));
+  const wave = waveRows.map((w) => ({ ...w, amountDue: w.amountDue ?? 0, daysLate: w.dueDate ? Math.max(0, daysBetween(w.dueDate, today)) : 0 }));
+  // a contract with an unpaid Wave invoice is the same debt: count it once, on the Wave side
+  const onWave = new Set(waveRows.map((w) => w.contractId).filter(Boolean));
+  const goodshuffle = gsRows.filter((g) => !onWave.has(g.id)).map((g) => {
+    const due = g.eventDate ? addDaysToDate(g.eventDate, -opts.dueDaysBefore) : null;
+    return { ...g, balance: g.balance ?? 0, due, daysLate: due ? Math.max(0, daysBetween(due, today)) : 0 };
+  });
+  const soonEnd = addDaysToDate(today, opts.dueSoonDays);
+  const dueSoon = goodshuffle.filter((g) => g.eventDate && g.eventDate >= today && g.eventDate <= soonEnd);
+  const total = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
+  return {
+    wave: { items: wave, total: total(wave.map((w) => w.amountDue)), aging: agingTotals(wave.map((w) => ({ due: w.dueDate, amount: w.amountDue })), today), overdue: wave.filter((w) => w.daysLate > 0) },
+    goodshuffle: { items: goodshuffle, total: total(goodshuffle.map((g) => g.balance)), aging: agingTotals(goodshuffle.map((g) => ({ due: g.due, amount: g.balance })), today), overdue: goodshuffle.filter((g) => g.daysLate > 0) },
+    dueSoon,
+    dueSoonTotal: total(dueSoon.map((g) => g.balance)),
+    dueSoonEnd: soonEnd,
+  };
+}
+
+/**
+ * This year against last year, by event month, plus "so far": events from Jan 1 through today's month and day
+ * in each year. (Goodshuffle's export has no signing date, so this compares events held, not bookings made.)
+ */
+export async function financeYearOverYear(tx: Tx, year: number, today: string) {
+  const rows = await tx
+    .select({ y: sql<number>`extract(year from ${financeContracts.eventDate})::int`, m: sql<number>`extract(month from ${financeContracts.eventDate})::int`, contracts: sql<number>`count(*)::int`, total: sum(financeContracts.total) })
+    .from(financeContracts)
+    .where(and(gte(financeContracts.eventDate, `${year - 1}-01-01`), lt(financeContracts.eventDate, `${year + 1}-01-01`)))
+    .groupBy(sql`1`, sql`2`);
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const cur = rows.find((r) => r.y === year && r.m === i + 1);
+    const prev = rows.find((r) => r.y === year - 1 && r.m === i + 1);
+    return { month: i + 1, total: cur?.total ?? 0, contracts: cur?.contracts ?? 0, prevTotal: prev?.total ?? 0, prevContracts: prev?.contracts ?? 0 };
+  });
+  // "so far": only meaningful while `year` is the current year
+  const md = today.slice(5);
+  const thisYear = Number(today.slice(0, 4));
+  let soFar: { total: number; prevTotal: number; through: string } | null = null;
+  if (year === thisYear) {
+    const span = async (y: number) => {
+      const [r] = await tx.select({ total: sum(financeContracts.total) }).from(financeContracts).where(and(gte(financeContracts.eventDate, `${y}-01-01`), lte(financeContracts.eventDate, `${y}-${md === "02-29" ? "02-28" : md}`)));
+      return r?.total ?? 0;
+    };
+    soFar = { total: await span(year), prevTotal: await span(year - 1), through: today };
+  }
+  const sumOf = (k: "total" | "prevTotal") => Math.round(months.reduce((a, m) => a + m[k], 0) * 100) / 100;
+  return { year, months, total: sumOf("total"), prevTotal: sumOf("prevTotal"), soFar };
 }

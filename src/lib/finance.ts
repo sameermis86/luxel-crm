@@ -81,3 +81,63 @@ export function mapFinanceRow(raw: Record<string, string>, mapping: FinanceMappi
     row: { project, total, paid, balance, client: get("client") || null, name: get("name") || null, eventDate: parseDate(get("eventDate")), status },
   };
 }
+
+/* ----------------------------- receivables: aging and reminder drafts ----------------------------- */
+
+/** Days from `from` to `to` (both YYYY-MM-DD); positive when `to` is later. */
+export function daysBetween(from: string, to: string): number {
+  const d = (s: string) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  return Math.round((d(to) - d(from)) / 86_400_000);
+}
+
+export const AGING_BUCKETS = ["current", "1-30", "31-60", "61-90", "90+"] as const;
+export type AgingBucket = (typeof AGING_BUCKETS)[number];
+export const AGING_LABELS: Record<AgingBucket, string> = { current: "Not yet due", "1-30": "1–30 days late", "31-60": "31–60 days late", "61-90": "61–90 days late", "90+": "Over 90 days late" };
+
+/** Which aging bucket an amount falls in, by how many days past its due date `today` is. No due date: current. */
+export function agingBucket(due: string | null, today: string): AgingBucket {
+  if (!due) return "current";
+  const late = daysBetween(due, today);
+  if (late <= 0) return "current";
+  if (late <= 30) return "1-30";
+  if (late <= 60) return "31-60";
+  if (late <= 90) return "61-90";
+  return "90+";
+}
+
+/** Sum amounts into aging buckets (every bucket present, in order). */
+export function agingTotals(items: { due: string | null; amount: number }[], today: string) {
+  const out = Object.fromEntries(AGING_BUCKETS.map((b) => [b, { amount: 0, count: 0 }])) as Record<AgingBucket, { amount: number; count: number }>;
+  for (const i of items) {
+    if (!(i.amount > 0)) continue;
+    const b = out[agingBucket(i.due, today)];
+    b.amount = Math.round((b.amount + i.amount) * 100) / 100;
+    b.count++;
+  }
+  return out;
+}
+
+const money = (n: number) => n.toLocaleString("en-CA", { style: "currency", currency: "CAD" });
+const longDate = (s: string) => new Date(s + "T12:00:00Z").toLocaleDateString("en-CA", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+
+/**
+ * A payment-reminder draft for a person to review, edit and send themselves (copied, never sent by the app).
+ * Names the sender and the invoice or event; amounts and dates come from Wave or the Goodshuffle export.
+ */
+export function paymentReminderDraft(i: { client: string | null; amountDue: number; invoiceNumber?: string | null; dueDate?: string | null; eventDate?: string | null; senderName: string }) {
+  const first = (i.client ?? "").trim().split(/\s+/)[0] || "there";
+  const what = i.invoiceNumber ? `invoice #${i.invoiceNumber}` : i.eventDate ? `your event on ${longDate(i.eventDate)}` : "your booking";
+  const subject = i.invoiceNumber ? `Reminder: invoice #${i.invoiceNumber} from Luxel Decor & Flowers` : "A quick reminder from Luxel Decor & Flowers";
+  const when = i.dueDate ? (i.invoiceNumber ? ` was due on ${longDate(i.dueDate)}` : ` is due by ${longDate(i.dueDate)}`) : "";
+  const body = [
+    `Hi ${first},`,
+    "",
+    `I hope you're well. This is a friendly reminder that the balance of ${money(i.amountDue)} for ${what}${when}.`,
+    "If you've already sent it, thank you, and please ignore this note. If anything has changed or you'd like to talk about it, just reply and we'll sort it out together.",
+    "",
+    "Warm regards,",
+    i.senderName,
+    "Luxel Decor & Flowers",
+  ].join("\n");
+  return { subject, body };
+}

@@ -105,6 +105,22 @@ export default async function SettingsPage() {
           </div>
         </section>
 
+        {/* Finance */}
+        <section className="card p-5" id="finance">
+          <h2 className="text-[19px]">Finance: receivables</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            When a Goodshuffle balance counts as due, and how far ahead Receivables lists events that still have a balance.
+          </p>
+          <div className="mt-3 flex flex-wrap items-end gap-4">
+            <N name="forecast.balanceDueDaysBeforeEvent" value={s.forecast.balanceDueDaysBeforeEvent} label="Balance due: days before the event (0 = event day)" w="w-28" />
+            <N name="forecast.dueSoonDays" value={s.forecast.dueSoonDays} label="Upcoming balances: days ahead" w="w-28" />
+            {/* the forecast tunables have no fields of their own yet: keep their current values on save */}
+            <input type="hidden" name="forecast.salesTaxRate" value={s.forecast.salesTaxRate} />
+            <input type="hidden" name="forecast.defaultWinRate" value={s.forecast.defaultWinRate} />
+            <input type="hidden" name="forecast.costMonths" value={s.forecast.costMonths} />
+          </div>
+        </section>
+
         {/* Reminder emails */}
         <section className="card p-5" id="emails">
           <h2 className="text-[19px]">Reminders: emails</h2>

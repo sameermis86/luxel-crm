@@ -44,3 +44,34 @@ describe("Goodshuffle project list export", () => {
     expect(mapFinanceRow(row("Quote Sent", "$0.00 CAD", "$0.00 CAD"), m)).toMatchObject({ ok: false, notContract: true });
   });
 });
+
+import { agingBucket, agingTotals, daysBetween, paymentReminderDraft } from "@/lib/finance";
+
+describe("receivables", () => {
+  it("buckets by days past the due date", () => {
+    expect(daysBetween("2026-12-01", "2026-12-26")).toBe(25);
+    expect(agingBucket(null, "2026-12-26")).toBe("current");
+    expect(agingBucket("2026-12-26", "2026-12-26")).toBe("current");
+    expect(agingBucket("2026-12-25", "2026-12-26")).toBe("1-30");
+    expect(agingBucket("2026-11-26", "2026-12-26")).toBe("1-30");
+    expect(agingBucket("2026-11-25", "2026-12-26")).toBe("31-60");
+    expect(agingBucket("2026-09-27", "2026-12-26")).toBe("61-90");
+    expect(agingBucket("2026-09-26", "2026-12-26")).toBe("90+");
+  });
+  it("totals amounts per bucket and skips zero or negative amounts", () => {
+    const t = agingTotals([{ due: "2027-01-10", amount: 100 }, { due: "2026-12-01", amount: 50.1 }, { due: "2026-12-10", amount: 49.9 }, { due: "2026-01-01", amount: 0 }], "2026-12-26");
+    expect(t.current).toEqual({ amount: 100, count: 1 });
+    expect(t["1-30"]).toEqual({ amount: 100, count: 2 });
+    expect(t["90+"]).toEqual({ amount: 0, count: 0 });
+  });
+  it("drafts a reminder that names the sender and the invoice, for a person to send", () => {
+    const d = paymentReminderDraft({ client: "Sofia Rossi", amountDue: 1250, invoiceNumber: "1042", dueDate: "2026-12-01", senderName: "Sameer" });
+    expect(d.subject).toBe("Reminder: invoice #1042 from Luxel Decor & Flowers");
+    expect(d.body).toContain("Hi Sofia,");
+    expect(d.body).toContain("$1,250.00 for invoice #1042 was due on December 1, 2026");
+    expect(d.body).toMatch(/Sameer\nLuxel Decor & Flowers$/);
+    const e = paymentReminderDraft({ client: null, amountDue: 500, eventDate: "2027-06-12", dueDate: "2027-05-29", senderName: "Mansi" });
+    expect(e.body).toContain("Hi there,");
+    expect(e.body).toContain("for your event on June 12, 2027 is due by May 29, 2027");
+  });
+});
