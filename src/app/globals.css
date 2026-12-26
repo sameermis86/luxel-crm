@@ -64,14 +64,22 @@
   --text-figure: 28px;
 
   /* elevation: only for things that float (menus, dialogs, drawers) */
+  --shadow-2xs: 0 0 #0000;
   --shadow-xs: 0 0 #0000;
   --shadow-sm: 0 0 #0000;
   --shadow-md: 0 4px 12px rgb(24 24 26 / 0.08);
   --shadow-lg: 0 8px 28px rgb(24 24 26 / 0.14), 0 1px 3px rgb(24 24 26 / 0.08);
 
-  /* shape: 4px everywhere */
+  /* shape: 4px everywhere. Tailwind's rounded-* scale is capped here so no screen can drift */
   --radius-control: 4px;
   --radius-card: 4px;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
 
   /* spacing: 4px grid (Tailwind's default scale); touch targets 44px on phones */
   --spacing-touch: 44px;

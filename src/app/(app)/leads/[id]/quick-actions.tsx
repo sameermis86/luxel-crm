@@ -49,10 +49,10 @@ export function QuickActions(props: {
       key={k}
       type="button"
       onClick={() => { setPanel(panel === k ? null : k); setPrompt(null); }}
-      className={`${primary && panel !== k ? "btn-primary" : "btn"} ${panel === k ? "border-ink/40 bg-card-2 ring-2 ring-ink/10" : ""} ${everyday.has(k) || more || panel === k ? "" : "max-sm:hidden"}`}
+      className={`btn ${panel === k ? "border-accent bg-accent-soft" : ""} ${everyday.has(k) || more || panel === k ? "" : "max-sm:hidden"}`}
       aria-expanded={panel === k}
     >
-      <Icon size={15} strokeWidth={1.75} /> {label}
+      {label}
     </button>
   );
 
@@ -60,14 +60,14 @@ export function QuickActions(props: {
     <div className="mt-5">
       <div className="flex flex-wrap items-center gap-2">
         {log.map((b, i) => btn(b, i === 0))}
-        <span className="mx-1 hidden h-6 w-px bg-edge-strong sm:block" aria-hidden />
+        <span className="mx-1 hidden h-6 w-px bg-rule sm:block" aria-hidden />
         {manage.map((b) => btn(b))}
         <button type="button" className="btn-ghost sm:hidden" aria-expanded={more} onClick={() => setMore((m) => !m)}>{more ? "Fewer" : "More"}</button>
       </div>
 
       {prompt && panel === null && (
-        <div className="mt-4 rounded-xl border border-stem/30 bg-stem-soft/60 p-4 text-sm">
-          <p className="mb-3 font-medium text-stem-strong">Logged. When's the next follow-up?</p>
+        <div className="mt-4 border-l-2 border-accent bg-surface-2 p-4 text-sm">
+          <p className="mb-3 font-semibold">Logged. When's the next follow-up?</p>
           <FollowUpForm leadId={props.leadId} defaultDue={prompt} users={props.users} ownerId={props.ownerId} onDone={() => setPrompt(null)} />
         </div>
       )}

@@ -22,12 +22,12 @@ export function EditDetails({ lead, readOnly }: { lead: L; readOnly: boolean }) 
 
   if (!editing) {
     return (
-      <section className="card p-4 text-sm">
+      <section className="card pt-3 text-[13px]">
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-[17px]">Details</h2>
-          {!readOnly && <button className="btn py-0.5 text-xs" onClick={() => setEditing(true)}>Edit</button>}
+          <h2 className="text-[length:var(--text-section)]">Details</h2>
+          {!readOnly && <button className="btn-ghost btn-sm text-accent" onClick={() => setEditing(true)}>Edit</button>}
         </div>
-        {state?.ok && <p className="mb-2 text-xs text-stem">{state.message}</p>}
+        {state?.ok && <p role="status" className="mb-2 text-xs font-semibold">{state.message}</p>}
         <dl className="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1">
           <dt className="text-muted">Email</dt><dd className="truncate">{lead.email ? <a className="underline" href={`mailto:${lead.email}`}>{lead.email}</a> : "—"}</dd>
           <dt className="text-muted">Phone</dt><dd>{lead.phone ? <a className="underline" href={`tel:${lead.phone}`}>{lead.phone}</a> : "—"}</dd>
@@ -52,8 +52,8 @@ export function EditDetails({ lead, readOnly }: { lead: L; readOnly: boolean }) 
     </label>
   );
   return (
-    <form action={action} className="card grid grid-cols-2 gap-2 p-4 text-sm">
-      <h2 className="col-span-2 text-[17px]">Edit details</h2>
+    <form action={action} className="grid grid-cols-2 gap-2 border-t-2 border-accent pt-3 text-sm">
+      <h2 className="col-span-2 text-[length:var(--text-section)]">Edit details</h2>
       <F name="firstName" label="First name" value={lead.firstName} />
       <F name="lastName" label="Last name" value={lead.lastName} />
       <F name="partnerName" label="Partner" value={lead.partnerName} span />
@@ -94,7 +94,7 @@ export function EditDetails({ lead, readOnly }: { lead: L; readOnly: boolean }) 
       <div className="col-span-2 flex items-center gap-2">
         <button className="btn-primary" disabled={pending}>Save</button>
         <button type="button" className="btn-ghost" onClick={() => setEditing(false)}>Cancel</button>
-        {state && !state.ok && <span className="text-bloom">{state.error}</span>}
+        {state && !state.ok && <span role="alert" className="font-semibold text-accent">{state.error}</span>}
       </div>
     </form>
   );
