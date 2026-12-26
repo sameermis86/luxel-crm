@@ -11,7 +11,7 @@ export function SaveViewForm({ query }: { query: string }) {
       <label htmlFor="view-name" className="sr-only">View name</label>
       <input id="view-name" name="name" placeholder="Save this view as…" className="input w-52" />
       <button className="btn" disabled={pending}>Save view</button>
-      {state && <span className={state.ok ? "text-stem" : "text-bloom"}>{state.ok ? state.message : state.error}</span>}
+      {state && <span className={state.ok ? "text-stem" : "font-semibold text-ink"}>{state.ok ? state.message : state.error}</span>}
     </form>
   );
 }

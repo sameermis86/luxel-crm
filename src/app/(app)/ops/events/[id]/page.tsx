@@ -32,11 +32,11 @@ export default async function OpsEventPage({ params, searchParams }: { params: P
       <header className="flex flex-wrap items-end justify-between gap-3 print:hidden">
         <div className="min-w-0">
           <Link href="/ops" className="inline-flex items-center gap-1 text-sm text-muted transition-colors hover:text-ink"><ArrowLeft size={14} /> Event board</Link>
-          <h1 className="mt-3 text-[28px] sm:text-[34px]">{e.name}</h1>
+          <h1 className="mt-3 text-[length:var(--text-page)] sm:text-[24px]">{e.name}</h1>
           <p className="mt-1 text-sm text-muted">
             {fmtDate(e.eventDate)}{e.timeText ? ` · ${e.timeText}` : ""}{e.venue ? ` · ${e.venue}` : ""}
-            {e.gsStatus === "action_needed" && <span className="ml-1.5 text-amber">· action needed in Goodshuffle</span>}
-            {e.goneAt && <span className="ml-1.5 text-bloom">· no longer signed in Goodshuffle</span>}
+            {e.gsStatus === "action_needed" && <span className="ml-1.5 font-semibold text-ink">· action needed in Goodshuffle</span>}
+            {e.goneAt && <span className="ml-1.5 font-semibold text-ink">· no longer signed in Goodshuffle</span>}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
@@ -48,7 +48,7 @@ export default async function OpsEventPage({ params, searchParams }: { params: P
 
       <nav aria-label="Event sections" className="-mx-4 flex gap-1 overflow-x-auto border-b border-edge px-4 text-sm whitespace-nowrap sm:mx-0 sm:px-0 print:hidden">
         {(Object.keys(TABS) as Tab[]).map((t) => (
-          <Link key={t} href={`/ops/events/${e.id}?tab=${t}`} aria-current={t === tab ? "page" : undefined} className={`-mb-px border-b-2 px-3 py-2 ${t === tab ? "border-ink font-medium" : "border-transparent text-muted hover:text-ink"}`}>
+          <Link key={t} href={`/ops/events/${e.id}?tab=${t}`} aria-current={t === tab ? "page" : undefined} className={`-mb-px border-b-2 px-3 py-2 ${t === tab ? "border-ink font-semibold" : "border-transparent text-muted hover:text-ink"}`}>
             {TABS[t]}
             <span className="ml-1.5 text-xs text-muted tabular">
               {t === "pull" ? `${decor.filter((i) => i.pulledAt).length}/${decor.length}` : t === "setup" ? count("setup") : t === "teardown" ? count("teardown") : ""}
@@ -81,8 +81,8 @@ export default async function OpsEventPage({ params, searchParams }: { params: P
       )}
       {tab === "details" && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <section className="card p-4 text-sm">
-            <h2 className="mb-3 text-[17px]">Event</h2>
+          <section className="card py-3 text-sm">
+            <h2 className="mb-3 text-[length:var(--text-section)]">Event</h2>
             <dl className="grid grid-cols-[120px_1fr] gap-y-1.5">
               <dt className="text-muted">Client</dt><dd>{e.client ?? "—"}</dd>
               <dt className="text-muted">Date / time</dt><dd>{fmtDate(e.eventDate)}{e.timeText ? ` · ${e.timeText}` : ""}</dd>
@@ -90,15 +90,15 @@ export default async function OpsEventPage({ params, searchParams }: { params: P
               <dt className="text-muted">Sales lead</dt><dd>{e.salesLead ?? "—"}</dd>
               <dt className="text-muted">Goodshuffle</dt><dd>#{e.project} · {e.gsStatus === "action_needed" ? "Action needed" : "Signed"}</dd>
             </dl>
-            <h3 className="mt-4 mb-1 font-medium">Goodshuffle sheets</h3>
+            <h3 className="mt-4 mb-1 font-semibold">Goodshuffle sheets</h3>
             <ul className="space-y-1">
               {([["pullsheetByCategory", "Pull sheet by category"], ["pullsheetByGroup", "Pull sheet by line item"], ["schedule", "Schedule"], ["fulfillmentSheet", "Fulfillment sheet"]] as const).map(([k, label]) =>
                 links[k] ? <li key={k}><a className="underline" href={links[k]} target="_blank" rel="noreferrer">{label} ↗</a></li> : null,
               )}
             </ul>
           </section>
-          <section className="card p-4 text-sm">
-            <h2 className="mb-3 text-[17px]">Contract notes</h2>
+          <section className="card py-3 text-sm">
+            <h2 className="mb-3 text-[length:var(--text-section)]">Contract notes</h2>
             <p className="label">For the client</p>
             <p className="whitespace-pre-line">{e.notesClient ?? "—"}</p>
             <p className="label mt-3">Internal</p>

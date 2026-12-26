@@ -58,12 +58,12 @@ export function DeviceAlerts({ publicKey, devices }: { publicKey: string | null;
   return (
     <div className="space-y-3 text-sm">
       {state === "ios-install" && (
-        <p className="rounded-[var(--radius-control)] bg-card-2 px-3 py-2">On iPhone, first add Luxel CRM to your home screen: tap <strong className="font-medium">Share</strong> → <strong className="font-medium">Add to Home Screen</strong>, open it from there, sign in, and come back to this page.</p>
+        <p className="rounded-[var(--radius-control)] bg-card-2 px-3 py-2">On iPhone, first add Luxel CRM to your home screen: tap <strong className="font-semibold">Share</strong> → <strong className="font-semibold">Add to Home Screen</strong>, open it from there, sign in, and come back to this page.</p>
       )}
       {state === "unsupported" && <p className="text-muted">This browser can&apos;t show alerts. Try Safari on iPhone (from the home screen), or Chrome.</p>}
       {state === "blocked" && <p className="text-muted">Notifications are blocked for this site. Allow them in your phone or browser settings, then reload.</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {state === "off" && <button type="button" className="btn-primary btn-sm" disabled={pending} onClick={turnOn}><Bell size={13} strokeWidth={1.75} aria-hidden /> Turn on alerts on this device</button>}
+        {state === "off" && <button type="button" className="btn btn-sm" disabled={pending} onClick={turnOn}><Bell size={13} strokeWidth={1.75} aria-hidden /> Turn on alerts on this device</button>}
         {state === "on" && <button type="button" className="btn btn-sm" disabled={pending} onClick={turnOff}><BellOff size={13} strokeWidth={1.75} aria-hidden /> Turn off on this device</button>}
         {devices > 0 && (
           <button type="button" className="btn btn-sm" disabled={pending} onClick={() => start(async () => { const r = await testAlertAction(); setMsg(r.ok ? { ok: true, text: r.message ?? "Sent" } : { ok: false, text: r.error }); })}>
@@ -72,7 +72,7 @@ export function DeviceAlerts({ publicKey, devices }: { publicKey: string | null;
         )}
         <span className="text-xs text-muted">{devices} device{devices === 1 ? "" : "s"} with alerts on</span>
       </div>
-      {msg && <p role="status" className={msg.ok ? "text-stem-strong" : "text-bloom"}>{msg.text}</p>}
+      {msg && <p role="status" className={msg.ok ? "text-stem-strong" : "font-semibold text-ink"}>{msg.text}</p>}
     </div>
   );
 }

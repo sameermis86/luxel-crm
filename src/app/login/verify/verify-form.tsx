@@ -29,7 +29,7 @@ export function VerifyForm({ url, anonKey, next }: { url: string; anonKey: strin
         <span>Trust this device for 30 days<span className="block text-xs text-muted">Skip the code here; your password is still needed. Don&apos;t tick on a shared computer.</span></span>
       </label>
       <button className="btn-primary h-10 w-full" disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Verify"}</button>
-      {err && <p className="rounded-lg border border-bloom/30 bg-bloom-soft px-3 py-2 text-sm text-bloom-strong" role="alert">{err}</p>}
+      {err && <p className="rounded-lg border border-rule bg-surface-2 px-3 py-2 text-sm font-semibold text-ink" role="alert">{err}</p>}
     </form>
   );
 }

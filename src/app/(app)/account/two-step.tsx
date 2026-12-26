@@ -62,8 +62,8 @@ export function TwoStep({ required }: { required: boolean }) {
         <ul className="space-y-1.5">
           {factors.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-edge px-3 py-2 text-sm">
-              <span><span className="chip mr-2 border-stem/25 bg-stem-soft text-stem-strong">On</span>{f.friendly_name || "Authenticator app"}</span>
-              <button type="button" className="btn-ghost btn-sm text-bloom-strong" disabled={pending} onClick={() => remove(f.id)}>Remove</button>
+              <span><span className="chip mr-2 border-rule bg-surface-2 text-stem-strong">On</span>{f.friendly_name || "Authenticator app"}</span>
+              <button type="button" className="btn-ghost btn-sm font-semibold text-ink" disabled={pending} onClick={() => remove(f.id)}>Remove</button>
             </li>
           ))}
         </ul>
@@ -80,13 +80,13 @@ export function TwoStep({ required }: { required: boolean }) {
             <p>1. Scan this with your authenticator app. Can&apos;t scan? Enter this key: <code className="rounded bg-card px-1 font-mono text-xs break-all">{enrol.secret}</code></p>
             <p>2. Enter the 6-digit code it shows.</p>
             <div className="flex flex-wrap gap-2">
-              <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="input w-32 font-mono tracking-widest" aria-label="6-digit code" />
+              <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="input w-32 font-mono" aria-label="6-digit code" />
               <button type="button" className="btn-primary" disabled={pending || code.length !== 6} onClick={confirm}>{pending ? "Checking…" : "Turn on"}</button>
             </div>
           </div>
         </div>
       )}
-      {msg && <p role="status" className={`text-sm ${msg.ok ? "text-stem-strong" : "text-bloom"}`}>{msg.text}</p>}
+      {msg && <p role="status" className={`text-sm ${msg.ok ? "text-stem-strong" : "font-semibold text-ink"}`}>{msg.text}</p>}
     </div>
   );
 }

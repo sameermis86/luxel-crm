@@ -24,7 +24,7 @@ export function DraftReminder({ subject, body, to, label = "Draft reminder" }: {
   return (
     <div className="mt-2 w-full rounded-[var(--radius-card)] border border-edge bg-card-2 p-3 text-left" role="group" aria-label="Reminder draft">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-medium">{subject}</p>
+        <p className="text-sm font-semibold">{subject}</p>
         <button type="button" className="btn-ghost btn-sm" onClick={() => setOpen(false)} aria-label="Close draft"><X size={15} strokeWidth={1.75} /></button>
       </div>
       <label className="sr-only" htmlFor={`draft-${subject}`}>Reminder text</label>

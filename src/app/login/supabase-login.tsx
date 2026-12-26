@@ -53,7 +53,7 @@ export function SupabaseLogin({ url, anonKey }: { url: string; anonKey: string }
         <input id="password" type="password" required autoComplete="current-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       <button className="btn-primary h-10 w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-      {msg && <p className={`rounded-lg border px-3 py-2 text-sm ${msg.ok ? "border-edge bg-card-2 text-ink/80" : "border-bloom/30 bg-bloom-soft text-bloom-strong"}`} role="status">{msg.text}</p>}
+      {msg && <p className={`rounded-lg border px-3 py-2 text-sm ${msg.ok ? "border-edge bg-card-2 text-ink/80" : "border-rule bg-surface-2 font-semibold text-ink"}`} role="status">{msg.text}</p>}
     </form>
   ) : (
     <form onSubmit={forgot} className="mt-8 space-y-4">

@@ -21,8 +21,8 @@ export default async function LedgerImportPage() {
         title="Upload transactions from Wave"
         description="Wave doesn't let other apps read transactions, so they come in as a CSV export. Each upload replaces what was uploaded before for the same dates."
       />
-      <section className="card p-5 text-sm">
-        <h2 className="text-[17px]">Export it from Wave</h2>
+      <section className="card py-3 text-sm">
+        <h2 className="text-[length:var(--text-section)]">Export it from Wave</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
           <li>In Wave, open <span className="text-ink">Reports</span> and choose <span className="text-ink">Account Transactions (General Ledger)</span>.</li>
           <li>Set the dates (for example Jan 1 to today), leave <span className="text-ink">All accounts</span>, and click <span className="text-ink">Update report</span>.</li>

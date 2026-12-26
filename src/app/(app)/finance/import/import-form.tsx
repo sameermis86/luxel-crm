@@ -49,7 +49,7 @@ export function FinanceImportForm() {
 
   return (
     <div className="space-y-4">
-      <section className="card p-5">
+      <section className="card py-3">
         <label className="block max-w-md">
           <span className="label">Goodshuffle export (CSV)</span>
           <input type="file" accept=".csv,text/csv" className="input" onChange={(e) => onFile(e.target.files?.[0])} />
@@ -59,7 +59,7 @@ export function FinanceImportForm() {
 
       {file && (
         <section className="card space-y-4 p-5">
-          <h2 className="text-[17px]">Columns in {file.name}</h2>
+          <h2 className="text-[length:var(--text-section)]">Columns in {file.name}</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(Object.keys(FINANCE_FIELDS) as FinanceField[]).filter((f) => f !== "paid" && f !== "balance").map((f) => (
               <label key={f} className="block">
@@ -78,14 +78,14 @@ export function FinanceImportForm() {
                 {preview.map((p, i) => p.ok ? (
                   <tr key={i}><td className="td font-mono text-xs">{p.row.project}</td><td className="td">{p.row.client ?? "—"}</td><td className="td tabular">{p.row.eventDate ?? "—"}</td><td className="td text-right tabular">{money(p.row.total)}</td></tr>
                 ) : (
-                  <tr key={i}><td colSpan={4} className="td text-bloom">{p.error}</td></tr>
+                  <tr key={i}><td colSpan={4} className="td font-semibold text-ink">{p.error}</td></tr>
                 ))}
               </tbody>
             </table>
           </div>
           <label className="flex items-start gap-2 rounded-[var(--radius-control)] border border-edge bg-card-2 px-3 py-2 text-sm">
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} className="mt-0.5" />
-            <span><span className="font-medium">Replace everything imported before</span><span className="block text-xs text-muted">This file becomes the full list: contracts not in it are removed. Leave unticked to add and update only.</span></span>
+            <span><span className="font-semibold">Replace everything imported before</span><span className="block text-xs text-muted">This file becomes the full list: contracts not in it are removed. Leave unticked to add and update only.</span></span>
           </label>
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -110,7 +110,7 @@ export function FinanceImportForm() {
       )}
 
       {msg && (
-        <div role="status" className={`rounded-xl border px-4 py-3 text-sm ${msg.ok ? "border-stem/25 bg-stem-soft text-stem-strong" : "border-bloom/30 bg-bloom-soft text-bloom-strong"}`}>
+        <div role="status" className={`rounded-xl border px-4 py-3 text-sm ${msg.ok ? "border-rule bg-surface-2 text-stem-strong" : "border-rule bg-surface-2 font-semibold text-ink"}`}>
           {msg.text}
           {msg.ok && <> · <Link href="/finance" className="underline">See the overview</Link></>}
           {msg.errors && msg.errors.length > 0 && <ul className="mt-1 list-disc pl-5 text-xs text-ink/70">{msg.errors.map((e) => <li key={e}>{e}</li>)}</ul>}

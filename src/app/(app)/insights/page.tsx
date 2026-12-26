@@ -48,13 +48,13 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <Breakdown title="By how fast we first replied" rows={w.bySpeed} label={(k) => k} note="The clearest lever: compare the first rows with the last." />
-          <section className="card p-5">
-            <h2 className="text-[17px]">Why we lost</h2>
+          <section className="card py-3">
+            <h2 className="text-[length:var(--text-section)]">Why we lost</h2>
             <ul className="mt-3 space-y-2 text-sm">
               {w.reasons.map(([k, n]) => (
                 <li key={k}>
                   <div className="flex justify-between gap-2"><span>{k === "not_given" ? <span className="text-muted">Not recorded</span> : LOST_REASON_LABELS[k as keyof typeof LOST_REASON_LABELS]}</span><span className="tabular text-muted">{n} · {pct(n / lostTotal)}</span></div>
-                  <div className="mt-1 h-2 rounded-full bg-card-2"><div className="h-2 rounded-full" style={{ width: `${(n / lostTotal) * 100}%`, background: C.lost }} /></div>
+                  <div className="mt-1 h-2 rounded-none bg-card-2"><div className="h-2 rounded-none" style={{ width: `${(n / lostTotal) * 100}%`, background: C.lost }} /></div>
                 </li>
               ))}
             </ul>
@@ -72,8 +72,8 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
 
 function Breakdown({ title, rows, label, note, link }: { title: string; rows: WinLossRow[]; label: (k: string) => string; note?: string; link?: (k: string) => string }) {
   return (
-    <section className="card p-5">
-      <h2 className="text-[17px]">{title}</h2>
+    <section className="card py-3">
+      <h2 className="text-[length:var(--text-section)]">{title}</h2>
       {note && <p className="mt-0.5 text-xs text-muted">{note}</p>}
       {rows.length === 0 ? <p className="mt-3 text-sm text-muted">Not enough data.</p> : (
         <table className="mt-3 w-full text-sm">
@@ -86,7 +86,7 @@ function Breakdown({ title, rows, label, note, link }: { title: string; rows: Wi
                 <td className="td text-right tabular">{r.lost}</td>
                 <td className="td">
                   <div className="flex items-center gap-2">
-                    <div className="h-2 flex-1 rounded-full bg-card-2"><div className="h-2 rounded-full" style={{ width: `${(r.rate ?? 0) * 100}%`, background: C.won }} /></div>
+                    <div className="h-2 flex-1 rounded-none bg-card-2"><div className="h-2 rounded-none" style={{ width: `${(r.rate ?? 0) * 100}%`, background: C.won }} /></div>
                     <span className="w-9 text-right text-xs tabular">{pct(r.rate)}</span>
                   </div>
                 </td>
@@ -101,9 +101,9 @@ function Breakdown({ title, rows, label, note, link }: { title: string; rows: Wi
 
 function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="card p-4">
+    <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 font-display text-[28px] leading-none tabular">{value}</p>
+      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );
@@ -114,8 +114,8 @@ function EstimatorFunnel({ f }: { f: Awaited<ReturnType<typeof toolFunnel>> }) {
   const started = f.rows.find((r) => r.key === "started")?.visits ?? 0;
   const max = Math.max(1, ...f.rows.map((r) => r.visits));
   return (
-    <section className="card p-5">
-      <h2 className="text-[17px]">Website estimator: where visitors stop</h2>
+    <section className="card py-3">
+      <h2 className="text-[length:var(--text-section)]">Website estimator: where visitors stop</h2>
       <p className="mt-1 text-sm text-muted">
         Last 30 days, counted as anonymous visits (no names or emails).
         {f.since ? ` Counting since ${new Date(f.since).toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric" })}.` : " No visits recorded yet: counting starts once the new estimator code is on the website."}
@@ -125,7 +125,7 @@ function EstimatorFunnel({ f }: { f: Awaited<ReturnType<typeof toolFunnel>> }) {
           {f.rows.map((r) => (
             <li key={r.key} className="grid grid-cols-[minmax(0,12rem)_1fr_auto] items-center gap-3">
               <span className="truncate">{r.label}</span>
-              <span className="h-2.5 rounded-full bg-card-2" aria-hidden><span className="block h-full rounded-full" style={{ width: `${(r.visits / max) * 100}%`, background: C.revenue }} /></span>
+              <span className="h-2.5 rounded-none bg-card-2" aria-hidden><span className="block h-full rounded-none" style={{ width: `${(r.visits / max) * 100}%`, background: C.revenue }} /></span>
               <span className="w-28 text-right tabular">
                 {r.visits}
                 {r.ofStarted != null && r.key !== "viewed" && <span className="ml-1 text-xs text-muted">· {pct(r.ofStarted)}</span>}

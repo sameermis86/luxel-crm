@@ -81,7 +81,7 @@ export function Timeline({ events: all, users, leadRecordId, showSystem }: { eve
   const events = showSystem ? all : all.filter((e) => !SYSTEM_DETAIL.has(e.field ?? ""));
   if (!events.length) return <p className="text-sm text-muted">Nothing here yet.</p>;
   return (
-    <ol className="relative space-y-3 border-l border-edge pl-5">
+    <ol className="relative space-y-3 border-l border-rule pl-5">
       {events.map((e) => {
         const p = e.payload ?? {};
         const who = e.actorName ?? (e.actorKind === "webhook" ? "Website" : e.actorKind === "import" ? "Import" : "System");
@@ -89,13 +89,13 @@ export function Timeline({ events: all, users, leadRecordId, showSystem }: { eve
         const subtle = SYSTEM_DETAIL.has(e.field ?? "");
         return (
           <li key={e.id} className={`relative ${subtle ? "opacity-70" : ""}`}>
-            <span className="absolute -left-[27px] flex h-4 w-4 items-center justify-center rounded-full border border-edge bg-card text-[9px] text-muted" aria-hidden>
+            <span className="absolute -left-[27px] flex h-4 w-4 items-center justify-center border border-rule bg-surface text-[9px] text-muted" aria-hidden>
               {ICON[e.type] ?? "·"}
             </span>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-              <span className="font-medium">
+              <span className="font-semibold">
                 {title(e, users)}
-                {e.recordId !== leadRecordId && <span className="chip ml-2 border-edge font-normal text-muted">{e.recordId}</span>}
+                {e.recordId !== leadRecordId && <span className="ml-2 font-mono text-xs font-normal text-muted">{e.recordId}</span>}
               </span>
               <span className="text-xs text-muted tabular">
                 {who} · <time dateTime={e.at}>{fmtDateTime(e.at)}</time>

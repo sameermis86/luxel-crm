@@ -56,8 +56,8 @@ export function NewLeadForm() {
     <form action={action} className="space-y-4">
       <div aria-live="polite">
         {matches.length > 0 && (
-          <div className="card border-amber/50 bg-amber-soft/60 p-3 text-sm">
-            <p className="font-medium text-amber">Possible match{matches.length > 1 ? "es" : ""}</p>
+          <div className="card border-rule bg-surface-2 p-3 text-sm">
+            <p className="font-semibold text-ink">Possible match{matches.length > 1 ? "es" : ""}</p>
             <ul className="mt-1 space-y-1">
               {matches.map((m) => (
                 <li key={m.id}>
@@ -66,7 +66,7 @@ export function NewLeadForm() {
                   </Link>
                   , {titleCase(m.eventType)} {m.eventDate ? fmtDate(m.eventDate) : ""}
                   <span className="text-muted"> · {m.reasons.map((r) => MATCH_REASON_LABELS[r as MatchReason]).join(", ")}</span>
-                  {m.confidence === "high" && <span className="chip ml-2 border-bloom/40 text-bloom">exact</span>}
+                  {m.confidence === "high" && <span className="chip ml-2 border-rule font-semibold text-ink">exact</span>}
                 </li>
               ))}
             </ul>
@@ -76,7 +76,7 @@ export function NewLeadForm() {
       </div>
 
       <section className="card grid gap-3 p-4 sm:grid-cols-2">
-        <h2 className="text-[17px] sm:col-span-2">Contact</h2>
+        <h2 className="text-[length:var(--text-section)] sm:col-span-2">Contact</h2>
         <Field label="First name"><input className="input" {...bind("firstName")} autoFocus /></Field>
         <Field label="Last name"><input className="input" {...bind("lastName")} /></Field>
         <Field label="Partner name (weddings)"><input className="input" {...bind("partnerName")} /></Field>
@@ -86,7 +86,7 @@ export function NewLeadForm() {
       </section>
 
       <section className="card grid gap-3 p-4 sm:grid-cols-3">
-        <h2 className="text-[17px] sm:col-span-3">Event</h2>
+        <h2 className="text-[length:var(--text-section)] sm:col-span-3">Event</h2>
         <Field label="Event type">
           <select name="eventType" className="input" defaultValue="wedding">
             <option value="wedding">Wedding</option>
@@ -126,7 +126,7 @@ export function NewLeadForm() {
       </section>
 
       <section className="card grid gap-3 p-4 sm:grid-cols-3">
-        <h2 className="text-[17px] sm:col-span-3">Source</h2>
+        <h2 className="text-[length:var(--text-section)] sm:col-span-3">Source</h2>
         <Field label="How did they find us?">
           <select name="source" className="input" defaultValue="phone">
             {SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -138,7 +138,7 @@ export function NewLeadForm() {
       <div className="flex items-center gap-3">
         <button className="btn-primary px-5 py-2" disabled={pending}>{pending ? "Saving…" : "Create lead"}</button>
         <Link href="/leads" className="btn-ghost">Cancel</Link>
-        {state && !state.ok && <span className="text-sm text-bloom">{state.error}</span>}
+        {state && !state.ok && <span className="text-sm font-semibold text-ink">{state.error}</span>}
       </div>
     </form>
   );

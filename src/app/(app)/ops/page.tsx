@@ -44,7 +44,7 @@ export default async function OpsBoard({ searchParams }: { searchParams: SP }) {
       />
 
       {!connected && events.length === 0 ? (
-        <p className="card p-6 text-sm text-muted">Connect Goodshuffle&apos;s Signed and Action Needed calendars (Import → Goodshuffle Pro) to fill the board.</p>
+        <p className="card py-3 text-sm text-muted">Connect Goodshuffle&apos;s Signed and Action Needed calendars (Import → Goodshuffle Pro) to fill the board.</p>
       ) : events.length === 0 ? (
         <p className="card p-10 text-center text-sm text-muted">No signed events {view === "recent" ? "in the past two weeks" : view === "all" ? "coming up" : `in the ${VIEWS[view].toLowerCase()}`}.</p>
       ) : (
@@ -59,11 +59,11 @@ export default async function OpsBoard({ searchParams }: { searchParams: SP }) {
                     <div className="mt-1 text-xs text-muted">{days === 0 ? "today" : days > 0 ? `in ${days}d` : `${-days}d ago`}</div>
                   </div>
                   <div className="min-w-0">
-                    <div className={`truncate font-medium ${e.goneAt ? "text-muted line-through" : ""}`}>{e.name}</div>
+                    <div className={`truncate font-semibold ${e.goneAt ? "text-muted line-through" : ""}`}>{e.name}</div>
                     <div className="truncate text-xs text-muted">
                       {[e.venue, e.timeText].filter(Boolean).join(" · ") || fmtDate(e.eventDate)}
-                      {e.gsStatus === "action_needed" && <span className="ml-1.5 text-amber">· action needed in Goodshuffle</span>}
-                      {e.goneAt && <span className="ml-1.5 text-bloom">· no longer signed in Goodshuffle</span>}
+                      {e.gsStatus === "action_needed" && <span className="ml-1.5 font-semibold text-ink">· action needed in Goodshuffle</span>}
+                      {e.goneAt && <span className="ml-1.5 font-semibold text-ink">· no longer signed in Goodshuffle</span>}
                     </div>
                   </div>
                   <Progress label="Pulled" done={e.pulled} total={e.items} />
@@ -84,7 +84,7 @@ function Progress({ label, done, total }: { label: string; done: number; total: 
   return (
     <div className="text-xs">
       <div className="flex justify-between text-muted"><span>{label}</span><span className="tabular text-ink">{total ? `${done}/${total}` : "—"}</span></div>
-      <div className="mt-1 h-1.5 rounded-full bg-paper"><div className="h-1.5 rounded-full bg-stem" style={{ width: `${pct}%` }} /></div>
+      <div className="mt-1 h-1.5 rounded-none bg-paper"><div className="h-1.5 rounded-none bg-stem" style={{ width: `${pct}%` }} /></div>
     </div>
   );
 }

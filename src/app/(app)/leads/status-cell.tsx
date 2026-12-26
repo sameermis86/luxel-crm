@@ -6,7 +6,7 @@ import type { LostReason, Status } from "@/db/schema";
 import { LOST_REASONS } from "@/db/schema";
 import { STATUS_LABELS, LOST_REASON_LABELS, allowedTransitions } from "@/lib/status";
 import { changeStatusInlineAction } from "./actions";
-import { STATUS_TONE } from "@/components/badges";
+import { STATUS_TONE, StatusMark } from "@/components/badges";
 
 const TONE = Object.fromEntries(Object.entries(STATUS_TONE).map(([k, v]) => [k, v.pill])) as Record<Status, string>;
 
@@ -46,19 +46,21 @@ export function StatusCell({ leadId, recordId, status: initial, readOnly, canUnd
   };
 
   if (readOnly) {
-    return <span className={`chip ${TONE[status]}`}>{STATUS_LABELS[status]}</span>;
+    return <span className={`inline-flex items-center gap-1.5 text-[13px] ${TONE[status]}`}><StatusMark status={status} />{STATUS_LABELS[status]}</span>;
   }
 
   const options = [status, ...allowedTransitions(status, canUndoWin)];
   return (
-    <div className="min-w-[150px]">
+    <div className="min-w-[140px]">
+      <span className="inline-flex items-center gap-1.5">
+      <StatusMark status={pendingTo ?? status} />
       <label className="sr-only" htmlFor={`status-${leadId}`}>Status for {recordId}</label>
       <select
         id={`status-${leadId}`}
         value={pendingTo ?? status}
         disabled={saving}
         onChange={(e) => onPick(e.target.value as Status)}
-        className={`chip cursor-pointer appearance-none pr-6 font-medium focus:outline-none ${TONE[pendingTo ?? status]} ${saving ? "opacity-60" : ""}`}
+        className={`h-8 w-[136px] cursor-pointer appearance-none rounded-[var(--radius-control)] border pr-5 pl-1 text-[13px] hover:border-rule-strong focus:border-accent focus:outline-none max-sm:h-11 ${TONE[pendingTo ?? status]} ${saving ? "opacity-60" : ""}`}
         style={{ backgroundImage: "linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%)", backgroundPosition: "calc(100% - 10px) 55%, calc(100% - 6px) 55%", backgroundSize: "4px 4px", backgroundRepeat: "no-repeat" }}
         title="Change status"
       >
@@ -66,10 +68,11 @@ export function StatusCell({ leadId, recordId, status: initial, readOnly, canUnd
           <option key={s} value={s}>{STATUS_LABELS[s]}</option>
         ))}
       </select>
-      {saving && <span className="ml-1 text-[11px] text-muted">Saving…</span>}
+      </span>
+      {saving && <span className="ml-1 text-xs text-muted">Saving…</span>}
 
       {pendingTo && !saving && (
-        <div className="mt-1.5 flex w-max items-center gap-1.5 rounded-md border border-edge bg-card p-1.5 shadow-sm">
+        <div className="panel mt-1.5 flex w-max items-center gap-1.5 p-1.5">
           {pendingTo === "lost" ? (
             <select aria-label="Lost reason" className="input w-36 py-0.5 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus>
               <option value="" disabled>Why lost?</option>
@@ -97,7 +100,7 @@ export function StatusCell({ leadId, recordId, status: initial, readOnly, canUnd
           <button type="button" className="btn-ghost px-1.5 py-0.5 text-xs" onClick={() => setPendingTo(null)}>Cancel</button>
         </div>
       )}
-      {error && <p className="mt-1 max-w-[220px] text-[11px] text-bloom" role="alert">{error}</p>}
+      {error && <p className="mt-1 max-w-[220px] text-xs font-semibold text-ink" role="alert">{error}</p>}
     </div>
   );
 }

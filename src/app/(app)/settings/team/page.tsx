@@ -34,10 +34,10 @@ export default async function TeamPage() {
         <table className="w-full min-w-[640px]">
           <thead><tr><th className="th pl-0">Module</th><th className="th">View</th><th className="th">Edit</th><th className="th">Manage</th></tr></thead>
           <tbody className="divide-y divide-edge text-[13px]">
-            <tr><td className="td pl-0 font-medium">Sales &amp; CRM</td><td className="td">Leads, dashboard, follow-ups</td><td className="td">Change leads, log calls, send reminders</td><td className="td">Bulk changes, merge, imports</td></tr>
-            <tr><td className="td pl-0 font-medium">Fulfillment &amp; Ops</td><td className="td">Event board, pull sheets</td><td className="td">Tick items and tasks, notes</td><td className="td">Same as edit</td></tr>
-            <tr><td className="td pl-0 font-medium">Finance</td><td className="td">Contracts and revenue</td><td className="td">Same as view</td><td className="td">Import from Goodshuffle</td></tr>
-            <tr><td className="td pl-0 font-medium">Admin</td><td className="td">Nothing extra</td><td className="td">Nothing extra</td><td className="td">Settings, team &amp; access, audit log</td></tr>
+            <tr><td className="td pl-0 font-semibold">Sales &amp; CRM</td><td className="td">Leads, dashboard, follow-ups</td><td className="td">Change leads, log calls, send reminders</td><td className="td">Bulk changes, merge, imports</td></tr>
+            <tr><td className="td pl-0 font-semibold">Fulfillment &amp; Ops</td><td className="td">Event board, pull sheets</td><td className="td">Tick items and tasks, notes</td><td className="td">Same as edit</td></tr>
+            <tr><td className="td pl-0 font-semibold">Finance</td><td className="td">Contracts and revenue</td><td className="td">Same as view</td><td className="td">Import from Goodshuffle</td></tr>
+            <tr><td className="td pl-0 font-semibold">Admin</td><td className="td">Nothing extra</td><td className="td">Nothing extra</td><td className="td">Settings, team &amp; access, audit log</td></tr>
           </tbody>
         </table>
         <p className="hint mt-2">Two-step verification is required for owners and anyone with Finance or Admin access. Seeing everyone&apos;s leads (not just their own) comes with the Owner and Manager roles.</p>
@@ -47,7 +47,7 @@ export default async function TeamPage() {
         {[...team, null].map((u) => {
           const m = u ?? blank;
           return (
-            <li key={u?.id ?? "new"} className="card p-4">
+            <li key={u?.id ?? "new"} className="card py-3">
               <ActionForm action={saveMemberAction} submitLabel={u ? "Save" : "Add person"} className="space-y-3 text-sm">
                 {u && <input type="hidden" name="id" value={u.id} />}
                 <div className="flex flex-wrap items-end gap-3">
@@ -64,7 +64,7 @@ export default async function TeamPage() {
                   {u && (
                     <span className="ml-auto flex items-center gap-2 pb-1 text-xs text-muted">
                       {u.authUserId ? "Has signed in" : "Not signed in yet"}
-                      {requiresMfa(u.role, u.access) && <span className="chip border-amber/30 bg-amber-soft text-amber">2-step required</span>}
+                      {requiresMfa(u.role, u.access) && <span className="chip border-rule bg-surface-2 font-semibold text-ink">2-step required</span>}
                     </span>
                   )}
                 </div>
@@ -72,8 +72,8 @@ export default async function TeamPage() {
                   <legend className="label">Module access{m.role === "owner" ? ": owners always have full access" : ""}</legend>
                   {MODULE_LIST.map((mod) => (
                     <label key={mod} className="block rounded-[var(--radius-control)] border border-edge p-2">
-                      <span className="block text-[13px] font-medium">{MODULE_LABELS[mod]}</span>
-                      <span className="mb-1.5 block text-[11px] text-muted">{MODULE_HINTS[mod]}</span>
+                      <span className="block text-[13px] font-semibold">{MODULE_LABELS[mod]}</span>
+                      <span className="mb-1.5 block text-xs text-muted">{MODULE_HINTS[mod]}</span>
                       <select name={`access.${mod}`} defaultValue={m.role === "owner" ? "manage" : m.access[mod]} disabled={m.role === "owner"} className="input h-8 text-[13px]" aria-label={`${MODULE_LABELS[mod]} access`}>
                         {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABELS[l]}{u && !u.explicit[mod] && l === defaultLevel(m.role, mod) ? " (default)" : ""}</option>)}
                       </select>
@@ -99,12 +99,12 @@ export default async function TeamPage() {
 
       {removed.length > 0 && (
         <section className="space-y-2" aria-labelledby="removed-h">
-          <h2 id="removed-h" className="text-[19px]">Removed</h2>
+          <h2 id="removed-h" className="text-[length:var(--text-section)]">Removed</h2>
           <p className="hint">They can't sign in and don't appear in lists. Their history is kept. Restore someone to bring them back.</p>
           <ul className="card divide-y divide-edge">
             {removed.map((u) => (
               <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-                <span><span className="font-medium">{u.name}</span> <span className="text-muted">{u.email} · removed {fmtDay(new Date(u.removedAt!))}</span></span>
+                <span><span className="font-semibold">{u.name}</span> <span className="text-muted">{u.email} · removed {fmtDay(new Date(u.removedAt!))}</span></span>
                 <RestoreMember userId={u.id} />
               </li>
             ))}

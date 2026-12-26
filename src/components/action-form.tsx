@@ -22,7 +22,7 @@ export function ActionForm({
       {children}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>
-        {state && <span className={`text-sm ${state.ok ? "text-stem" : "text-bloom"}`} role="status">{state.ok ? state.message : state.error}</span>}
+        {state && <span className={`text-sm ${state.ok ? "text-stem" : "font-semibold text-ink"}`} role="status">{state.ok ? state.message : state.error}</span>}
       </div>
     </form>
   );
@@ -45,7 +45,7 @@ export function ActionButton({ action, label, confirmText, className = "btn" }: 
       >
         {pending ? "Working…" : label}
       </button>
-      {msg && <span className={`text-xs ${msg.ok ? "text-stem" : "text-bloom"}`}>{msg.ok ? msg.message : msg.error}</span>}
+      {msg && <span className={`text-xs ${msg.ok ? "text-stem" : "font-semibold text-ink"}`}>{msg.ok ? msg.message : msg.error}</span>}
     </span>
   );
 }

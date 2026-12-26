@@ -85,7 +85,7 @@ export function LedgerImportForm({ accounts }: { accounts: AccountRef[] }) {
 
   return (
     <div className="space-y-4">
-      <section className="card p-5">
+      <section className="card py-3">
         <label className="block max-w-md">
           <span className="label">Wave export (CSV)</span>
           <input type="file" accept=".csv,text/csv" className="input" onChange={(e) => onFile(e.target.files?.[0])} disabled={pending} />
@@ -94,7 +94,7 @@ export function LedgerImportForm({ accounts }: { accounts: AccountRef[] }) {
 
       {file && summary && (
         <section className="card space-y-4 p-5">
-          <h2 className="text-[17px]">What&apos;s in {file.name}</h2>
+          <h2 className="text-[length:var(--text-section)]">What&apos;s in {file.name}</h2>
           <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <Item label="Dates" value={`${file.parsed.from} to ${file.parsed.to}`} />
             <Item label="Lines" value={`${file.parsed.lines.length.toLocaleString()} on ${summary.accounts} accounts`} />
@@ -108,7 +108,7 @@ export function LedgerImportForm({ accounts }: { accounts: AccountRef[] }) {
             {!summary.balanced && file.parsed.format === "transactions" && " Debits and credits in this file don't add up to the same total, so it may be missing lines."}
           </p>
           {summary.unknown.length > 0 && (
-            <div className="rounded-[var(--radius-control)] border border-amber/30 bg-amber-soft px-3 py-2 text-sm text-amber">
+            <div className="rounded-[var(--radius-control)] border border-rule bg-surface-2 px-3 py-2 text-sm font-semibold text-ink">
               {summary.unknown.length} account{summary.unknown.length === 1 ? "" : "s"} in the file {summary.unknown.length === 1 ? "isn't" : "aren't"} in Wave&apos;s chart of accounts as synced, so {summary.unknown.length === 1 ? "it's" : "they're"} left out of the P&amp;L:{" "}
               <span className="text-ink">{summary.unknown.slice(0, 8).map((u) => u.account).join(", ")}{summary.unknown.length > 8 ? "…" : ""}</span>
             </div>
@@ -123,7 +123,7 @@ export function LedgerImportForm({ accounts }: { accounts: AccountRef[] }) {
       )}
 
       {msg && (
-        <div role="status" className={`rounded-xl border px-4 py-3 text-sm ${msg.ok ? "border-stem/25 bg-stem-soft text-stem-strong" : "border-bloom/30 bg-bloom-soft text-bloom-strong"}`}>
+        <div role="status" className={`rounded-xl border px-4 py-3 text-sm ${msg.ok ? "border-rule bg-surface-2 text-stem-strong" : "border-rule bg-surface-2 font-semibold text-ink"}`}>
           {msg.text}
           {msg.ok && <> · <Link href="/finance/accounts" className="underline">See profit &amp; cash</Link></>}
         </div>
@@ -136,7 +136,7 @@ function Item({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <div>
       <dt className="text-[13px] text-muted">{label}</dt>
-      <dd className="mt-0.5 font-medium tabular">{value}</dd>
+      <dd className="mt-0.5 font-semibold tabular">{value}</dd>
       {sub && <dd className="text-xs text-muted">{sub}</dd>}
     </div>
   );

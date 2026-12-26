@@ -20,7 +20,7 @@ export default async function ContinuePage({ searchParams }: { searchParams: Pro
         <div className="mb-8"><Logo height={96} /></div>
         {ok ? (
           <>
-            <h1 className="text-[28px]">{type === "invite" ? "Welcome to the Luxel app" : "Set a new password"}</h1>
+            <h1 className="text-[length:var(--text-page)]">{type === "invite" ? "Set your password" : "Set a new password"}</h1>
             <p className="mt-2 text-sm text-muted">Press the button to continue. You'll choose your password on the next screen.</p>
             <form action="/api/auth/confirm" method="post" className="mt-6">
               <input type="hidden" name="token_hash" value={sp.token_hash} />
@@ -32,7 +32,7 @@ export default async function ContinuePage({ searchParams }: { searchParams: Pro
           </>
         ) : (
           <>
-            <h1 className="text-[28px]">This link isn't complete</h1>
+            <h1 className="text-[length:var(--text-page)]">This link isn't complete</h1>
             <p className="mt-2 text-sm text-muted">Open the link from the email again, or ask for a new one with "Forgot password?" on the sign-in page.</p>
             <a href="/login" className="btn mt-6 inline-flex h-11 w-full items-center justify-center">Go to sign in</a>
           </>

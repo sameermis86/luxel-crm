@@ -65,11 +65,11 @@ export function VenueMerge({ venueKey, venueName, options, merged, canEdit }: { 
               ))}
             </select>
           </label>
-          <button className="btn-primary btn-sm" disabled={pending || !chosen}>{pending ? "Merging…" : "Merge into this venue"}</button>
+          <button className="btn btn-sm" disabled={pending || !chosen}>{pending ? "Merging…" : "Merge into this venue"}</button>
           <p className="hint">Leads aren&apos;t changed; they&apos;re grouped under this venue. Undo any time.</p>
         </form>
       )}
-      {msg && <p role="status" className={msg.ok ? "text-stem-strong" : "text-bloom"}>{msg.text}</p>}
+      {msg && <p role="status" className={msg.ok ? "text-stem-strong" : "font-semibold text-ink"}>{msg.text}</p>}
       {!canEdit && merged.length === 0 && <p className="text-muted">No other names merged into this venue.</p>}
     </div>
   );

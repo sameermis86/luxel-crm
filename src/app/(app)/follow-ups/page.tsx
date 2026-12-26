@@ -36,7 +36,7 @@ export default async function FollowUpsPage() {
       <PageHeader
         eyebrow="Sales & CRM"
         title="My follow-ups"
-        description={<><span className="font-medium text-bloom-strong">{overdue.length} overdue</span> · {today.length} due today · {upcoming.length} upcoming</>}
+        description={<><span className="font-semibold text-warn">{overdue.length} overdue</span> · {today.length} due today · {upcoming.length} upcoming</>}
         actions={<Link href="/leads?owner=me&awaiting=1" className="btn">All my leads awaiting follow-up</Link>}
       />
 
@@ -45,8 +45,8 @@ export default async function FollowUpsPage() {
       <Section title="Upcoming" tone="muted" rows={upcoming.slice(0, 50)} now={page.now} empty="Nothing scheduled." remindable={remindable} />
 
       {none.length > 0 && (
-        <section className="card p-5">
-          <h2 className="text-xl text-amber">My open leads with no follow-up <span className="text-sm text-muted">({none.length})</span></h2>
+        <section className="card py-3">
+          <h2 className="text-xl font-semibold text-ink">My open leads with no follow-up <span className="text-sm text-muted">({none.length})</span></h2>
           <ul className="mt-2 divide-y divide-edge text-sm">
             {none.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-2 py-2">
@@ -59,7 +59,7 @@ export default async function FollowUpsPage() {
       )}
 
       {care.length > 0 && (
-        <section className="card p-5">
+        <section className="card py-3">
           <h2 className="text-xl">Client care <span className="text-sm text-muted">({care.length})</span></h2>
           <p className="mt-1 text-xs text-muted">Booked clients: a thank-you with your review link after the event, and a note on their anniversary. Drafted for you; within 2 years of the booking (CASL).</p>
           <ul className="mt-2 divide-y divide-edge text-sm">
@@ -74,7 +74,7 @@ export default async function FollowUpsPage() {
       )}
 
       {unassigned.length > 0 && (
-        <section className="card p-5">
+        <section className="card py-3">
           <h2 className="text-xl text-stem">New unassigned leads <span className="text-sm text-muted">({unassigned.length})</span></h2>
           <ul className="mt-2 divide-y divide-edge text-sm">
             {unassigned.map((l) => (
@@ -91,9 +91,9 @@ export default async function FollowUpsPage() {
 }
 
 function Section({ title, tone, rows, now, empty, remindable }: { title: string; tone: "bloom" | "ink" | "muted"; rows: FollowUpRow[]; now: Date; empty: string; remindable: Set<string> }) {
-  const color = tone === "bloom" ? "text-bloom" : tone === "ink" ? "text-ink" : "text-muted";
+  const color = tone === "bloom" ? "font-semibold text-ink" : tone === "ink" ? "text-ink" : "text-muted";
   return (
-    <section className={`card p-4 ${tone === "bloom" && rows.length ? "border-bloom/40" : ""}`}>
+    <section className={`card py-3 ${tone === "bloom" && rows.length ? "border-rule" : ""}`}>
       <h2 className={`text-xl ${color}`}>{title} <span className="text-sm text-muted">({rows.length})</span></h2>
       {rows.length === 0 ? (
         <p className="mt-2 text-sm text-muted">{empty}</p>
@@ -102,7 +102,7 @@ function Section({ title, tone, rows, now, empty, remindable }: { title: string;
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
               <div className="min-w-0">
-                <Link href={`/leads/${r.leadId}`} className="font-medium hover:underline">
+                <Link href={`/leads/${r.leadId}`} className="font-semibold hover:underline">
                   <span className="font-normal text-muted tabular">{r.recordId}</span> {fullName(r)}
                 </Link>
                 <div className="text-xs text-muted">
@@ -111,7 +111,7 @@ function Section({ title, tone, rows, now, empty, remindable }: { title: string;
               </div>
               <div className="flex items-center gap-3">
                 <StatusPill status={r.status as Status} />
-                <span className={`tabular ${tone === "bloom" ? "font-medium text-bloom" : ""}`} title={fmtShortDateTime(r.dueAt)}>
+                <span className={`tabular ${tone === "bloom" ? "font-semibold text-warn" : ""}`} title={fmtShortDateTime(r.dueAt)}>
                   {fmtShortDateTime(r.dueAt)} <span className="text-xs text-muted">({fmtRelative(r.dueAt, now)})</span>
                 </span>
                 {remindable.has(r.leadId) && <Link href={`/leads/${r.leadId}?remind=1#reminder`} className="btn btn-sm" title="Text or email a reminder from the lead">Remind</Link>}

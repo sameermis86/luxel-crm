@@ -56,9 +56,10 @@ function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSet
     ];
   if (division === "account") return [{ href: "/account", label: "My account & security", icon: UserRound }];
   return [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
+    { href: "/", label: "Today", icon: LayoutDashboard, exact: true },
     { href: "/leads", label: "Leads", icon: Users },
     { href: "/follow-ups", label: "My follow-ups", icon: CalendarCheck2 },
+    { href: "/pipeline", label: "Pipeline", icon: FileText },
     { href: "/quotes", label: "Quotes", icon: FileText },
     { href: "/venues", label: "Venues & partners", icon: MapPin },
     { href: "/insights", label: "Win/loss insights", icon: PieChart },
@@ -84,7 +85,7 @@ export function LogoMark({ size = 20 }: { size?: number }) {
 
 function Initials({ name }: { name: string }) {
   const t = name.split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
-  return <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-stem-soft text-xs font-semibold text-stem-strong">{t}</span>;
+  return <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-stem-strong">{t}</span>;
 }
 
 /** Everything inside the sidebar (also used in the mobile drawer). */
@@ -96,27 +97,26 @@ function NavPanel(props: Omit<ShellProps, "children"> & { onNavigate?: () => voi
   const [switcher, setSwitcher] = useState(false);
   return (
     <div className="flex h-full flex-col">
-      <div className="px-4 pt-3 pb-2">
-        <Link href="/" onClick={props.onNavigate} className="inline-flex rounded-md" aria-label="Luxel home">
-          <Logo height={92} />
+      <div className="px-4 pt-4 pb-3">
+        <Link href="/" onClick={props.onNavigate} className="inline-flex" aria-label="Luxel home">
+          <Logo height={44} />
         </Link>
       </div>
 
       {/* division switcher */}
       <div className="relative px-3">
-        <p className="eyebrow mb-1.5 px-2">Division</p>
         <button
           type="button"
           onClick={() => setSwitcher((o) => !o)}
           aria-expanded={switcher}
-          className="flex w-full items-center gap-2.5 rounded-[10px] border border-edge bg-card px-2.5 py-2 text-left text-sm font-medium shadow-xs transition-colors hover:border-ink/20"
+          aria-label={`Area: ${current.label}. Switch area`}
+          className="flex min-h-11 w-full items-center gap-2 rounded-[var(--radius-control)] px-2 text-left text-sm font-semibold hover:bg-surface-2"
         >
-          <span className="grid h-7 w-7 place-items-center rounded-md bg-ink text-white"><current.icon size={15} strokeWidth={1.75} /></span>
           <span className="flex-1 truncate">{current.label}</span>
-          <ChevronsUpDown size={15} className="text-muted" />
+          <ChevronsUpDown size={14} className="text-muted" aria-hidden />
         </button>
         {switcher && (
-          <ul className="absolute inset-x-3 top-full z-40 mt-1.5 rounded-[10px] border border-edge bg-card p-1 shadow-lg" role="menu">
+          <ul className="panel absolute inset-x-3 top-full z-40 mt-1 p-1" role="menu">
             {allowed.map((d) => (
               <li key={d.key} role="none">
                 {d.href ? (
@@ -124,17 +124,15 @@ function NavPanel(props: Omit<ShellProps, "children"> & { onNavigate?: () => voi
                     role="menuitem"
                     href={d.href}
                     onClick={() => { setSwitcher(false); props.onNavigate?.(); }}
-                    className={`flex items-center gap-2.5 rounded-md px-2 py-2 text-sm hover:bg-paper ${d.key === division ? "font-medium" : "text-ink/80"}`}
+                    aria-current={d.key === division ? "page" : undefined}
+                    className={`flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-2 text-sm hover:bg-surface-2 ${d.key === division ? "font-semibold text-accent" : "text-ink"}`}
                   >
-                    <d.icon size={16} strokeWidth={1.75} className="text-muted" />
                     {d.label}
-                    {d.key === division && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-bloom" aria-label="current" />}
                   </Link>
                 ) : (
-                  <span role="menuitem" aria-disabled className="flex cursor-not-allowed items-center gap-2.5 rounded-md px-2 py-2 text-sm text-faint">
-                    <d.icon size={16} strokeWidth={1.75} />
+                  <span role="menuitem" aria-disabled className="flex min-h-11 cursor-not-allowed items-center gap-2 px-2 text-sm text-faint">
                     {d.label}
-                    <span className="ml-auto rounded-full bg-paper-2 px-1.5 py-px text-[10px] font-medium tracking-wide text-muted uppercase">Next</span>
+                    <span className="ml-auto text-xs">coming next</span>
                   </span>
                 )}
               </li>
@@ -145,14 +143,12 @@ function NavPanel(props: Omit<ShellProps, "children"> & { onNavigate?: () => voi
 
       {division === "sales" && ["edit", "manage"].includes(props.access.sales) && (
         <div className="px-3 pt-3">
-          <Link href="/leads/new" onClick={props.onNavigate} className="btn-bloom w-full">
-            <Plus size={16} strokeWidth={2} /> New lead
-          </Link>
+          <Link href="/leads/new" onClick={props.onNavigate} className="btn-primary w-full">New lead</Link>
         </div>
       )}
 
       <nav aria-label="Section" className="mt-4 flex-1 overflow-y-auto px-3">
-        <ul className="space-y-0.5">
+        <ul>
           {sectionsFor(division, props).map((s) => {
             const active = isActive(path, s);
             return (
@@ -161,9 +157,8 @@ function NavPanel(props: Omit<ShellProps, "children"> & { onNavigate?: () => voi
                   href={s.href}
                   onClick={props.onNavigate}
                   aria-current={active ? "page" : undefined}
-                  className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors duration-150 ${active ? "bg-card font-medium text-ink shadow-xs ring-1 ring-edge" : "text-ink/75 hover:bg-ink/[0.04] hover:text-ink"}`}
+                  className={`flex min-h-10 items-center border-l-2 pl-3 pr-2 text-sm max-lg:min-h-11 ${active ? "border-accent font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}`}
                 >
-                  <s.icon size={17} strokeWidth={1.75} className={active ? "text-bloom" : "text-muted group-hover:text-ink"} />
                   {s.label}
                 </Link>
               </li>
@@ -172,16 +167,15 @@ function NavPanel(props: Omit<ShellProps, "children"> & { onNavigate?: () => voi
         </ul>
       </nav>
 
-      <div className="border-t border-edge p-3">
+      <div className="border-t border-rule p-3">
         {props.access.sales !== "none" && <Notifications notes={props.notes} onNavigate={props.onNavigate} />}
-        <div className="mt-1 flex items-center gap-2.5 rounded-lg px-2 py-2">
-          <Initials name={props.user.name} />
-          <Link href="/account" onClick={props.onNavigate} className="min-w-0 flex-1 leading-tight rounded-md hover:text-bloom-strong" title="My account & security">
-            <p className="truncate text-sm font-medium">{props.user.name}</p>
-            <p className="truncate text-xs text-muted capitalize">{props.user.role} · Account</p>
+        <div className="mt-1 flex items-center gap-2 px-2 py-1">
+          <Link href="/account" onClick={props.onNavigate} className="min-w-0 flex-1 leading-tight hover:text-accent" title="My account & security">
+            <p className="truncate text-sm font-semibold">{props.user.name}</p>
+            <p className="truncate text-xs text-muted capitalize">{props.user.role}</p>
           </Link>
           <form action="/api/auth/logout" method="post">
-            <button className="btn-ghost h-8 w-8 px-0 text-muted" title="Sign out" aria-label="Sign out"><LogOut size={16} strokeWidth={1.75} /></button>
+            <button className="btn-ghost px-2 text-[13px] font-normal text-muted">Sign out</button>
           </form>
         </div>
       </div>
@@ -206,14 +200,13 @@ function Notifications({ notes, onNavigate }: { notes: ShellProps["notes"]; onNa
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/75 transition-colors hover:bg-ink/[0.04] hover:text-ink"
+        className="flex min-h-10 w-full items-center gap-2 rounded-[var(--radius-control)] px-2 text-sm text-muted hover:bg-surface-2 hover:text-ink max-lg:min-h-11"
       >
-        <Bell size={17} strokeWidth={1.75} className="text-muted" />
         Notifications
-        {notes.length > 0 && <span className="ml-auto rounded-full bg-bloom px-1.5 text-[11px] font-medium text-white tabular">{notes.length}</span>}
+        {notes.length > 0 && <span className="ml-auto font-semibold text-ink tabular">{notes.length}</span>}
       </button>
       {open && (
-        <div className="absolute bottom-full left-0 z-50 mb-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-edge bg-card p-1.5 shadow-lg">
+        <div className="panel absolute bottom-full left-0 z-50 mb-2 w-80 max-w-[calc(100vw-2rem)] p-1.5">
           <p className="eyebrow px-2 pt-1.5 pb-1">Notifications</p>
           {notes.length === 0 ? (
             <p className="px-2 py-3 text-sm text-muted">You&apos;re all caught up.</p>
@@ -221,7 +214,7 @@ function Notifications({ notes, onNavigate }: { notes: ShellProps["notes"]; onNa
             <ul className="max-h-80 overflow-y-auto">
               {notes.map((n) => (
                 <li key={n.id}>
-                  <Link href={n.leadId ? `/leads/${n.leadId}?seen=${n.id}` : "/"} onClick={() => { setOpen(false); onNavigate?.(); }} className="block rounded-md px-2 py-2 text-sm hover:bg-paper">
+                  <Link href={n.leadId ? `/leads/${n.leadId}?seen=${n.id}` : "/"} onClick={() => { setOpen(false); onNavigate?.(); }} className="block min-h-11 rounded-[var(--radius-control)] px-2 py-2.5 text-sm hover:bg-surface-2">
                     {n.title}
                   </Link>
                 </li>
@@ -246,48 +239,44 @@ export function Shell(props: ShellProps) {
     return () => document.removeEventListener("keydown", esc);
   }, [drawer]);
   const division = DIVISIONS.find((d) => d.key === divisionOf(path)) ?? { key: "account" as const, label: "My account", href: "/account", icon: UserRound };
-  const section = sectionsFor(division.key, props).find((s) => isActive(path, s));
 
   return (
-    <div className="min-h-screen lg:pl-[248px]">
+    <div className="min-h-screen lg:pl-[232px]">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-white">Skip to content</a>
 
       {/* desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-edge bg-paper-2/40 lg:block print:hidden">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] border-r border-rule bg-surface lg:block print:hidden">
         <NavPanel {...props} />
       </aside>
 
       {/* mobile / tablet top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-edge bg-paper/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-paper/75 lg:hidden print:hidden">
-        <button type="button" className="btn-ghost -ml-2 h-9 w-9 px-0" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}>
-          <Menu size={20} strokeWidth={1.75} />
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-rule bg-surface px-2 lg:hidden print:hidden">
+        <button type="button" className="btn-ghost w-11 px-0" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}>
+          <Menu size={20} strokeWidth={1.5} />
         </button>
-        <Link href="/" aria-label="Luxel home"><Logo height={46} /></Link>
-        <span className="truncate text-sm text-muted">/ {section?.label ?? division.label}</span>
+        <Link href="/" aria-label="Luxel home"><Logo height={34} /></Link>
         <span className="flex-1" />
-        {division.key === "sales" && ["edit", "manage"].includes(props.access.sales) && (
-          <Link href="/leads/new" className="btn-bloom btn-sm" aria-label="New lead"><Plus size={14} strokeWidth={2.2} /><span className="hidden sm:inline">New lead</span></Link>
-        )}
+        <span className="truncate pr-2 text-[13px] text-muted">{division.label}</span>
       </header>
 
       {/* drawer */}
       <div className={`fixed inset-0 z-50 lg:hidden ${drawer ? "" : "pointer-events-none"}`} aria-hidden={!drawer}>
-        <div className={`absolute inset-0 bg-ink/30 transition-opacity duration-200 ${drawer ? "opacity-100" : "opacity-0"}`} onClick={() => setDrawer(false)} />
+        <div className={`absolute inset-0 bg-ink/30 ${drawer ? "opacity-100" : "opacity-0"}`} onClick={() => setDrawer(false)} />
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Menu"
-          className={`absolute inset-y-0 left-0 w-[284px] max-w-[85vw] border-r border-edge bg-paper shadow-lg transition-transform duration-200 ease-[var(--ease-out-soft)] ${drawer ? "translate-x-0" : "-translate-x-full"}`}
+          className={`absolute inset-y-0 left-0 w-[284px] max-w-[85vw] border-r border-rule bg-surface shadow-lg ${drawer ? "translate-x-0" : "-translate-x-full"}`}
         >
-          <button type="button" className="btn-ghost absolute top-4 right-3 h-8 w-8 px-0" onClick={() => setDrawer(false)} aria-label="Close menu"><X size={18} /></button>
+          <button type="button" className="btn-ghost absolute top-3 right-2 w-11 px-0" onClick={() => setDrawer(false)} aria-label="Close menu"><X size={18} /></button>
           {drawer && <NavPanel {...props} onNavigate={() => setDrawer(false)} />}
         </div>
       </div>
 
-      <main id="main" className="mx-auto w-full max-w-[1320px] min-w-0 overflow-x-clip px-4 pt-6 pb-10 sm:px-6 lg:px-10 lg:pt-9">
+      <main id="main" className="mx-auto w-full max-w-[1280px] min-w-0 overflow-x-clip px-4 pt-5 pb-28 sm:px-6 lg:px-10 lg:pt-8 lg:pb-10">
         {props.children}
-        <footer className="mt-16 flex flex-col gap-2 border-t border-edge pt-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between print:hidden">
-          <span className="inline-flex items-center gap-2"><LogoMark size={20} /> Luxel Decor &amp; Flowers <span className="text-faint">·</span> Vaughan, Ontario</span>
+        <footer className="mt-16 flex flex-col gap-2 border-t border-rule pt-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between print:hidden">
+          <span>Luxel Decor &amp; Flowers · Woodbridge, Ontario</span>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-1">
             {props.access.sales !== "none" && <Link href="/" className="hover:text-ink">Sales &amp; CRM</Link>}
             {props.access.ops !== "none" && <Link href="/ops" className="hover:text-ink">Fulfillment &amp; Ops</Link>}

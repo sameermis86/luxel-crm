@@ -38,7 +38,7 @@ export function TextComposer({ lead, templates, senderName, compact, purpose = "
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Message template">
         {templates.map((x, i) => (
           <button key={i} type="button" role="radio" aria-checked={t === i} onClick={() => pick(i)}
-            className={`chip cursor-pointer ${t === i ? "border-ink bg-ink text-white" : "border-edge-strong bg-card text-ink/80 hover:border-ink/30"}`}>
+            className={`chip cursor-pointer ${t === i ? "border-accent bg-accent text-white" : "border-edge-strong bg-card text-ink/80 hover:border-ink/30"}`}>
             {x.label}
           </button>
         ))}
@@ -48,13 +48,13 @@ export function TextComposer({ lead, templates, senderName, compact, purpose = "
         <textarea value={text} onChange={(e) => { setText(e.target.value); setOpened(false); }} rows={compact ? 4 : 5} className="input text-[13px] leading-relaxed" />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <a href={smsHref(lead.phoneE164, text)} onClick={() => setOpened(true)} className={opened ? "btn btn-sm" : "btn-primary btn-sm"}>
+        <a href={smsHref(lead.phoneE164, text)} onClick={() => setOpened(true)} className={opened ? "btn btn-sm" : "btn btn-sm"}>
           <MessageSquareText size={13} strokeWidth={1.75} aria-hidden /> Open in Messages
         </a>
         <button
           type="button"
           disabled={pending}
-          className={opened ? "btn-primary btn-sm" : "btn btn-sm"}
+          className={opened ? "btn btn-sm" : "btn btn-sm"}
           onClick={() =>
             start(async () => {
               const r = await logTextAction(lead.id, text, purpose);
@@ -67,8 +67,8 @@ export function TextComposer({ lead, templates, senderName, compact, purpose = "
         </button>
         <span className="text-xs text-muted tabular">{text.length} chars{text.length > 160 ? ` · ${Math.ceil(text.length / 153)} texts` : ""}</span>
       </div>
-      {opened && <p className="hint">Sent it in Messages? Tap <strong className="font-medium text-ink">Mark as sent</strong> so the lead shows it.</p>}
-      {msg && !msg.ok && <p role="alert" className="text-sm text-bloom">{msg.text}</p>}
+      {opened && <p className="hint">Sent it in Messages? Tap <strong className="font-semibold text-ink">Mark as sent</strong> so the lead shows it.</p>}
+      {msg && !msg.ok && <p role="alert" className="text-sm font-semibold text-ink">{msg.text}</p>}
     </div>
   );
 }
@@ -96,7 +96,7 @@ export function SmsOptOutToggle({ leadId, optedOut }: { leadId: string; optedOut
         }}
       />
       They asked not to be texted (replied STOP)
-      {err && <span className="text-xs text-bloom">{err}</span>}
+      {err && <span className="text-xs font-semibold text-ink">{err}</span>}
     </label>
   );
 }
@@ -126,14 +126,14 @@ export function EmailComposer({ lead, templates, senderName, signature, compact,
       {templates.length > 1 && <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Email template">
         {templates.map((x, i) => (
           <button key={i} type="button" role="radio" aria-checked={t === i} onClick={() => pick(i)}
-            className={`chip cursor-pointer ${t === i ? "border-ink bg-ink text-white" : "border-edge-strong bg-card text-ink/80 hover:border-ink/30"}`}>
+            className={`chip cursor-pointer ${t === i ? "border-accent bg-accent text-white" : "border-edge-strong bg-card text-ink/80 hover:border-ink/30"}`}>
             {x.label}
           </button>
         ))}
       </div>}
-      <p className="text-xs text-muted">To <span className="font-medium text-ink">{lead.email}</span> · from info@</p>
+      <p className="text-xs text-muted">To <span className="font-semibold text-ink">{lead.email}</span> · from info@</p>
       <label className="block"><span className="sr-only">Subject</span>
-        <input value={subject} onChange={(e) => setSubject(e.target.value)} className="input text-[13px] font-medium" aria-label="Subject" />
+        <input value={subject} onChange={(e) => setSubject(e.target.value)} className="input text-[13px] font-semibold" aria-label="Subject" />
       </label>
       <label className="block"><span className="sr-only">Email</span>
         <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={compact ? 6 : 8} className="input text-[13px] leading-relaxed" aria-label="Email text" />
@@ -145,7 +145,7 @@ export function EmailComposer({ lead, templates, senderName, signature, compact,
         <button
           type="button"
           disabled={pending}
-          className="btn-primary btn-sm"
+          className="btn btn-sm"
           onClick={() => {
             if (!confirm(`Send this email to ${lead.email}?`)) return;
             start(async () => {
@@ -159,7 +159,7 @@ export function EmailComposer({ lead, templates, senderName, signature, compact,
           <Mail size={13} strokeWidth={1.75} aria-hidden /> {pending ? "Sending…" : "Send email"}
         </button>
       </div>
-      {msg && !msg.ok && <p role="alert" className="text-sm text-bloom">{msg.text}</p>}
+      {msg && !msg.ok && <p role="alert" className="text-sm font-semibold text-ink">{msg.text}</p>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, UserRound } from "lucide-react";
 import { notFound } from "next/navigation";
 import { withPage } from "@/server/page";
 import { can } from "@/server/auth";
@@ -16,7 +16,6 @@ import { CompleteFollowUpButton, DismissDuplicateButton, MarkSeen } from "./smal
 import { PlannerButton, RestoreLeadButton } from "../planner-actions";
 import { EmailOptOutToggle, MessagePanel, SmsOptOutToggle } from "../text-composer";
 import { lastReminders, emailRemindersConfigured } from "@/server/email-reminders";
-import { MessageSquareText, ClipboardList, CalendarDays, MapPin, ArrowRight, Phone, Mail } from "lucide-react";
 import { contactFacts, dateCheck, lastInboundEmail, messageOptions } from "@/server/playbook";
 import { nextStep, venueKey, ACTION_LABELS } from "@/lib/playbook";
 import { dateInTz } from "@/lib/dates";
@@ -66,26 +65,26 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     <div className="space-y-6">
       {sp.seen && <MarkSeen id={sp.seen} />}
       {mergedInto && (
-        <div className="rounded-xl border border-amber/30 bg-amber-soft px-4 py-3 text-sm">
+        <div className="border-l-2 border-ink bg-surface-2 px-4 py-3 text-sm">
           This record was merged into{" "}
-          <Link className="font-medium underline" href={`/leads/${mergedInto.id}`}>{mergedInto.recordId}</Link>. It is read-only and kept so old links still work.
+          <Link className="font-semibold underline" href={`/leads/${mergedInto.id}`}>{mergedInto.recordId}</Link>. It is read-only and kept so old links still work.
         </div>
       )}
       {lead.archivedAt && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge bg-paper-2/60 px-4 py-3 text-sm text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-ink bg-surface-2 px-4 py-3 text-sm text-muted">
           <span>Archived {fmtDateTime(lead.archivedAt)}{archiveWhy ? ` (${archiveWhy})` : ""}. Read-only.</span>
           {isOwner && !lead.duplicateOfId && <RestoreLeadButton leadId={lead.id} />}
         </div>
       )}
       {duplicates.length > 0 && !readOnly && (
-        <div className="rounded-xl border border-amber/30 bg-amber-soft/70 px-4 py-3 text-sm">
-          <p className="font-medium text-amber">Possible duplicate{duplicates.length > 1 ? "s" : ""}</p>
+        <div className="border-l-2 border-ink bg-surface-2 px-4 py-3 text-sm">
+          <p className="font-semibold">Possible duplicate{duplicates.length > 1 ? "s" : ""}</p>
           <ul className="mt-1 space-y-1">
             {duplicates.map(({ d, other }) => (
               <li key={d.id} className="flex flex-wrap items-center gap-2">
                 <Link href={`/leads/${other.id}`} className="underline">{other.recordId} {fullName(other)}</Link>
                 <span className="text-muted">{titleCase(other.eventType)} · {fmtDate(other.eventDate)} · {d.matchReasons.map((r) => MATCH_REASON_LABELS[r as MatchReason]).join(", ")}</span>
-                <span className={`chip ${d.confidence === "high" ? "border-bloom/40 text-bloom" : "border-amber/40 text-amber"}`}>{d.confidence}</span>
+                <span className={`text-xs ${d.confidence === "high" ? "font-semibold" : "text-muted"}`}>{d.confidence} match</span>
                 {can(page.session, "leads:merge") && <Link className="btn btn-sm" href={`/leads/merge?a=${lead.id}&b=${other.id}`}>Merge…</Link>}
                 <DismissDuplicateButton candidateId={d.id} leadId={lead.id} />
               </li>
@@ -94,56 +93,75 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
         </div>
       )}
 
-      {/* Header */}
-      <header className="pb-2">
-        <Link href="/leads" className="inline-flex items-center gap-1 text-sm text-muted transition-colors hover:text-ink"><ArrowLeft size={14} /> Leads</Link>
-        <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+      {/* Header: who, where they stand, and the three things you need before acting */}
+      <header>
+        <Link href="/leads" className="inline-flex min-h-11 items-center gap-1 text-[13px] text-muted hover:text-ink sm:min-h-0"><ArrowLeft size={14} aria-hidden /> Leads</Link>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-xs text-muted">{lead.recordId}</p>
-            <h1 className="mt-1 text-[30px] sm:text-[36px]">
+            <h1 className="text-[length:var(--text-page)] sm:text-[24px]">
               {fullName(lead)}
-              {lead.partnerName && <span className="text-muted"> &amp; {lead.partnerName}</span>}
+              {lead.partnerName && <span className="font-normal text-muted"> &amp; {lead.partnerName}</span>}
             </h1>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+              <span className="font-mono text-xs text-muted">{lead.recordId}</span>
               <StatusPill status={lead.status} />
-              <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-edge bg-card px-2.5 text-xs">
-                <UserRound size={12} className="text-muted" />{owner ? owner.name : <span className="text-bloom-strong">Unassigned</span>}
+              <span className="text-muted">Owner <span className={owner ? "text-ink" : "font-semibold text-ink"}>{owner ? owner.name : "nobody yet"}</span></span>
+              <span className={overdue ? "font-semibold text-warn" : "text-muted"}>
+                {lead.nextFollowUpAt ? `${overdue ? "Follow-up overdue" : "Follow up"} ${fmtRelative(lead.nextFollowUpAt, page.now)}` : "No follow-up set"}
               </span>
-              <span className={`inline-flex h-[22px] items-center gap-1.5 rounded-full border px-2.5 text-xs ${overdue ? "border-bloom/30 bg-bloom-soft font-medium text-bloom-strong" : "border-edge bg-card"}`}>
-                <CalendarClock size={12} className={overdue ? "" : "text-muted"} />
-                {lead.nextFollowUpAt ? `Follow up ${fmtRelative(lead.nextFollowUpAt, page.now)} · ${fmtDateTime(lead.nextFollowUpAt)}` : "No follow-up set"}
-              </span>
+            </p>
+            {lead.status === "lost" && lead.lostReason && <p className="mt-1 text-[13px] text-muted">Lost: {LOST_REASON_LABELS[lead.lostReason]}{lead.lostReasonDetail ? `: ${lead.lostReasonDetail}` : ""}</p>}
+            {lead.status === "unqualified" && lead.unqualifiedReason && <p className="mt-1 text-[13px] text-muted">Unqualified: {lead.unqualifiedReason}</p>}
+          </div>
+          {!readOnly && (
+            <div className="flex flex-wrap items-center gap-1 max-sm:hidden">
+              <Link href={`/leads/${lead.id}/prep`} className="btn-ghost">Prep sheet</Link>
+              {isOwner && lead.email && <PlannerButton leadId={lead.id} email={lead.email} />}
             </div>
-            <Glance lead={lead} today={today} canEmail={!lead.emailOptOutAt} />
-            {lead.status === "lost" && lead.lostReason && <p className="mt-1 text-sm text-muted">Lost: {LOST_REASON_LABELS[lead.lostReason]}{lead.lostReasonDetail ? `: ${lead.lostReasonDetail}` : ""}</p>}
-            {lead.status === "unqualified" && lead.unqualifiedReason && <p className="mt-1 text-sm text-muted">Unqualified: {lead.unqualifiedReason}</p>}
-          </div>
-          <div className="hidden flex-wrap items-center gap-2 sm:flex">
-            {canMessage && (
-              <a href={`/leads/${lead.id}?remind=1#reminder`} className="btn"><MessageSquareText size={15} strokeWidth={1.75} aria-hidden /> Message</a>
-            )}
-            {!readOnly && <Link href={`/leads/${lead.id}/prep`} className="btn"><ClipboardList size={15} strokeWidth={1.75} aria-hidden /> Prep sheet</Link>}
-            {isOwner && !readOnly && lead.email && <PlannerButton leadId={lead.id} email={lead.email} />}
-          </div>
+          )}
         </div>
-        {!readOnly && step.urgency !== "none" && (
-          <div className={`mt-4 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${step.urgency === "now" ? "border-bloom/30 bg-bloom-soft/60" : "border-edge bg-card"}`}>
-            <div className="min-w-0">
-              <p className="eyebrow">Next step</p>
-              <p className="mt-0.5 font-medium">{step.title}</p>
-              <p className="text-muted">{step.why}</p>
+
+        <div className="mt-4 grid border-y border-rule lg:grid-cols-[1fr_1fr_minmax(0,1.25fr)] lg:divide-x lg:divide-rule">
+          {/* next step first on phones */}
+          {!readOnly && step.urgency !== "none" ? (
+            <section aria-labelledby="h-next" className="border-b border-rule py-3 max-lg:order-first lg:order-last lg:border-b-0 lg:pl-5">
+              <h2 id="h-next" className="text-[13px] font-semibold text-muted">Next step</h2>
+              <p className={`mt-0.5 text-[15px] font-semibold ${step.urgency === "now" ? "text-ink" : ""}`}>{step.title}</p>
+              <p className="text-[13px] text-muted">{step.why}</p>
+              <div className="mt-2.5 max-sm:hidden">
+                {step.href === "prep" ? (
+                  <Link href={`/leads/${lead.id}/prep`} className="btn">Open prep sheet</Link>
+                ) : step.purpose && canMessage && options.some((o) => o.purpose === step.purpose && (o.canText || o.canEmail)) ? (
+                  <a href={`/leads/${lead.id}?msg=${step.purpose}#reminder`} className="btn-primary">{ACTION_LABELS[step.purpose]}</a>
+                ) : null}
+              </div>
+            </section>
+          ) : (
+            <section className="border-b border-rule py-3 text-[13px] text-muted max-lg:order-first lg:order-last lg:border-b-0 lg:pl-5">{step.title}. {step.why}</section>
+          )}
+          <EventFacts lead={lead} today={today} check={check} venueHref={vKey ? `/venues/${encodeURIComponent(vKey)}` : null} />
+          <section aria-labelledby="h-contact" className="py-3 lg:px-5">
+            <h2 id="h-contact" className="text-[13px] font-semibold text-muted">Contact</h2>
+            <dl className="mt-1 space-y-0.5 text-[13px]">
+              <div className="flex gap-2"><dt className="sr-only">Phone</dt><dd className="tabular">{lead.phone ? <a href={`tel:${lead.phoneE164 ?? lead.phone}`} className="hover:text-accent hover:underline">{lead.phone}</a> : <span className="text-muted">No phone</span>}{lead.smsOptOutAt && <span className="ml-2 text-muted">· no texts (opted out)</span>}</dd></div>
+              <div className="flex gap-2"><dt className="sr-only">Email</dt><dd className="min-w-0 truncate">{lead.email ? <a href={`mailto:${lead.email}`} className="hover:text-accent hover:underline">{lead.email}</a> : <span className="text-muted">No email</span>}{lead.emailOptOutAt && <span className="ml-2 text-muted">· unsubscribed</span>}</dd></div>
+              <div className="text-muted">{lead.lastContactedAt ? `Last contact ${fmtRelative(lead.lastContactedAt, page.now)}` : "Never contacted"}</div>
+            </dl>
+            <div className="mt-2.5 flex flex-wrap gap-2 max-sm:hidden">
+              {lead.phoneE164 && <a href={`tel:${lead.phoneE164}`} className="btn btn-sm">Call</a>}
+              {canMessage && <a href={`/leads/${lead.id}?remind=1#reminder`} className="btn btn-sm">Message</a>}
             </div>
-            {step.href === "prep" ? (
-              <Link href={`/leads/${lead.id}/prep`} className="btn btn-sm">Open prep sheet <ArrowRight size={13} aria-hidden /></Link>
-            ) : step.purpose && canMessage && options.some((o) => o.purpose === step.purpose && (o.canText || o.canEmail)) ? (
-              <a href={`/leads/${lead.id}?msg=${step.purpose}#reminder`} className="btn-primary btn-sm">{ACTION_LABELS[step.purpose]} <ArrowRight size={13} aria-hidden /></a>
-            ) : null}
-          </div>
-        )}
+          </section>
+        </div>
+
+        {/* phones: thumb bar with the actions you take from here */}
         {!readOnly && (
-          <div className="mt-3 flex flex-wrap gap-2 sm:hidden">
-            <Link href={`/leads/${lead.id}/prep`} className="btn btn-sm"><ClipboardList size={14} strokeWidth={1.75} aria-hidden /> Prep sheet</Link>
-            {isOwner && lead.email && <PlannerButton leadId={lead.id} email={lead.email} />}
+          <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-rule bg-surface px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden print:hidden">
+            {lead.phoneE164 && <a href={`tel:${lead.phoneE164}`} className="btn flex-1">Call</a>}
+            {canMessage && <a href={`/leads/${lead.id}?remind=1#reminder`} className="btn flex-1">Message</a>}
+            {step.href === "prep" ? <Link href={`/leads/${lead.id}/prep`} className="btn-primary flex-[1.4]">Prep sheet</Link>
+              : step.purpose && canMessage && options.some((o) => o.purpose === step.purpose && (o.canText || o.canEmail)) ? <a href={`/leads/${lead.id}?msg=${step.purpose}#reminder`} className="btn-primary flex-[1.4]">{ACTION_LABELS[step.purpose].replace(/^Draft /, "Draft ")}</a>
+              : <Link href={`/leads/${lead.id}/prep`} className="btn flex-1">Prep sheet</Link>}
           </div>
         )}
         {!readOnly && (
@@ -158,10 +176,10 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           />
         )}
         {!readOnly && (lead.phoneE164 || lead.email) && (
-          <details id="reminder" open={remindOpen} className="card mt-4 max-w-2xl scroll-mt-20 p-4 [&[open]>summary]:mb-3">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
-              <span className="flex items-center gap-2 text-sm font-medium"><MessageSquareText size={15} strokeWidth={1.75} className="text-muted" aria-hidden /> Message</span>
-              <span className="text-xs text-muted">{lastText ? `Last sent ${fmtRelative(lastText, page.now)}` : "Nothing sent yet"}</span>
+          <details id="reminder" open={remindOpen} className="mt-4 max-w-2xl scroll-mt-20 border-t border-rule pt-1 [&[open]>summary]:mb-2">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+              <span className="text-[length:var(--text-section)] font-semibold">Message</span>
+              <span className="text-[13px] text-muted">{lastText ? `Last sent ${fmtRelative(lastText, page.now)}` : "Nothing sent yet"}</span>
             </summary>
             {canWrite ? (
               <MessagePanel
@@ -178,7 +196,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             ) : (
               <p className="text-sm text-muted">You can view this lead but not message it.</p>
             )}
-            <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-edge pt-3">
+            <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-rule pt-3">
               {lead.phoneE164 && <SmsOptOutToggle leadId={lead.id} optedOut={!!lead.smsOptOutAt} />}
               {lead.email && <EmailOptOutToggle leadId={lead.id} optedOut={!!lead.emailOptOutAt} />}
             </div>
@@ -188,13 +206,13 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* Timeline */}
-        <section className="card p-5">
+        <section className="border-t border-rule pt-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[19px]">Timeline</h2>
+            <h2 className="text-[length:var(--text-section)]">Activity</h2>
             <nav className="seg" aria-label="Timeline filter">
               {(["all", "activities", "changes"] as const).map((k) => (
                 <Link key={k} href={`/leads/${lead.id}?tl=${k}`} aria-current={tl === k ? "page" : undefined} className="seg-item text-[13px]">
-                  {k === "all" ? "All" : k === "activities" ? "Activities" : "Field changes"}
+                  {k === "all" ? "All" : k === "activities" ? "Calls, emails, notes" : "Field changes"}
                 </Link>
               ))}
             </nav>
@@ -214,15 +232,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
         </section>
 
         {/* Sidebar */}
-        <aside className="space-y-4">
-          {check && <DateCheckCard c={check} status={lead.status} />}
-          {vKey && (
-            <Link href={`/venues/${encodeURIComponent(vKey)}`} className="card flex items-center justify-between gap-2 p-4 text-sm hover:border-edge-strong">
-              <span className="flex min-w-0 items-center gap-2"><MapPin size={15} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden /><span className="truncate">{lead.venueName}</span></span>
-              <span className="shrink-0 text-xs text-muted">Venue history <ArrowRight size={12} className="inline" aria-hidden /></span>
-            </Link>
-          )}
-
+        <aside className="space-y-6">
           <EditDetails
             readOnly={readOnly}
             lead={{
@@ -234,8 +244,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             }}
           />
 
-          <section className="card p-4 text-sm">
-            <h2 className="mb-3 text-[17px]">Source</h2>
+          <section className="card pt-3 text-[13px]">
+            <h2 className="mb-2 text-[length:var(--text-section)]">Source</h2>
             <dl className="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1">
               <dt className="text-muted">Origin</dt><dd>{titleCase(lead.source)}</dd>
               <dt className="text-muted">Channel</dt><dd>{titleCase(lead.captureChannel)}</dd>
@@ -248,8 +258,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             </dl>
           </section>
 
-          <section className="card p-4 text-sm">
-            <h2 className="mb-3 text-[17px]">Quote</h2>
+          <section className="card pt-3 text-[13px]">
+            <h2 className="mb-2 text-[length:var(--text-section)]">Quote</h2>
             <dl className="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 tabular">
               <dt className="text-muted">Quote sent</dt><dd>{lead.proposalSentAt ? fmtDateTime(lead.proposalSentAt) : "not yet"}</dd>
               <dt className="text-muted">Quote value</dt><dd>{fmtMoney(lead.quoteValue)}</dd>
@@ -257,14 +267,14 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             </dl>
           </section>
 
-          <section className="card p-4 text-sm">
-            <h2 className="mb-3 text-[17px]">Follow-ups</h2>
+          <section className="card pt-3 text-[13px]">
+            <h2 className="mb-2 text-[length:var(--text-section)]">Follow-ups</h2>
             {followUps.length === 0 && <p className="text-muted">None yet.</p>}
             <ul className="space-y-2">
               {followUps.slice(-8).map(({ f, ownerName }) => (
                 <li key={f.id} className={`flex items-start justify-between gap-2 ${f.doneAt ? "text-muted line-through" : ""}`}>
                   <div>
-                    <div className={!f.doneAt && f.dueAt < page.now ? "font-medium text-bloom" : ""}>{fmtDateTime(f.dueAt)}</div>
+                    <div className={`tabular ${!f.doneAt && f.dueAt < page.now ? "font-semibold text-warn" : ""}`}>{fmtDateTime(f.dueAt)}</div>
                     <div className="text-xs text-muted">{f.note ?? ""}{ownerName ? ` · ${ownerName}` : ""}</div>
                   </div>
                   {!f.doneAt && !readOnly && <CompleteFollowUpButton followUpId={f.id} leadId={lead.id} />}
@@ -272,11 +282,11 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               ))}
             </ul>
             {openFollowUps.length === 0 && !readOnly && !["won", "lost", "unqualified", "not_reachable"].includes(lead.status) && (
-              <p className="mt-2 text-xs text-bloom">No follow-up set: this lead counts as awaiting follow-up.</p>
+              <p className="mt-2 text-xs font-semibold">No follow-up set: this lead counts as awaiting follow-up.</p>
             )}
           </section>
 
-          <section className="card p-4 text-xs text-muted">
+          <section className="card pt-3 text-xs text-muted">
             Created {fmtDateTime(lead.createdAt)} · Updated {fmtDateTime(lead.updatedAt)}
             {lead.lastContactedAt && <> · Last contacted {fmtDateTime(lead.lastContactedAt)}</>}
           </section>
@@ -295,58 +305,41 @@ function Row({ k, v }: { k: string; v: string }) {
   );
 }
 
-function DateCheckCard({ c, status }: { c: NonNullable<Awaited<ReturnType<typeof dateCheck>>>; status: string }) {
-  const booked = c.sameDay.filter((x) => x.kind === "booked");
-  const quotes = c.sameDay.filter((x) => x.kind === "quote");
-  const fmt = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-  return (
-    <section className={`card p-4 text-sm ${c.busy && status !== "won" ? "border-amber/40" : ""}`}>
-      <h2 className="mb-2 flex items-center gap-2 text-[17px]"><CalendarDays size={16} strokeWidth={1.75} className="text-muted" aria-hidden /> {fmt(c.date)}</h2>
-      {c.busy && status !== "won" ? (
-        <p className="rounded-[var(--radius-control)] bg-amber-soft px-2.5 py-1.5 text-amber">Busy day: {booked.length} event{booked.length === 1 ? "" : "s"} already booked (limit {c.max}). Check the team and stock before quoting.</p>
-      ) : (
-        <p className="text-muted">{booked.length ? `${booked.length} other event${booked.length === 1 ? "" : "s"} booked that day.` : "Nothing else booked that day."}{quotes.length ? ` ${quotes.length} other open quote${quotes.length === 1 ? "" : "s"}.` : ""}</p>
-      )}
-      {c.sameDay.length > 0 && (
-        <ul className="mt-2 space-y-1 text-xs">
-          {c.sameDay.slice(0, 6).map((x, i) => (
-            <li key={i} className="flex justify-between gap-2">
-              <span className="truncate">{x.leadId ? <Link href={`/leads/${x.leadId}`} className="hover:underline">{x.label}</Link> : x.label}{x.venue ? <span className="text-muted"> · {x.venue}</span> : null}</span>
-              <span className={x.kind === "booked" ? "text-stem-strong" : "text-muted"}>{x.kind === "booked" ? "Booked" : "Quote"}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="mt-3 grid grid-cols-3 gap-1 text-center text-[11px]">
-        {c.weekend.map((d) => (
-          <div key={d.date} className={`rounded-md px-1 py-1 ${d.date === c.date ? "bg-card-2 font-medium" : ""}`}>
-            <div className="text-muted">{fmt(d.date).split(",")[0]}</div>
-            <div className="tabular">{d.booked} booked{d.quotes ? ` · ${d.quotes} quoted` : ""}</div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/** The facts you need before acting, under the name: event and countdown, venue, guests, value; call or email in one tap. */
-function Glance({ lead, today, canEmail }: { lead: { eventType: string | null; eventDate: string | null; venueName: string | null; venueCity: string | null; guestCount: number | null; quoteValue: number | null; estimateTotal: number | null; phoneE164: string | null; email: string | null }; today: string; canEmail: boolean }) {
+/** Event facts: the date carries the weight, with how full that date and weekend are. */
+function EventFacts({ lead, today, check, venueHref }: {
+  lead: { eventType: string | null; eventDate: string | null; venueName: string | null; venueCity: string | null; guestCount: number | null; quoteValue: number | null; estimateTotal: number | null; budgetMin: number | null; budgetMax: number | null; status: string };
+  today: string;
+  check: Awaited<ReturnType<typeof dateCheck>> | null;
+  venueHref: string | null;
+}) {
   const daysTo = lead.eventDate ? Math.round((Date.parse(lead.eventDate) - Date.parse(today)) / 86_400_000) : null;
   const when = daysTo == null ? null : daysTo === 0 ? "today" : daysTo > 0 ? (daysTo < 60 ? `in ${daysTo} days` : `in ${Math.round(daysTo / 30)} months`) : "passed";
-  const value = lead.quoteValue ?? lead.estimateTotal;
-  const bits = [
-    lead.eventType || lead.eventDate ? `${lead.eventType ? titleCase(lead.eventType) : "Event"}${lead.eventDate ? ` · ${fmtDate(lead.eventDate)}${when ? ` (${when})` : ""}` : ""}` : null,
-    lead.venueName ? `${lead.venueName}${lead.venueCity ? `, ${lead.venueCity}` : ""}` : null,
-    lead.guestCount ? `${lead.guestCount} guests` : null,
-    value ? `${lead.quoteValue ? "Quote" : "Estimate"} ${value.toLocaleString("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 })}` : null,
-  ].filter(Boolean);
+  const cad = (n: number) => n.toLocaleString("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
+  const value = lead.quoteValue ? `${cad(lead.quoteValue)} quote` : lead.estimateTotal ? `${cad(lead.estimateTotal)} estimate` : lead.budgetMin || lead.budgetMax ? `${[lead.budgetMin, lead.budgetMax].filter(Boolean).map((n) => cad(n!)).join("–")} budget` : null;
+  const booked = check?.sameDay.filter((x) => x.kind === "booked").length ?? 0;
+  const quotes = check?.sameDay.filter((x) => x.kind === "quote").length ?? 0;
+  const wd = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", timeZone: "UTC" });
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-      {bits.length > 0 && <p className="text-ink/80">{bits.join(" · ")}</p>}
-      <span className="flex gap-2">
-        {lead.phoneE164 && <a href={`tel:${lead.phoneE164}`} className="btn btn-sm"><Phone size={14} strokeWidth={1.75} aria-hidden /> Call</a>}
-        {lead.email && canEmail && <a href={`mailto:${lead.email}`} className="btn btn-sm"><Mail size={14} strokeWidth={1.75} aria-hidden /> Email</a>}
-      </span>
-    </div>
+    <section aria-labelledby="h-event" className="border-b border-rule py-3 lg:border-b-0 lg:pr-5">
+      <h2 id="h-event" className="text-[13px] font-semibold text-muted">{lead.eventType ? titleCase(lead.eventType) : "Event"}</h2>
+      {lead.eventDate ? (
+        <p className="mt-0.5 tabular"><span className="text-[22px] leading-tight font-semibold">{new Date(lead.eventDate + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span> <span className="text-[13px] text-muted">{when}</span></p>
+      ) : <p className="mt-0.5 text-[15px] text-muted">No date yet</p>}
+      <p className="mt-1 text-[13px]">
+        {lead.venueName ? (venueHref ? <Link href={venueHref} className="hover:text-accent hover:underline" title="Venue history">{lead.venueName}</Link> : lead.venueName) : <span className="text-muted">Venue not set</span>}
+        {lead.venueCity && <span className="text-muted">, {lead.venueCity}</span>}
+      </p>
+      <p className="text-[13px] tabular">
+        {lead.guestCount ? `${lead.guestCount} guests` : <span className="text-muted">Guests unknown</span>}
+        <span className="text-muted"> · </span>
+        {value ?? <span className="text-muted">No budget given</span>}
+      </p>
+      {check && (
+        <p className={`mt-1.5 text-[13px] ${check.busy && lead.status !== "won" ? "font-semibold" : "text-muted"}`}>
+          {check.busy && lead.status !== "won" ? `Date full: ${booked} booked (limit ${check.max}). Check team and stock before quoting.` : booked || quotes ? `That day: ${[booked && `${booked} other booked`, quotes && `${quotes} other quoted`].filter(Boolean).join(", ")}.` : "Nothing else booked that day."}
+          <span className="block font-normal text-muted tabular">{check.weekend.filter((d) => d.date !== check.date).map((d) => `${wd(d.date)} ${d.booked} booked${d.quotes ? `, ${d.quotes} quoted` : ""}`).join(" · ")}</span>
+        </p>
+      )}
+    </section>
   );
 }

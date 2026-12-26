@@ -36,8 +36,8 @@ export function VenueNotesForm({ venueKey, initial, canEdit }: { venueKey: strin
       {field("notes", "Notes (what worked, room tips, setup photos link)", 4)}
       {canEdit && (
         <div className="flex items-center gap-3">
-          <button className="btn-primary btn-sm" disabled={pending}>{pending ? "Saving…" : "Save notes"}</button>
-          {msg && <span role="status" className={`text-sm ${msg.ok ? "text-stem-strong" : "text-bloom"}`}>{msg.text}</span>}
+          <button className="btn btn-sm" disabled={pending}>{pending ? "Saving…" : "Save notes"}</button>
+          {msg && <span role="status" className={`text-sm ${msg.ok ? "text-stem-strong" : "font-semibold text-ink"}`}>{msg.text}</span>}
         </div>
       )}
     </form>

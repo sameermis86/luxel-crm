@@ -40,8 +40,8 @@ export default async function SettingsPage() {
       <ActionForm action={saveSettingsAction} submitLabel="Save settings" className="space-y-6">
 
         {/* Follow-ups */}
-        <section className="card p-5">
-          <h2 className="text-[19px]">Business hours &amp; follow-ups</h2>
+        <section className="card py-3">
+          <h2 className="text-[length:var(--text-section)]">Business hours &amp; follow-ups</h2>
           <div className="mt-3 flex flex-wrap items-end gap-4">
             <input type="hidden" name="businessHours.timezone" value={s.businessHours.timezone} />
             <fieldset>
@@ -69,8 +69,8 @@ export default async function SettingsPage() {
         </section>
 
         {/* SMS reminders */}
-        <section className="card p-5" id="sms">
-          <h2 className="text-[19px]">Reminders: texts</h2>
+        <section className="card py-3" id="sms">
+          <h2 className="text-[length:var(--text-section)]">Reminders: texts</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">
             Texts go out from the office iPhone (Texts to send, or Text reminder on a lead). Placeholders: <code>{"{first_name}"}</code> <code>{"{event}"}</code>{" "}
             <code>{"{event_date}"}</code> <code>{"{venue}"}</code> <code>{"{sender}"}</code>. Every text names the sender and ends with &ldquo;Reply STOP to opt out.&rdquo;
@@ -94,8 +94,8 @@ export default async function SettingsPage() {
         </section>
 
         {/* Playbook */}
-        <section className="card p-5" id="playbook">
-          <h2 className="text-[19px]">Sales playbook</h2>
+        <section className="card py-3" id="playbook">
+          <h2 className="text-[length:var(--text-section)]">Sales playbook</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">
             Drafted first replies, quote follow-ups (day 2, 7 and 14), review requests and anniversary notes on each lead. Every draft can be edited before sending, and nothing goes out without a click.
           </p>
@@ -106,8 +106,8 @@ export default async function SettingsPage() {
         </section>
 
         {/* Finance */}
-        <section className="card p-5" id="finance">
-          <h2 className="text-[19px]">Finance: receivables</h2>
+        <section className="card py-3" id="finance">
+          <h2 className="text-[length:var(--text-section)]">Finance: receivables</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">
             When a Goodshuffle balance counts as due, and how far ahead Receivables lists events that still have a balance.
           </p>
@@ -122,8 +122,8 @@ export default async function SettingsPage() {
         </section>
 
         {/* Reminder emails */}
-        <section className="card p-5" id="emails">
-          <h2 className="text-[19px]">Reminders: emails</h2>
+        <section className="card py-3" id="emails">
+          <h2 className="text-[length:var(--text-section)]">Reminders: emails</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">
             Sent from the info@ mailbox only when someone reviews one and clicks Send (Reminders page, or Reminder on a lead). Same placeholders as texts.
             Every email ends with the name above, this sign-off and an unsubscribe link.
@@ -146,11 +146,11 @@ export default async function SettingsPage() {
         </section>
 
         {/* Planners & partners */}
-        <section className="card p-5" id="planners">
-          <h2 className="text-[19px]">Planners &amp; partners</h2>
+        <section className="card py-3" id="planners">
+          <h2 className="text-[length:var(--text-section)]">Planners &amp; partners</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">
             People who book Setmore meetings with you but aren&apos;t leads. Their bookings still show under Consultations, marked Planner,
-            but never create a lead, change a status or set a follow-up. Use <strong className="font-medium text-ink">Planner</strong> on a lead or a booking to add someone in one click.
+            but never create a lead, change a status or set a follow-up. Use <strong className="font-semibold text-ink">Planner</strong> on a lead or a booking to add someone in one click.
           </p>
           <label className="mt-3 block max-w-xl">
             <span className="label">Emails or company domains, one per line</span>
@@ -163,15 +163,15 @@ export default async function SettingsPage() {
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
-          <h2 className="text-[19px]">Team &amp; access</h2>
+          <h2 className="text-[length:var(--text-section)]">Team &amp; access</h2>
           <p className="text-sm text-muted">People, roles, module access, invites and password resets. Every change is in the audit log.</p>
         </div>
         <span className="flex gap-2"><Link href="/settings/team" className="btn">Team &amp; access</Link><Link href="/settings/audit" className="btn-ghost">Audit log</Link></span>
       </section>
 
       {/* Assignment rules */}
-      <section className="card p-5">
-        <h2 className="text-[19px]">Assignment rules</h2>
+      <section className="card py-3">
+        <h2 className="text-[length:var(--text-section)]">Assignment rules</h2>
         <p className="text-xs text-muted">Checked in priority order (lowest number first); the first matching rule wins. Empty conditions match everything. A rule pointing at someone who isn't receiving leads is skipped.</p>
         <div className="mt-3 space-y-3">
           {[...rules, null].map((r) => {
@@ -208,7 +208,7 @@ export default async function SettingsPage() {
                 </ActionForm>
                 {r && (
                   <div className="mt-2 text-right">
-                    <ActionButton action={deleteRuleAction.bind(null, r.id)} label="Delete rule" confirmText={`Delete “${r.name}”?`} className="btn-ghost text-xs text-bloom" />
+                    <ActionButton action={deleteRuleAction.bind(null, r.id)} label="Delete rule" confirmText={`Delete “${r.name}”?`} className="btn-ghost text-xs font-semibold text-ink" />
                   </div>
                 )}
               </div>
