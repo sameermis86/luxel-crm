@@ -32,6 +32,9 @@ def parse(text, sheet="Orders 2026"):
     hdr = [h.strip() for h in lines[0].split("\t")]
     col = {}
     for i, h in enumerate(hdr): col.setdefault(h, i)
+    # "Deposit" appears twice: the first is an empty legacy column, the amount is in the second (after "Payment")
+    deposits = [i for i, h in enumerate(hdr) if h == "Deposit"]
+    dep_col = deposits[-1] if deposits else None
     need = ["Invoice Type", "Invoice Number", "Date", "Venue", "Event Date", "Name", "Total", "Calculated HST", "Balance", "Status"]
     missing = [n for n in need if n not in col]
     if missing: raise SystemExit(f"columns missing: {missing}")
@@ -49,6 +52,9 @@ def parse(text, sheet="Orders 2026"):
             "row": n, "invoiceType": g("Invoice Type") or None, "invoiceNumber": g("Invoice Number") or None,
             "bookedOn": day(g("Date")), "venue": g("Venue") or None, "eventDate": ev, "client": g("Name") or None,
             "total": tot, "net": money(g("Calculated HST")), "balance": money(g("Balance")), "status": g("Status") or None,
+            "deposit": money(c[dep_col]) if dep_col is not None else None,
+            "finalPayment": money(g("Final Payment")) if "Final Payment" in col else None,
+            "paymentMethod": (g("Payment") if "Payment" in col else "") or None,
         })
     return rows, skipped
 

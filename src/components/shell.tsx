@@ -46,6 +46,7 @@ function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSet
       { href: "/finance", label: "Contracts & revenue", icon: Landmark, exact: true },
       { href: "/finance/bookings", label: "Bookings", icon: HandCoins },
       { href: "/finance/receivables", label: "Receivables", icon: HandCoins },
+      { href: "/finance/reconcile", label: "Reconcile", icon: HandCoins },
       { href: "/finance/accounts", label: "Profit & cash", icon: LineChart },
       { href: "/finance/forecast", label: "Forecast", icon: TrendingUp },
     ];

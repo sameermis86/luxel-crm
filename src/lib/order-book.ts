@@ -22,6 +22,9 @@ export const orderBookRowSchema = z.object({
   net: amount.nullish().transform((v) => v ?? null),
   balance: amount.nullish().transform((v) => v ?? null),
   status: text(60),
+  deposit: amount.nullish().transform((v) => v ?? null),
+  finalPayment: amount.nullish().transform((v) => v ?? null),
+  paymentMethod: text(40),
 });
 export type OrderBookInput = z.infer<typeof orderBookRowSchema>;
 

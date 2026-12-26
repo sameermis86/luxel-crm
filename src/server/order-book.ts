@@ -29,3 +29,30 @@ export async function orderBookData(tx: Tx) {
 }
 
 export const orderBookCount = (tx: Tx) => tx.select({ n: sql<number>`count(*)::int` }).from(orderBook);
+
+/** Money into bank accounts from Wave (uploaded transactions), minus transfers between Luxel's own accounts. */
+export async function bankDepositsFromWave(tx: Tx) {
+  const rows = await tx.execute<{ id: string; day: string; amount: string; description: string | null }>(sql`
+    with bank as (
+      select l.* from wave_ledger_lines l
+      join wave_ledger_imports i on i.id = l.import_id and i.status = 'done'
+      where l.type = 'ASSET' and (l.subtype = 'CASH_AND_BANK' or (l.subtype is null and l.account ~* '(chequing|checking|bank|savings)'))
+    )
+    select b.id::text as id, b.day::text as day, b.debit::text as amount, b.description
+    from bank b
+    where b.debit > 0
+      and not exists (select 1 from bank o where o.txn is not null and o.txn = b.txn and o.id <> b.id and o.credit > 0)
+    order by b.day`);
+  const deposits = [...rows].map((r) => ({ id: r.id, day: r.day, amount: Number(r.amount), description: r.description }));
+  const coverage = await tx.execute<{ from: string | null; to: string | null }>(sql`
+    select min(date_from)::text as "from", max(date_to)::text as "to" from wave_ledger_imports where status = 'done'`);
+  const c = [...coverage][0];
+  return { deposits, coverage: c?.from && c?.to ? { from: c.from, to: c.to } : null };
+}
+
+export async function ordersForRecon(tx: Tx) {
+  const rows = await tx
+    .select({ id: orderBook.id, client: orderBook.client, eventDate: orderBook.eventDate, bookedOn: orderBook.bookedOn, total: orderBook.total, balance: orderBook.balance, deposit: orderBook.deposit, finalPayment: orderBook.finalPayment, paymentMethod: orderBook.paymentMethod })
+    .from(orderBook);
+  return rows as { id: string; client: string | null; eventDate: string; bookedOn: string | null; total: number; balance: number | null; deposit: number | null; finalPayment: number | null; paymentMethod: string | null }[];
+}

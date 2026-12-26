@@ -15,3 +15,10 @@
 - Next 90 days on the books (events, value, still to collect); typical and average booking (last 12 months); median lead time and the share booked 6+ months out.
 - Cash to collect by event month (next 6 months), busy dates (2+ events on a day; capacity), top venues by share of upcoming value (venue spellings merged).
 - No "vs last year" yet: this workbook tracks orders for 2026 events onward, so last year's bookings are mostly not in it. Add it once a full prior year is in the master list.
+
+**Reconcile (`/finance/reconcile`, `src/lib/reconcile.ts`)**
+- Recorded payments come from the master list's Deposit (the second "Deposit" column, after "Payment"), Final Payment and Payment method columns.
+- Bank deposits come from uploaded Wave transactions (Profit & cash): debits to bank accounts (`CASH_AND_BANK`, or an unknown subtype with a bank-like name) in finished imports, minus transfers between Luxel's own accounts (same transaction credits another bank account).
+- A payment matches one deposit of the same amount (±$1) inside its window: deposit −14 to +45 days around the booked date; final payment −75 to +21 days around the event. A client name in the bank description wins ties, then the closer date; each deposit is used once. Cash is counted but never expected in the bank. Only payments whose window overlaps the uploaded bank period are judged.
+- Also lists orders whose own numbers don't add up (deposit + final + balance ≠ total, ±$1).
+- Read only: fixes happen in the OneDrive order list or in Wave.

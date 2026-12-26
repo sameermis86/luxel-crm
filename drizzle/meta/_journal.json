@@ -218,6 +218,13 @@
       "when": 1798262271063,
       "tag": "0030_order_book",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798263930519,
+      "tag": "0031_order_book_payments",
+      "breakpoints": true
     }
   ]
 }

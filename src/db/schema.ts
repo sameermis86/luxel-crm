@@ -615,6 +615,9 @@ export const orderBook = pgTable(
     net: money("net"), // before HST
     balance: money("balance"),
     status: text("status"),
+    deposit: money("deposit"), // deposit received, as recorded in the master list
+    finalPayment: money("final_payment"),
+    paymentMethod: text("payment_method"), // E-transfer / Cheque / Cash / blank
     syncId: uuid("sync_id").notNull(),
   },
   (t) => [index("order_book_event_idx").on(t.orgId, t.eventDate)],
