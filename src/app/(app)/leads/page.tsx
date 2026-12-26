@@ -8,6 +8,8 @@ import { parseLeadFilter, parseListParams, filterToParams, describeFilter, FILTE
 import { STATUS_LABELS } from "@/lib/status";
 import { titleCase } from "@/lib/format";
 import { LeadsTable } from "./leads-table";
+import { FiltersToggle } from "./filters-toggle";
+import { nextActions, parseDashFilter } from "@/lib/metrics";
 import { PageHeader } from "@/components/page-header";
 import { Download, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { ConsultationsPanel, type ConsultPanelData } from "./consultations";
@@ -66,9 +68,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
       statusPlan: isOwner ? statusPlan : null,
       isOwner,
     };
-    return { rows, total, users, views, consult };
+    // focus chips: the dashboard's next-best-action lists, same filters, so the counts match
+    const tz = p.settings.businessHours.timezone;
+    const focus = (await Promise.all(
+      nextActions(parseDashFilter({}, p.now, tz), p.now, tz, p.settings.followUps).map(async (a) => ({
+        key: a.key, label: FOCUS_LABEL[a.key] ?? a.title, tone: a.tone, href: leadsHref(a.filter, a.sort), query: filterToParams(a.filter).toString(), count: await countLeads(tx, a.filter, p.wc),
+      })),
+    )).filter((f) => f.count > 0);
+    return { rows, total, users, views, consult, focus };
   }, "sales:view");
-  const { rows, total, users, views, consult, page } = data;
+  const { rows, total, users, views, consult, page, focus } = data;
   const query = filterToParams(filter).toString();
   const pages = Math.max(1, Math.ceil(total / params.per));
   const single = (v: string[] | undefined) => (v?.length === 1 ? v[0] : "");
@@ -101,6 +110,27 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         }
       />
 
+      {focus.length > 0 && (
+        <nav aria-label="Focus" className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+          <span className="eyebrow mr-1 shrink-0">Focus</span>
+          {focus.map((f) => {
+            const on = f.query === query;
+            return (
+              <Link
+                key={f.key}
+                href={on ? "/leads" : f.href}
+                aria-current={on ? "page" : undefined}
+                className={`chip h-8 shrink-0 gap-1.5 px-3 text-sm shadow-xs transition-colors ${on ? "border-ink bg-ink text-paper" : "border-edge bg-card hover:border-edge-strong"}`}
+              >
+                <span className={`size-1.5 rounded-full ${f.tone === "urgent" ? "bg-bloom" : f.tone === "quiet" ? "bg-muted" : "bg-amber"}`} aria-hidden />
+                {f.label}
+                <span className={`tabular ${on ? "text-paper/80" : "text-muted"}`}>{f.count}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+
       <ConsultationsPanel data={consult} />
 
       {views.length > 0 && (
@@ -115,6 +145,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         </div>
       )}
 
+      <FiltersToggle active={Object.keys(filter).filter((k) => filter[k as keyof LeadFilter] !== undefined).length}>
       <form method="get" action="/leads" className="card flex flex-wrap items-center gap-2 p-2.5">
         {FILTER_KEYS.filter((k) => !FORM_KEYS.has(k)).map((k) => {
           const v = filter[k as keyof LeadFilter];
@@ -155,6 +186,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
           <button className="btn-primary">Apply</button>
         </div>
       </form>
+      </FiltersToggle>
 
       <LeadsTable
         rows={rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), nextFollowUpAt: r.nextFollowUpAt?.toISOString() ?? null, nextConsultAt: r.nextConsultAt ? new Date(r.nextConsultAt).toISOString() : null }))}
@@ -202,3 +234,13 @@ function Select({ name, label, value, multi, options }: { name: string; label: s
     </label>
   );
 }
+
+/** Short chip labels for the next-best-action lists. */
+const FOCUS_LABEL: Record<string, string> = {
+  reply_new: "Needs reply",
+  overdue: "Overdue",
+  due_today: "Due today",
+  chase_quotes: "Quotes to chase",
+  no_next_step: "No next step",
+  stale_new: "Never answered",
+};

@@ -29,16 +29,15 @@ export interface Row {
   duplicateOfId?: string | null;
 }
 
-const COLS: { key: string; label: string; sort?: string }[] = [
-  { key: "record_id", label: "Record", sort: "record_id" },
+const COLS: { key: string; label: string; sort?: string; cls?: string }[] = [
   { key: "name", label: "Name", sort: "name" },
   { key: "event_date", label: "Event", sort: "event_date" },
   { key: "venue", label: "Venue", sort: "venue" },
-  { key: "source", label: "Source", sort: "source" },
+  // source is on the lead page and in the filters; the column only shows on very wide screens
+  { key: "source", label: "Source", sort: "source", cls: "hidden 2xl:table-cell" },
   { key: "status", label: "Status", sort: "status" },
   { key: "owner", label: "Owner" },
-  { key: "consult", label: "Consultation" },
-  { key: "next_follow_up", label: "Next follow-up", sort: "next_follow_up" },
+  { key: "next_follow_up", label: "Next step", sort: "next_follow_up" },
 ];
 
 export function LeadsTable(props: {
@@ -118,7 +117,7 @@ export function LeadsTable(props: {
       </ul>
 
       <div className="card hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[1140px] border-collapse">
+        <table className="w-full min-w-[760px] border-collapse">
           <thead className="sticky top-0 z-10 border-b border-edge bg-card-2">
             <tr>
               {props.canBulk && (
@@ -132,7 +131,7 @@ export function LeadsTable(props: {
                 </th>
               )}
               {COLS.map((c) => (
-                <th key={c.key} className="th" aria-sort={c.sort && sort === c.sort ? (dir === "asc" ? "ascending" : "descending") : undefined}>
+                <th key={c.key} className={`th ${c.cls ?? ""}`} aria-sort={c.sort && sort === c.sort ? (dir === "asc" ? "ascending" : "descending") : undefined}>
                   {c.sort ? (
                     <Link href={sortHref(c.sort)} className="hover:text-ink">
                       {c.label}
@@ -162,20 +161,19 @@ export function LeadsTable(props: {
                       <input type="checkbox" aria-label={`Select ${r.recordId}`} checked={allMatching || selected.has(r.id)} onChange={() => toggle(r.id)} />
                     </td>
                   )}
-                  <td className="td whitespace-nowrap font-mono text-xs text-muted">
-                    <Link href={`/leads/${r.id}`} className="hover:text-ink">{r.recordId}</Link>
-                  </td>
-                  <td className="td min-w-[190px]">
+                  <td className="td min-w-[180px]">
                     <Link href={`/leads/${r.id}`} className="block font-medium whitespace-nowrap transition-colors hover:text-bloom-strong">
                       {[r.firstName, r.lastName].filter(Boolean).join(" ") || "(no name)"}
                     </Link>
-                    {r.partnerName && <span className="block text-xs whitespace-nowrap text-muted">&amp; {r.partnerName}</span>}
+                    <span className="block text-xs whitespace-nowrap text-muted">
+                      <span className="font-mono">{r.recordId}</span>{r.partnerName && <> · &amp; {r.partnerName}</>}
+                    </span>
                   </td>
                   <td className="td whitespace-nowrap">
                     {fmtDate(r.eventDate)}
                     <div className="text-xs text-muted">{titleCase(r.eventType)}</div>
                   </td>
-                  <td className="td max-w-[220px]">
+                  <td className="td max-w-[200px]">
                     {r.venueName || r.venueCity ? (
                       <>
                         <span className="block truncate" title={r.venueName ?? undefined}>{r.venueName ?? <span className="text-muted">Venue TBD</span>}</span>
@@ -183,18 +181,19 @@ export function LeadsTable(props: {
                       </>
                     ) : <span className="text-muted">—</span>}
                   </td>
-                  <td className="td whitespace-nowrap">{titleCase(r.source)}</td>
+                  <td className="td hidden whitespace-nowrap 2xl:table-cell">{titleCase(r.source)}</td>
                   <td className="td"><StatusCell leadId={r.id} recordId={r.recordId} status={r.status} readOnly={!!r.duplicateOfId} canUndoWin={props.canUndoWin} /></td>
-                  <td className="td whitespace-nowrap">{r.ownerName ?? <span className="text-muted">Unassigned</span>}</td>
+                  <td className="td whitespace-nowrap">{r.ownerName?.split(" ")[0] ?? <span className="text-muted">Unassigned</span>}</td>
                   <td className="td whitespace-nowrap tabular">
                     {r.nextConsultAt ? (
-                      <span className="chip border-stem/25 bg-stem-soft text-stem-strong" title="Booked in Setmore">
-                        {new Date(r.nextConsultAt).toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                      <span className="chip border-stem/25 bg-stem-soft text-stem-strong" title="Consultation booked in Setmore">
+                        Consult {new Date(r.nextConsultAt).toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                       </span>
-                    ) : <span className="text-muted">—</span>}
-                  </td>
-                  <td className={`td whitespace-nowrap tabular ${overdue ? "font-medium text-bloom" : ""}`}>
-                    {r.nextFollowUpAt ? fmtRelative(r.nextFollowUpAt, now) : <span className="text-muted">none</span>}
+                    ) : r.nextFollowUpAt ? (
+                      <span className={overdue ? "font-medium text-bloom" : ""} title={overdue ? "Follow-up overdue" : "Next follow-up"}>
+                        {overdue ? "Overdue · " : "Follow up "}{fmtRelative(r.nextFollowUpAt, now)}
+                      </span>
+                    ) : <span className="text-muted">No next step</span>}
                   </td>
                 </tr>
               );
