@@ -15,7 +15,7 @@ Luxel Decor & Flowers (Vaughan, ON) operations app, organised by module: **Sales
 - **No lead score and no qualification tag** (both removed). Don't reintroduce them; the "Unqualified" status remains as a manual status.
 - **Dashboard definitions:** Total leads = Quote Builder + Contact form + Goodshuffle (+ Other: manual/no channel), by `capture_channel`. Total quotes = Goodshuffle stages quote sent + signed (Goodshuffle "Action needed" counts as signed) + lost (`leads.goodshuffle_status`); each is shown as a share of total quotes.
 - **Dashboard "in range" numbers are cohort counts:** leads created in the range, by where they stand now. Never count by won_at/proposal_sent_at: synced statuses carry the sync date. The action queue (`nextActions` in `metrics.ts`) is today's work, not range-limited.
-- Tunables live in `src/lib/config/defaults.ts` (overridable per org in Settings). No magic numbers in business logic.
+- Tunables live in `src/lib/config/defaults.ts` (overridable per org in Settings). No magic numbers in business logic. Saving Settings rebuilds from `DEFAULT_SETTINGS`, so every tunable in `settingsSchema` needs a field (or a hidden input) on the Settings page, or a save resets it to the default.
 - Zod on every boundary (server actions, webhook, import).
 - Every schema change ships as a migration (`pnpm db:generate`, or `--custom` for SQL). Grant new tables/sequences to `luxel_app` and add RLS policies.
 - **Ops data comes from Goodshuffle; the team's work is ours.** The Ops sync may update Goodshuffle-sourced fields and flag removed lines, but never overwrites ticks, notes, or items/tasks the team added.
@@ -36,3 +36,5 @@ Tokens live in `src/app/globals.css` (`@theme`); pages never hard-code colours, 
 ## After each change
 
 `pnpm typecheck && pnpm test` (needs local Postgres; see README).
+
+A deploy counts as done only when the live site serves the new build: Vercel deploys on push to `main` but reports nothing back, so after pushing, check that a built chunk containing the change (`grep -rl <text> .next/static/chunks` after `pnpm build`) returns 200 from luxel-crm.vercel.app/_next/static/chunks/. If it doesn't within ~5 minutes, push an empty commit to redeploy and tell the owner.
