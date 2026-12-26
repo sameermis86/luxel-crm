@@ -90,3 +90,21 @@ describe("CASL for clients and replies", () => {
     expect(renderEmail({ subject: "x", body: "Review: {review_link}" }, l, { senderName: "Luxel", signature: "", unsubscribeUrl: "" }).body).toContain("add it in Settings");
   });
 });
+
+import { ACTION_LABELS } from "@/lib/playbook";
+
+describe("next step wording", () => {
+  const now = new Date("2026-12-26T15:00:00Z"), today = "2026-12-26", H = 3_600_000, D = 24 * H;
+  const base = { status: "contacted" as const, createdAt: new Date(now.getTime() - 5 * D), eventDate: "2027-03-27", proposalSentAt: null, wonAt: null, contactedAt: new Date(now.getTime() - 3 * D), firstReplyAt: null, goodshuffleStatus: null };
+  const f = { lastOutboundAt: null, lastInboundAt: null, followUpsSinceQuote: 0, reviewAskedAt: null, anniversarySentAt: null, nextConsultAt: null };
+  it("names the person and says when we last spoke", () => {
+    const s = nextStep({ ...base, nextFollowUpAt: new Date(now.getTime() - 16 * H), firstName: "Arjun", lastContactedAt: new Date(now.getTime() - 3 * D) }, f, now, today);
+    expect(s).toMatchObject({ purpose: "reminder", title: "Check in with Arjun", urgency: "now" });
+    expect(s.why).toBe("Follow-up was due 16 hours ago. Last contact 3 days ago.");
+    expect(ACTION_LABELS[s.purpose!]).toBe("Draft check-in");
+  });
+  it("falls back to plain wording without a name or contact history", () => {
+    const s = nextStep({ ...base, nextFollowUpAt: null }, f, now, today);
+    expect(s).toMatchObject({ title: "Follow up", why: "No follow-up is set." });
+  });
+});

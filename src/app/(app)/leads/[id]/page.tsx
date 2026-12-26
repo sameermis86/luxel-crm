@@ -16,9 +16,9 @@ import { CompleteFollowUpButton, DismissDuplicateButton, MarkSeen } from "./smal
 import { PlannerButton, RestoreLeadButton } from "../planner-actions";
 import { EmailOptOutToggle, MessagePanel, SmsOptOutToggle } from "../text-composer";
 import { lastReminders, emailRemindersConfigured } from "@/server/email-reminders";
-import { MessageSquareText, ClipboardList, CalendarDays, MapPin, ArrowRight } from "lucide-react";
+import { MessageSquareText, ClipboardList, CalendarDays, MapPin, ArrowRight, Phone, Mail } from "lucide-react";
 import { contactFacts, dateCheck, lastInboundEmail, messageOptions } from "@/server/playbook";
-import { nextStep, venueKey, PURPOSE_LABELS } from "@/lib/playbook";
+import { nextStep, venueKey, ACTION_LABELS } from "@/lib/playbook";
 import { dateInTz } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -114,10 +114,11 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                 {lead.nextFollowUpAt ? `Follow up ${fmtRelative(lead.nextFollowUpAt, page.now)} · ${fmtDateTime(lead.nextFollowUpAt)}` : "No follow-up set"}
               </span>
             </div>
+            <Glance lead={lead} today={today} canEmail={!lead.emailOptOutAt} />
             {lead.status === "lost" && lead.lostReason && <p className="mt-1 text-sm text-muted">Lost: {LOST_REASON_LABELS[lead.lostReason]}{lead.lostReasonDetail ? `: ${lead.lostReasonDetail}` : ""}</p>}
             {lead.status === "unqualified" && lead.unqualifiedReason && <p className="mt-1 text-sm text-muted">Unqualified: {lead.unqualifiedReason}</p>}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden flex-wrap items-center gap-2 sm:flex">
             {canMessage && (
               <a href={`/leads/${lead.id}?remind=1#reminder`} className="btn"><MessageSquareText size={15} strokeWidth={1.75} aria-hidden /> Message</a>
             )}
@@ -135,8 +136,14 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             {step.href === "prep" ? (
               <Link href={`/leads/${lead.id}/prep`} className="btn btn-sm">Open prep sheet <ArrowRight size={13} aria-hidden /></Link>
             ) : step.purpose && canMessage && options.some((o) => o.purpose === step.purpose && (o.canText || o.canEmail)) ? (
-              <a href={`/leads/${lead.id}?msg=${step.purpose}#reminder`} className="btn-primary btn-sm">{PURPOSE_LABELS[step.purpose]} <ArrowRight size={13} aria-hidden /></a>
+              <a href={`/leads/${lead.id}?msg=${step.purpose}#reminder`} className="btn-primary btn-sm">{ACTION_LABELS[step.purpose]} <ArrowRight size={13} aria-hidden /></a>
             ) : null}
+          </div>
+        )}
+        {!readOnly && (
+          <div className="mt-3 flex flex-wrap gap-2 sm:hidden">
+            <Link href={`/leads/${lead.id}/prep`} className="btn btn-sm"><ClipboardList size={14} strokeWidth={1.75} aria-hidden /> Prep sheet</Link>
+            {isOwner && lead.email && <PlannerButton leadId={lead.id} email={lead.email} />}
           </div>
         )}
         {!readOnly && (
@@ -319,5 +326,27 @@ function DateCheckCard({ c, status }: { c: NonNullable<Awaited<ReturnType<typeof
         ))}
       </div>
     </section>
+  );
+}
+
+/** The facts you need before acting, under the name: event and countdown, venue, guests, value; call or email in one tap. */
+function Glance({ lead, today, canEmail }: { lead: { eventType: string | null; eventDate: string | null; venueName: string | null; venueCity: string | null; guestCount: number | null; quoteValue: number | null; estimateTotal: number | null; phoneE164: string | null; email: string | null }; today: string; canEmail: boolean }) {
+  const daysTo = lead.eventDate ? Math.round((Date.parse(lead.eventDate) - Date.parse(today)) / 86_400_000) : null;
+  const when = daysTo == null ? null : daysTo === 0 ? "today" : daysTo > 0 ? (daysTo < 60 ? `in ${daysTo} days` : `in ${Math.round(daysTo / 30)} months`) : "passed";
+  const value = lead.quoteValue ?? lead.estimateTotal;
+  const bits = [
+    lead.eventType || lead.eventDate ? `${lead.eventType ? titleCase(lead.eventType) : "Event"}${lead.eventDate ? ` · ${fmtDate(lead.eventDate)}${when ? ` (${when})` : ""}` : ""}` : null,
+    lead.venueName ? `${lead.venueName}${lead.venueCity ? `, ${lead.venueCity}` : ""}` : null,
+    lead.guestCount ? `${lead.guestCount} guests` : null,
+    value ? `${lead.quoteValue ? "Quote" : "Estimate"} ${value.toLocaleString("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 })}` : null,
+  ].filter(Boolean);
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      {bits.length > 0 && <p className="text-ink/80">{bits.join(" · ")}</p>}
+      <span className="flex gap-2">
+        {lead.phoneE164 && <a href={`tel:${lead.phoneE164}`} className="btn btn-sm"><Phone size={14} strokeWidth={1.75} aria-hidden /> Call</a>}
+        {lead.email && canEmail && <a href={`mailto:${lead.email}`} className="btn btn-sm"><Mail size={14} strokeWidth={1.75} aria-hidden /> Email</a>}
+      </span>
+    </div>
   );
 }

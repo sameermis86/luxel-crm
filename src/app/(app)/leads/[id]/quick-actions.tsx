@@ -41,12 +41,15 @@ export function QuickActions(props: {
     ["status", "Change status", ArrowRightLeft],
     ["reassign", "Reassign", UserRound],
   ];
+  // phones: the three everyday actions show; the rest sit behind "More" (always visible on wider screens)
+  const [more, setMore] = useState(false);
+  const everyday = new Set<Panel>(["call", "note", "follow_up"]);
   const btn = ([k, label, Icon]: [Panel, string, LucideIcon], primary = false) => (
     <button
       key={k}
       type="button"
       onClick={() => { setPanel(panel === k ? null : k); setPrompt(null); }}
-      className={`${primary && panel !== k ? "btn-primary" : "btn"} ${panel === k ? "border-ink/40 bg-card-2 ring-2 ring-ink/10" : ""}`}
+      className={`${primary && panel !== k ? "btn-primary" : "btn"} ${panel === k ? "border-ink/40 bg-card-2 ring-2 ring-ink/10" : ""} ${everyday.has(k) || more || panel === k ? "" : "max-sm:hidden"}`}
       aria-expanded={panel === k}
     >
       <Icon size={15} strokeWidth={1.75} /> {label}
@@ -59,6 +62,7 @@ export function QuickActions(props: {
         {log.map((b, i) => btn(b, i === 0))}
         <span className="mx-1 hidden h-6 w-px bg-edge-strong sm:block" aria-hidden />
         {manage.map((b) => btn(b))}
+        <button type="button" className="btn-ghost sm:hidden" aria-expanded={more} onClick={() => setMore((m) => !m)}>{more ? "Fewer" : "More"}</button>
       </div>
 
       {prompt && panel === null && (

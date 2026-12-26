@@ -29,7 +29,20 @@ export interface PlaybookLead {
   firstReplyAt: Date | null;
   nextFollowUpAt: Date | null;
   goodshuffleStatus: string | null;
+  /** optional, for wording: "Check in with Arjun", "Last contact 2 days ago" */
+  firstName?: string | null;
+  lastContactedAt?: Date | null;
 }
+
+/** What the next-step button does, as a verb: the panel opens with that draft, a person sends it. */
+export const ACTION_LABELS: Record<Purpose, string> = {
+  first_reply: "Draft first reply",
+  reply: "Draft reply",
+  quote_follow_up: "Draft quote follow-up",
+  reminder: "Draft check-in",
+  review: "Draft review request",
+  anniversary: "Draft anniversary note",
+};
 
 export interface ContactFacts {
   lastOutboundAt: Date | null;
@@ -126,7 +139,13 @@ export function nextStep(l: PlaybookLead, f: ContactFacts, now: Date, today: str
   }
 
   if (l.nextFollowUpAt && l.nextFollowUpAt > now) return { purpose: null, title: "Waiting", why: `Next follow-up ${fmtDay(l.nextFollowUpAt)}.`, urgency: "later" };
-  return { purpose: "reminder", title: "Follow up", why: l.nextFollowUpAt ? `Follow-up was due ${ago(now, l.nextFollowUpAt)}.` : "No follow-up is set.", urgency: "now" };
+  const last = [l.lastContactedAt ?? null, f.lastOutboundAt].filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0];
+  return {
+    purpose: "reminder",
+    title: l.firstName ? `Check in with ${l.firstName}` : "Follow up",
+    why: (l.nextFollowUpAt ? `Follow-up was due ${ago(now, l.nextFollowUpAt)}.` : "No follow-up is set.") + (last ? ` Last contact ${ago(now, last)}.` : ""),
+    urgency: "now",
+  };
 }
 
 function ago(now: Date, t: Date) {
