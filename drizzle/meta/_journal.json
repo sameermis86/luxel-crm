@@ -204,6 +204,13 @@
       "when": 1797701636799,
       "tag": "0028_integration_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798254768813,
+      "tag": "0029_funnel_events",
+      "breakpoints": true
     }
   ]
 }

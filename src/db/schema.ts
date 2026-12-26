@@ -748,3 +748,22 @@ export const pushSubscriptions = pgTable(
   },
   (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
 );
+
+/**
+ * Anonymous funnel events from public tools (the website estimator): no names, emails or IP addresses.
+ * One row per visit (`session`, a random id the browser makes), event and step, so repeats are ignored and a
+ * visit can only ever add a handful of rows. Written by /api/track as the system; read on Insights (sales: view).
+ */
+export const funnelEvents = pgTable(
+  "funnel_events",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    tool: text("tool").notNull(), // "estimator"
+    session: text("session").notNull(),
+    event: text("event").notNull(), // tool_started | step_viewed | value_delivered | lead_captured | cta_clicked
+    step: text("step").notNull().default(""), // step or button name, "" when none
+    context: text("context"), // event category the visitor picked (e.g. "weddings"), never personal data
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.tool, t.session, t.event, t.step] }), index("funnel_events_created_idx").on(t.orgId, t.tool, t.createdAt)],
+);

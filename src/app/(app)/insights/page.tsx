@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { withPage } from "@/server/page";
 import { winLoss, type WinLossRow } from "@/server/sales-insights";
+import { toolFunnel } from "@/server/funnel";
 import { LOST_REASON_LABELS } from "@/lib/status";
 import { titleCase } from "@/lib/format";
 import { C } from "@/lib/chart-colors";
@@ -16,7 +17,10 @@ const pct = (r: number | null) => (r == null ? "—" : `${Math.round(r * 100)}%`
 export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const sp = await searchParams;
   const range = (sp.range && sp.range in RANGES ? sp.range : "12m") as keyof typeof RANGES;
-  const w = await withPage((tx, p) => winLoss(tx, new Date(p.now.getTime() - RANGES[range].days * 86_400_000), p.now), "sales:view");
+  const { w, funnel } = await withPage(async (tx, p) => ({
+    w: await winLoss(tx, new Date(p.now.getTime() - RANGES[range].days * 86_400_000), p.now),
+    funnel: await toolFunnel(tx, "estimator", new Date(p.now.getTime() - 30 * 86_400_000), p.now),
+  }), "sales:view");
   const decided = w.total.won + w.total.lost;
   const lostTotal = w.reasons.reduce((s, [, n]) => s + n, 0);
   return (
@@ -36,6 +40,8 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
         <Tile label="Win rate once quoted" value={pct(w.quoted.rate)} sub={`${w.quoted.won} won of ${w.quoted.won + w.quoted.lost} quotes`} />
         <Tile label="Top reason we lose" value={w.reasons[0] ? (w.reasons[0][0] === "not_given" ? "Not recorded" : LOST_REASON_LABELS[w.reasons[0][0] as keyof typeof LOST_REASON_LABELS]) : "—"} sub={w.reasons[0] ? `${w.reasons[0][1]} of ${lostTotal} losses` : "—"} />
       </section>
+
+      <EstimatorFunnel f={funnel} />
 
       {decided === 0 ? (
         <p className="card px-5 py-10 text-center text-sm text-muted">No decided leads in this period yet.</p>
@@ -100,5 +106,35 @@ function Tile({ label, value, sub }: { label: string; value: string; sub: string
       <p className="mt-1 font-display text-[28px] leading-none tabular">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
+  );
+}
+
+/** Website estimator, last 30 days: distinct anonymous visits reaching each step (no personal data). */
+function EstimatorFunnel({ f }: { f: Awaited<ReturnType<typeof toolFunnel>> }) {
+  const started = f.rows.find((r) => r.key === "started")?.visits ?? 0;
+  const max = Math.max(1, ...f.rows.map((r) => r.visits));
+  return (
+    <section className="card p-5">
+      <h2 className="text-[17px]">Website estimator: where visitors stop</h2>
+      <p className="mt-1 text-sm text-muted">
+        Last 30 days, counted as anonymous visits (no names or emails).
+        {f.since ? ` Counting since ${new Date(f.since).toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric" })}.` : " No visits recorded yet: counting starts once the new estimator code is on the website."}
+      </p>
+      {started > 0 && (
+        <ol className="mt-3 space-y-1.5 text-sm">
+          {f.rows.map((r) => (
+            <li key={r.key} className="grid grid-cols-[minmax(0,12rem)_1fr_auto] items-center gap-3">
+              <span className="truncate">{r.label}</span>
+              <span className="h-2.5 rounded-full bg-card-2" aria-hidden><span className="block h-full rounded-full" style={{ width: `${(r.visits / max) * 100}%`, background: C.revenue }} /></span>
+              <span className="w-28 text-right tabular">
+                {r.visits}
+                {r.ofStarted != null && r.key !== "viewed" && <span className="ml-1 text-xs text-muted">· {pct(r.ofStarted)}</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {started > 0 && <p className="mt-2 text-xs text-muted">Percentages are of visits that started. The biggest drop between two rows is where to work next.</p>}
+    </section>
   );
 }
