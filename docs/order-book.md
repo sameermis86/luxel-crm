@@ -9,3 +9,9 @@
 4. `/finance/bookings` shows totals by event year (incl. HST, before HST, still owed) and by month for a chosen year, with the source file, sync time and newest booking date.
 
 **Access:** read needs Finance view (RLS `has_access('finance',1)`); only the system role (the endpoint) can insert or delete. Client names are stored for later drill-downs but the page shows totals only.
+
+**Leadership view (top of /finance/bookings, `src/lib/order-book.ts`)**
+- Booked this year (by booked date, all event years); monthly pace = average of the last 3 full months; annual run rate = that × 12, next to the actual last 12 months.
+- Next 90 days on the books (events, value, still to collect); typical and average booking (last 12 months); median lead time and the share booked 6+ months out.
+- Cash to collect by event month (next 6 months), busy dates (2+ events on a day; capacity), top venues by share of upcoming value (venue spellings merged).
+- No "vs last year" yet: this workbook tracks orders for 2026 events onward, so last year's bookings are mostly not in it. Add it once a full prior year is in the master list.

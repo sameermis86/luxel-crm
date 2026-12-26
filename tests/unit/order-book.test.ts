@@ -31,3 +31,42 @@ describe("order book sync payload", () => {
     expect(orderBookSyncSchema.safeParse({ sourceFile: "x", rows: [row], extra: 1 }).success).toBe(false);
   });
 });
+
+import { bookingPace, bookingShape, busyDates, cashDue, forwardBook, topVenues } from "@/lib/order-book";
+
+describe("leadership stats", () => {
+  const today = "2026-12-26";
+  const s = (bookedOn: string, eventDate: string, total: number, balance = 0, venue: string | null = "Paradise") => ({ bookedOn, eventDate, total, balance, venue });
+  const rows = [
+    s("2026-09-10", "2027-09-03", 3000, 2000), s("2026-10-05", "2027-10-02", 6000, 4000, "Venetian"), s("2026-11-20", "2027-01-23", 3000, 3000),
+    s("2026-11-25", "2027-01-23", 1000, 500, null), s("2026-12-02", "2027-03-27", 2000, 1000), s("2025-12-01", "2026-06-01", 5000), s("2025-12-30", "2026-07-01", 9000),
+  ];
+  it("pace: monthly series, trailing three full months, run rate, YTD vs same days last year", () => {
+    const p = bookingPace(rows, today);
+    expect(p.series).toHaveLength(12);
+    expect(p.series.at(-1)).toEqual({ month: "2026-12", count: 1, value: 2000 });
+    expect(p.trailing3).toEqual({ value: Math.round((3000 + 6000 + 4000) / 3), count: 1.3 });
+    expect(p.runRate).toBe(Math.round(((3000 + 6000 + 4000) / 3) * 12));
+    expect(p.ytd).toEqual({ count: 5, value: 15000 });
+    expect(p.lastYtd).toEqual({ count: 1, value: 5000 }); // Dec 30 2025 is after "same day last year"
+    expect(p.ytdChange).toBe(2);
+  });
+  it("shape: lead time and booking size over the last 12 months", () => {
+    const sh = bookingShape(rows, today);
+    expect(sh.n).toBe(6); // includes Dec 30 2025, inside the last 12 months
+    expect(sh.avgValue).toBe(4000);
+    expect(sh.medianValue).toBe(3000);
+    expect(sh.medianLeadDays).toBeGreaterThan(60);
+  });
+  it("forward book, cash due, busy dates and venues", () => {
+    expect(forwardBook(rows, today)[0]).toMatchObject({ days: 90, events: 2, value: 4000, balance: 3500 }); // Mar 27 is day 91
+    const c = cashDue(rows, today);
+    expect(c[1]).toEqual({ month: "2027-01", events: 2, balance: 3500 });
+    expect(busyDates(rows, today)).toMatchObject({ daysWith2: 1, peak: 2, dates: [{ date: "2027-01-23", events: 2, value: 4000 }] });
+    const v = topVenues(rows, today);
+    expect(v[0]).toMatchObject({ venue: "Paradise", events: 3, value: 8000 });
+    expect(v.find((x) => x.venue === "Venue not set")).toBeTruthy();
+    const merged = topVenues([s("2026-12-01", "2027-02-01", 100, 0, "Paradise - Queen Victoria"), s("2026-12-01", "2027-02-02", 50, 0, "Paradise- Queen  Victoria")], today);
+    expect(merged).toEqual([{ venue: "Paradise - Queen Victoria", events: 2, value: 150, share: 1 }]);
+  });
+});

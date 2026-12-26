@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { withPage } from "@/server/page";
 import { orderBookData } from "@/server/order-book";
-import { bookingsByMonth, bookingsByYear } from "@/lib/order-book";
+import { bookingPace, bookingShape, bookingsByMonth, bookingsByYear, busyDates, cashDue, forwardBook, topVenues } from "@/lib/order-book";
 import { dateInTz } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
+import { C } from "@/lib/chart-colors";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Bookings" };
@@ -22,6 +23,16 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const months = bookingsByMonth(rows, pick);
   const picked = years.find((y) => y.year === pick)?.totals;
   const maxMonth = Math.max(1, ...months.map((m) => m.totals.total));
+  const pace = bookingPace(rows, today);
+  const shape = bookingShape(rows, today);
+  const fwd = forwardBook(rows, today);
+  const cash = cashDue(rows, today);
+  const busy = busyDates(rows, today);
+  const venues = topVenues(rows, today);
+  const maxPace = Math.max(1, ...pace.series.map((m) => m.value));
+  const monthName = (m: string) => new Date(m + "-15T12:00:00Z").toLocaleDateString("en-CA", { month: "short", year: "2-digit", timeZone: "UTC" });
+  const pct = (x: number | null) => (x == null ? "–" : `${Math.round(x * 100)}%`);
+  const fmtDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const fmtWhen = (d: Date) => d.toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   return (
@@ -39,6 +50,81 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         <p className="border-t border-rule py-6 text-sm text-muted">No bookings yet. They appear after the first sync from OneDrive.</p>
       ) : (
         <>
+          {/* leadership view: pace of new bookings, the book ahead, cash and capacity */}
+          <section aria-labelledby="h-pace" className="mb-10">
+            <h2 id="h-pace" className="sr-only">Key figures</h2>
+            <dl className="grid grid-cols-2 border-t border-rule sm:grid-cols-3 lg:grid-cols-6">
+              <Fig label="Booked this year" value={money(pace.ytd.value)} sub={`${pace.ytd.count} bookings signed in ${today.slice(0, 4)}, all event years`} />
+              <Fig label="Monthly pace" value={money(pace.trailing3.value)} sub={`avg of last 3 full months, ${pace.trailing3.count} bookings a month`} />
+              <Fig label="Annual run rate" value={money(pace.runRate)} sub={`at that pace; last 12 months ${money(pace.last12)}`} />
+              <Fig label="Next 90 days" value={money(fwd[0].value)} sub={`${fwd[0].events} events, ${money(fwd[0].balance)} still to collect`} />
+              <Fig label="Typical booking" value={shape.medianValue != null ? money(shape.medianValue) : "–"} sub={shape.avgValue != null ? `average ${money(shape.avgValue)}, last 12 months` : "no bookings in 12 months"} />
+              <Fig label="Booked ahead" value={shape.medianLeadDays != null ? `${Math.round(shape.medianLeadDays / 30.4)} mo` : "–"} sub={`median lead time; ${pct(shape.over6Months)} book 6+ months out`} />
+            </dl>
+          </section>
+
+          <section aria-labelledby="h-runrate" className="mb-10">
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="h-runrate" className="text-[length:var(--text-section)]">New bookings by month signed</h2>
+              <span className="text-[13px] text-muted">by booked date, all event years; {monthName(pace.series.at(-1)!.month)} so far</span>
+            </div>
+            <table className="w-full border-t border-rule text-[13px]">
+              <caption className="sr-only">Value and number of bookings signed each month, last 12 months</caption>
+              <thead><tr className="border-b border-rule"><th className="th pl-0">Month</th><th className="th text-right">Bookings</th><th className="th text-right">Value</th><th className="th w-1/2 max-sm:hidden"><span className="sr-only">Bar</span></th></tr></thead>
+              <tbody>
+                {pace.series.map((m, i) => (
+                  <tr key={m.month} className="border-b border-rule">
+                    <td className="td pl-0 whitespace-nowrap">{monthName(m.month)}{i === pace.series.length - 1 ? <span className="text-muted"> (to date)</span> : null}</td>
+                    <td className={`td text-right tabular ${m.count ? "" : "text-muted"}`}>{m.count || "–"}</td>
+                    <td className={`td text-right tabular ${m.count ? "font-semibold" : "text-muted"}`}>{m.count ? money(m.value) : "–"}</td>
+                    <td className="td max-sm:hidden" aria-hidden><span className="block h-2" style={{ width: `${(m.value / maxPace) * 100}%`, background: i === pace.series.length - 1 ? C.prevYear : C.ink }} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <div className="mb-10 grid gap-x-12 gap-y-10 lg:grid-cols-3">
+            <section aria-labelledby="h-cash">
+              <h2 id="h-cash" className="mb-1 text-[length:var(--text-section)]">Cash to collect</h2>
+              <p className="mb-2 text-[13px] text-muted">Balances owed, by event month</p>
+              <table className="w-full border-t border-rule text-[13px]">
+                <tbody>
+                  {cash.map((c) => (
+                    <tr key={c.month} className="border-b border-rule"><td className="td pl-0">{monthName(c.month)}</td><td className="td text-right tabular text-muted">{c.events ? `${c.events} events` : "–"}</td><td className={`td pr-0 text-right tabular ${c.balance ? "font-semibold" : "text-muted"}`}>{c.balance ? money(c.balance) : "–"}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-[13px] text-muted">Next 6 months and next year: {money(fwd[1].balance)} and {money(fwd[2].balance)} still owed.</p>
+            </section>
+
+            <section aria-labelledby="h-busy">
+              <h2 id="h-busy" className="mb-1 text-[length:var(--text-section)]">Busy dates ahead</h2>
+              <p className="mb-2 text-[13px] text-muted">{busy.daysWith2} days with 2+ events, {busy.daysWith3} with 3+; peak {busy.peak} on one day</p>
+              {busy.dates.length === 0 ? <p className="border-t border-rule py-3 text-[13px] text-muted">No date has two events yet.</p> : (
+                <table className="w-full border-t border-rule text-[13px]">
+                  <tbody>
+                    {busy.dates.map((b) => (
+                      <tr key={b.date} className="border-b border-rule"><td className="td pl-0 tabular">{fmtDay(b.date)}</td><td className={`td text-right tabular ${b.events >= 3 ? "font-semibold" : ""}`}>{b.events} events</td><td className="td pr-0 text-right tabular text-muted">{money(b.value)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+
+            <section aria-labelledby="h-venues">
+              <h2 id="h-venues" className="mb-1 text-[length:var(--text-section)]">Top venues ahead</h2>
+              <p className="mb-2 text-[13px] text-muted">Share of upcoming booked value</p>
+              <table className="w-full border-t border-rule text-[13px]">
+                <tbody>
+                  {venues.map((v) => (
+                    <tr key={v.venue} className="border-b border-rule"><td className="td max-w-[160px] truncate pl-0" title={v.venue}>{v.venue}</td><td className="td text-right tabular text-muted">{v.events}</td><td className="td text-right tabular">{money(v.value)}</td><td className="td pr-0 text-right font-semibold tabular">{pct(v.share)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          </div>
+
           <section aria-labelledby="h-years">
             <h2 id="h-years" className="mb-1 text-[length:var(--text-section)]">By event year</h2>
             <div className="overflow-x-auto">
@@ -77,7 +163,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                     <td className="td pl-0">{MONTHS[month - 1]}</td>
                     <td className={`td text-right tabular ${t.events ? "" : "text-muted"}`}>{t.events || "–"}</td>
                     <td className={`td text-right tabular ${t.events ? "font-semibold" : "text-muted"}`}>{t.events ? money(t.total) : "–"}</td>
-                    <td className="td max-sm:hidden" aria-hidden><span className="block h-2 bg-ink" style={{ width: `${(t.total / maxMonth) * 100}%` }} /></td>
+                    <td className="td max-sm:hidden" aria-hidden><span className="block h-2" style={{ width: `${(t.total / maxMonth) * 100}%`, background: C.ink }} /></td>
                     <td className={`td text-right tabular ${t.balance ? "" : "text-muted"}`}>{t.events ? money(t.balance) : "–"}</td>
                   </tr>
                 ))}
@@ -86,6 +172,16 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           </section>
         </>
       )}
+    </div>
+  );
+}
+
+function Fig({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <div className="border-b border-rule py-3 pr-4">
+      <dt className="text-[13px] text-muted">{label}</dt>
+      <dd className="mt-0.5 text-[22px] leading-tight font-semibold tabular">{value}</dd>
+      <dd className="text-xs text-muted">{sub}</dd>
     </div>
   );
 }

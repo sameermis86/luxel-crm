@@ -22,10 +22,10 @@ export async function replaceOrderBook(tx: Tx, ctx: Ctx, p: OrderBookSync) {
 
 export async function orderBookData(tx: Tx) {
   const [rows, [last]] = await Promise.all([
-    tx.select({ eventDate: orderBook.eventDate, total: orderBook.total, net: orderBook.net, balance: orderBook.balance, invoiceType: orderBook.invoiceType }).from(orderBook).orderBy(orderBook.eventDate),
+    tx.select({ eventDate: orderBook.eventDate, bookedOn: orderBook.bookedOn, venue: orderBook.venue, total: orderBook.total, net: orderBook.net, balance: orderBook.balance, invoiceType: orderBook.invoiceType }).from(orderBook).orderBy(orderBook.eventDate),
     tx.select().from(orderBookSyncs).orderBy(desc(orderBookSyncs.createdAt)).limit(1),
   ]);
-  return { rows: rows as { eventDate: string; total: number; net: number | null; balance: number | null; invoiceType: string | null }[], last: last ?? null };
+  return { rows: rows as { eventDate: string; bookedOn: string | null; venue: string | null; total: number; net: number | null; balance: number | null; invoiceType: string | null }[], last: last ?? null };
 }
 
 export const orderBookCount = (tx: Tx) => tx.select({ n: sql<number>`count(*)::int` }).from(orderBook);
