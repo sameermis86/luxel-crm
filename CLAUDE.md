@@ -32,7 +32,8 @@ Calm, dense, quick to scan. Structure comes from alignment, spacing and thin rul
 - Layout: `Shell` (text sidebar, phone top bar + drawer), `PageHeader` (title + one specific line), `BottomAction` for the screen's primary action on phones. Phones get rows, not tables; tap targets 44px; the page never scrolls sideways.
 - Home is a worklist (reply first, follow-ups, loose ends; upcoming events; dates filling up). Leads is an order book sorted by event date. Pipeline (`/pipeline`) is compact columns.
 - Motion: none on load; ~100ms colour changes only; respect `prefers-reduced-motion`. Focus ring: 2px accent.
-- Chart colours are in `src/lib/chart-colors.ts`: ink for the series that matters, greys for context, accent for one highlight; series differ by lightness so they hold up for colour-vision deficiency.
+- Chart colours are in `src/lib/chart-colors.ts`: at most two series, ink for the one that matters plus one highlight (#A8425B) or one context grey (#8A8A8F). Validated with the dataviz validator (CVD, normal-vision and contrast pass; see the file header). Re-run it if you change them.
+- Phones: a CSS rule in `globals.css` pads links in rows, lists and headings, plus summaries and checkbox labels, to 44px; links inside running sentences stay inline.
 - States: every list has an empty state with a way out; `loading.tsx` uses static grey shapes; `(app)/error.tsx` handles failures.
 
 ## After each change
