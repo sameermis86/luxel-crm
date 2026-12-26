@@ -22,9 +22,9 @@ export function Balances({ b, title = "Balances from Wave" }: { b: Awaited<Retur
   };
   const max = Math.max(1, ...b.cashTrend.map((d) => Math.abs(d.total)));
   return (
-    <section className="card p-5">
+    <section className="card py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[19px]">{title}</h2>
+        <h2 className="text-[length:var(--text-section)]">{title}</h2>
         <p className="text-xs text-muted">
           Live from Wave every 15 minutes; a snapshot is kept each day{b.firstSnapshot ? `, since ${b.firstSnapshot}` : ""}. Changes appear once there&apos;s a week or a month of history.
         </p>
@@ -37,11 +37,11 @@ export function Balances({ b, title = "Balances from Wave" }: { b: Awaited<Retur
               const rows = b.groups.filter((g) => g.type === t);
               if (!rows.length) return null;
               return [
-                <tr key={t}><td colSpan={4} className="pt-3 pb-1 text-[13px] font-medium text-muted">{TYPE_LABELS[t]}</td></tr>,
+                <tr key={t}><td colSpan={4} className="pt-3 pb-1 text-[13px] font-semibold text-muted">{TYPE_LABELS[t]}</td></tr>,
                 ...rows.map((g) => (
                   <tr key={`${t}:${g.subtype}`} className="border-t border-edge">
                     <td className="td pl-0">{label(g.subtype)}</td>
-                    <td className="td text-right tabular font-medium">{cad(g.total)}</td>
+                    <td className="td text-right tabular font-semibold">{cad(g.total)}</td>
                     <td className="td text-right tabular">{delta(g.total, g.week)}</td>
                     <td className="td text-right tabular">{delta(g.total, g.month)}</td>
                   </tr>
@@ -51,7 +51,7 @@ export function Balances({ b, title = "Balances from Wave" }: { b: Awaited<Retur
           </tbody>
         </table>
       </div>
-      <h3 className="mt-5 text-[15px] font-medium">Cash &amp; bank, daily</h3>
+      <h3 className="mt-5 text-[15px] font-semibold">Cash &amp; bank, daily</h3>
       {b.cashTrend.length < 2 ? (
         <p className="mt-1 text-sm text-muted">History starts {b.firstSnapshot ?? "today"}; the trend fills in day by day.</p>
       ) : (

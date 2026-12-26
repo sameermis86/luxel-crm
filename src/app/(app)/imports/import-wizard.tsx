@@ -110,12 +110,12 @@ export function ImportWizard({ fields, presets, sources }: { fields: Opt[]; pres
 
       {headers.length > 0 && (
         <div>
-          <h3 className="mb-2 text-[17px]">Column mapping <span className="text-sm text-muted">· {rows.length} rows in {fileName}</span></h3>
+          <h3 className="mb-2 text-[length:var(--text-section)]">Column mapping <span className="text-sm text-muted">· {rows.length} rows in {fileName}</span></h3>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {headers.map((h) => (
               <label key={h} className="flex items-center gap-2 rounded-md border border-edge p-2 text-sm">
                 <span className="w-1/2 truncate" title={h}>
-                  <span className="font-medium">{h}</span>
+                  <span className="font-semibold">{h}</span>
                   <span className="block truncate text-xs text-muted">{rows.find((r) => r[h])?.[h] ?? ""}</span>
                 </span>
                 <select
@@ -140,14 +140,14 @@ export function ImportWizard({ fields, presets, sources }: { fields: Opt[]; pres
         </div>
       )}
 
-      {error && <p className="text-sm text-bloom" role="alert">{error}</p>}
+      {error && <p className="text-sm font-semibold text-ink" role="alert">{error}</p>}
 
       {preview && (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2 text-sm">
-            <span className="chip border-stem/40 bg-stem-soft text-stem">{preview.newCount} new</span>
-            <span className="chip border-amber/40 bg-amber-soft text-amber">{preview.duplicateCount} duplicates</span>
-            <span className="chip border-bloom/40 bg-bloom-soft text-bloom">{preview.errorCount} errors</span>
+            <span className="chip border-rule bg-surface-2 text-stem">{preview.newCount} new</span>
+            <span className="chip border-rule bg-surface-2 font-semibold text-ink">{preview.duplicateCount} duplicates</span>
+            <span className="chip border-rule bg-surface-2 font-semibold text-ink">{preview.errorCount} errors</span>
           </div>
           <div className="max-h-96 overflow-auto rounded-md border border-edge">
             <table className="w-full text-sm">
@@ -160,7 +160,7 @@ export function ImportWizard({ fields, presets, sources }: { fields: Opt[]; pres
                     <td className="td tabular text-muted">{r.rowNumber}</td>
                     <td className="td">{r.name}</td>
                     <td className="td">
-                      <span className={`chip ${r.status === "new" ? "border-stem/40 text-stem" : r.status === "error" ? "border-bloom/40 text-bloom" : "border-amber/40 text-amber"}`}>
+                      <span className={`chip ${r.status === "new" ? "border-rule text-stem" : r.status === "error" ? "border-rule font-semibold text-ink" : "border-rule font-semibold text-ink"}`}>
                         {r.status.replace("_", " ")}
                       </span>
                     </td>
@@ -178,7 +178,7 @@ export function ImportWizard({ fields, presets, sources }: { fields: Opt[]; pres
       )}
 
       {result && (
-        <div className="rounded-md border border-stem/40 bg-stem-soft/60 p-3 text-sm" role="status">
+        <div className="rounded-md border border-rule bg-surface-2 p-3 text-sm" role="status">
           Imported: <strong>{result.created}</strong> created, {result.merged} merged, {result.skipped} skipped, {result.errors.length} errors.{" "}
           <Link className="underline" href={`/leads?import_batch=${result.batchId}`}>View the imported leads</Link>
         </div>

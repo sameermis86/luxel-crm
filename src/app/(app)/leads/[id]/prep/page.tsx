@@ -67,9 +67,9 @@ export default async function PrepPage({ params }: { params: Promise<{ id: strin
       </div>
       <header className="border-b border-edge pb-4">
         <p className="eyebrow">Consultation prep · {lead.recordId}</p>
-        <h1 className="mt-1 text-[30px]">{fullName(lead) || lead.recordId}{lead.partnerName && <span className="text-muted"> &amp; {lead.partnerName}</span>}</h1>
+        <h1 className="mt-1 text-[length:var(--text-figure)]">{fullName(lead) || lead.recordId}{lead.partnerName && <span className="text-muted"> &amp; {lead.partnerName}</span>}</h1>
         <p className="mt-1 text-sm">
-          {consult ? <><strong className="font-medium">{fmtDateTime(consult.startsAt)}</strong>{consult.serviceName ? ` · ${consult.serviceName}` : ""}{consult.staffName ? ` with ${consult.staffName}` : ""}</> : <span className="text-muted">No consultation booked in Setmore</span>}
+          {consult ? <><strong className="font-semibold">{fmtDateTime(consult.startsAt)}</strong>{consult.serviceName ? ` · ${consult.serviceName}` : ""}{consult.staffName ? ` with ${consult.staffName}` : ""}</> : <span className="text-muted">No consultation booked in Setmore</span>}
         </p>
       </header>
 
@@ -90,7 +90,7 @@ export default async function PrepPage({ params }: { params: Promise<{ id: strin
 
       {check && (
         <Section title="That day">
-          <p className="text-sm">{check.busy ? <span className="text-amber">Busy: {check.sameDay.filter((x) => x.kind === "booked").length} events already booked (limit {check.max}).</span> : `${check.sameDay.filter((x) => x.kind === "booked").length} other event(s) booked, ${check.sameDay.filter((x) => x.kind === "quote").length} other open quote(s).`}</p>
+          <p className="text-sm">{check.busy ? <span className="font-semibold text-ink">Busy: {check.sameDay.filter((x) => x.kind === "booked").length} events already booked (limit {check.max}).</span> : `${check.sameDay.filter((x) => x.kind === "booked").length} other event(s) booked, ${check.sameDay.filter((x) => x.kind === "quote").length} other open quote(s).`}</p>
         </Section>
       )}
 
@@ -114,7 +114,7 @@ export default async function PrepPage({ params }: { params: Promise<{ id: strin
               return (
                 <li key={e.id} className="grid grid-cols-[110px_1fr] gap-2">
                   <span className="text-xs text-muted tabular">{fmtDate(e.at.toISOString().slice(0, 10))}</span>
-                  <span><span className="font-medium">{what}</span>{actorName ? <span className="text-muted"> · {actorName}</span> : null}{(p.summary || p.body || p.note) && <span className="block text-muted">{(p.summary || p.body || p.note)!.slice(0, 200)}</span>}</span>
+                  <span><span className="font-semibold">{what}</span>{actorName ? <span className="text-muted"> · {actorName}</span> : null}{(p.summary || p.body || p.note) && <span className="block text-muted">{(p.summary || p.body || p.note)!.slice(0, 200)}</span>}</span>
                 </li>
               );
             })}
@@ -133,8 +133,8 @@ export default async function PrepPage({ params }: { params: Promise<{ id: strin
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="card p-5 print:border-0 print:p-0 print:shadow-none">
-      <h2 className="mb-2 text-[17px]">{title}</h2>
+    <section className="card py-3 print:border-0 print:p-0 print:shadow-none">
+      <h2 className="mb-2 text-[length:var(--text-section)]">{title}</h2>
       {children}
     </section>
   );

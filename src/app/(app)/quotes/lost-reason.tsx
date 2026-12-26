@@ -29,7 +29,7 @@ export function LostReasonPicker({ leadId }: { leadId: string }) {
         <option value="">Why lost?</option>
         {Object.entries(LOST_REASON_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
-      {err && <span className="text-xs text-bloom">{err}</span>}
+      {err && <span className="text-xs font-semibold text-ink">{err}</span>}
     </span>
   );
 }

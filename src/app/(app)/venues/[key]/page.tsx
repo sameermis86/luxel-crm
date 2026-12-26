@@ -29,7 +29,7 @@ export default async function VenuePage({ params }: { params: Promise<{ key: str
       <Link href="/venues" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Venues</Link>
       <header>
         <p className="eyebrow">Venue</p>
-        <h1 className="mt-1 text-[30px]">{v.name}</h1>
+        <h1 className="mt-1 text-[length:var(--text-figure)]">{v.name}</h1>
         <p className="mt-1 text-sm text-muted">
           {v.leads.length} inquir{v.leads.length === 1 ? "y" : "ies"} · {won.length} booked{decided ? ` (${Math.round((won.length / decided) * 100)}% of decided)` : ""}
           {won.length ? ` · ${fmtMoney(won.reduce((s, l) => s + (l.value ?? 0), 0))} booked value` : ""}
@@ -38,11 +38,11 @@ export default async function VenuePage({ params }: { params: Promise<{ key: str
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <section className="card overflow-hidden">
-            <h2 className="px-5 pt-5 text-[19px]">Leads at this venue</h2>
+            <h2 className="px-5 pt-5 text-[length:var(--text-section)]">Leads at this venue</h2>
             <ul className="mt-3 divide-y divide-edge text-sm">
               {v.leads.map((l) => (
                 <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5">
-                  <span className="min-w-0"><Link href={`/leads/${l.id}`} className="font-medium hover:underline">{fullName(l) || l.recordId}</Link> <span className="text-xs text-muted">{fmtDate(l.eventDate)}</span></span>
+                  <span className="min-w-0"><Link href={`/leads/${l.id}`} className="font-semibold hover:underline">{fullName(l) || l.recordId}</Link> <span className="text-xs text-muted">{fmtDate(l.eventDate)}</span></span>
                   <span className="flex items-center gap-3"><span className="tabular text-muted">{l.value ? fmtMoney(l.value) : ""}</span><StatusPill status={l.status} /></span>
                 </li>
               ))}
@@ -50,8 +50,8 @@ export default async function VenuePage({ params }: { params: Promise<{ key: str
             </ul>
           </section>
           {v.ops.length > 0 && (
-            <section className="card p-5 text-sm">
-              <h2 className="text-[19px]">Events we&apos;ve done here</h2>
+            <section className="card py-3 text-sm">
+              <h2 className="text-[length:var(--text-section)]">Events we&apos;ve done here</h2>
               <ul className="mt-2 divide-y divide-edge">
                 {v.ops.map((o) => (
                   <li key={o.id} className="py-2">
@@ -64,8 +64,8 @@ export default async function VenuePage({ params }: { params: Promise<{ key: str
           )}
         </div>
         <div className="space-y-6">
-        <section className="card p-5">
-          <h2 className="mb-3 text-[17px]">Team notes</h2>
+        <section className="card py-3">
+          <h2 className="mb-3 text-[length:var(--text-section)]">Team notes</h2>
           <VenueNotesForm
             venueKey={v.key}
             canEdit={canEdit}
@@ -73,8 +73,8 @@ export default async function VenuePage({ params }: { params: Promise<{ key: str
           />
           {v.note && <p className="hint mt-3">Updated {v.note.updatedAt.toLocaleDateString("en-CA", { timeZone: "America/Toronto", dateStyle: "medium" })}</p>}
         </section>
-        <section className="card p-5">
-          <h2 className="mb-1 text-[17px]">Merge venues</h2>
+        <section className="card py-3">
+          <h2 className="mb-1 text-[length:var(--text-section)]">Merge venues</h2>
           <p className="hint mb-3">Same place under another name? Merge it here so its leads and history count as one venue.</p>
           <VenueMerge venueKey={v.key} venueName={v.name} options={options} merged={v.merged} canEdit={canEdit} />
         </section>

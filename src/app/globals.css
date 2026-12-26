@@ -129,6 +129,10 @@ textarea.input { height: auto; padding-top: 0.5rem; padding-bottom: 0.5rem; }
   html *, html *::before, html *::after { transition: none !important; animation: none !important; }
 }
 
+/* no decorative icons: buttons, chips and headings say it in words (icon-only buttons keep theirs via aria-label) */
+:is(.btn, .btn-primary, .btn-bloom, .btn-ghost, .btn-danger, .chip):not([aria-label]) > svg.lucide,
+:is(h1, h2, h3) > svg.lucide { display: none; }
+
 /* money and dates line up */
 .tabular, time, [data-num] { font-variant-numeric: tabular-nums; }
 
@@ -176,8 +180,9 @@ textarea.input { height: auto; padding-top: 0.5rem; padding-bottom: 0.5rem; }
 }
 
 /* ---------- data ---------- */
+/* a label is text, not a pill: per-screen border/background classes are neutralised here */
 @utility chip {
-  @apply inline-flex h-[22px] items-center gap-1 rounded-[var(--radius-control)] border border-rule px-1.5 text-xs whitespace-nowrap text-ink;
+  @apply inline-flex items-center gap-1 border-0! bg-transparent! px-0! text-xs whitespace-nowrap;
 }
 @utility th {
   @apply px-3 py-2 text-left text-xs font-semibold whitespace-nowrap text-muted;

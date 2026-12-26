@@ -40,14 +40,14 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <PageHeader eyebrow="Account" title="My account & security" description={`${s.name} · ${s.email}`} />
 
       {(setup === "2step" || s.mfa === "needs_setup") && (
-        <div className="rounded-xl border border-amber/30 bg-amber-soft px-4 py-3 text-sm">
-          <p className="font-medium text-amber">Set up 2-step verification to continue</p>
+        <div className="rounded-xl border border-rule bg-surface-2 px-4 py-3 text-sm">
+          <p className="font-semibold text-ink">Set up 2-step verification to continue</p>
           <p className="mt-0.5 text-ink/80">Your access ({s.role === "owner" ? "owner" : "Finance or Admin"}) requires a code from an authenticator app at sign-in. It takes a minute, below.</p>
         </div>
       )}
 
-      <section className="card p-5">
-        <h2 className="flex items-center gap-2 text-[19px]"><ShieldCheck size={18} strokeWidth={1.75} className="text-muted" /> 2-step verification</h2>
+      <section className="card py-3">
+        <h2 className="flex items-center gap-2 text-[length:var(--text-section)]"><ShieldCheck size={18} strokeWidth={1.75} className="text-muted" /> 2-step verification</h2>
         <p className="mt-1 text-sm text-muted">
           After your password, enter a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Apple Passwords).
           {mfaRequired ? " Required for your access." : " Optional for your access, and recommended."}
@@ -62,14 +62,14 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <p className="hint mt-2">When you enter a code you can tick &ldquo;Trust this device for 30 days&rdquo;. Sign out everywhere or a password change ends that on every device.</p>
       </section>
 
-      <section className="card p-5" id="alerts">
-        <h2 className="flex items-center gap-2 text-[19px]"><BellRing size={18} strokeWidth={1.75} className="text-muted" aria-hidden /> New inquiry alerts</h2>
+      <section className="card py-3" id="alerts">
+        <h2 className="flex items-center gap-2 text-[length:var(--text-section)]"><BellRing size={18} strokeWidth={1.75} className="text-muted" aria-hidden /> New inquiry alerts</h2>
         <p className="mt-1 text-sm text-muted">A notification on your phone the moment a new inquiry comes in, with a first reply already drafted. If no device is set up, the alert comes by email from info@.</p>
         <div className="mt-3"><DeviceAlerts publicKey={vapidKeys()?.publicKey ?? null} devices={devices.length} /></div>
       </section>
 
-      <section className="card p-5" id="password">
-        <h2 className="flex items-center gap-2 text-[19px]"><KeyRound size={18} strokeWidth={1.75} className="text-muted" /> Password</h2>
+      <section className="card py-3" id="password">
+        <h2 className="flex items-center gap-2 text-[length:var(--text-section)]"><KeyRound size={18} strokeWidth={1.75} className="text-muted" /> Password</h2>
         <p className="mt-1 text-sm text-muted">At least {PASSWORD_MIN} characters with letters and numbers; not your name, email or &ldquo;Luxel&rdquo;. Passwords found in known data breaches are refused. Changing it signs out your other devices.</p>
         {supa ? (
           <ActionForm action={changePasswordAction} submitLabel="Change password" className="mt-3 grid max-w-md gap-3">
@@ -80,8 +80,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         ) : <p className="mt-3 text-sm text-muted">Not used in local development.</p>}
       </section>
 
-      <section className="card p-5">
-        <h2 className="flex items-center gap-2 text-[19px]"><LogOut size={18} strokeWidth={1.75} className="text-muted" /> Sessions</h2>
+      <section className="card py-3">
+        <h2 className="flex items-center gap-2 text-[length:var(--text-section)]"><LogOut size={18} strokeWidth={1.75} className="text-muted" /> Sessions</h2>
         <p className="mt-1 text-sm text-muted">
           You&apos;re signed out after {IDLE_MS / 3600_000} hours without activity and always after {MAX_MS / 86_400_000} days. Lost a phone or used a shared computer? Sign out everywhere, including here.
         </p>
@@ -98,8 +98,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         )}
       </section>
 
-      <section className="card p-5">
-        <h2 className="text-[19px]">My access</h2>
+      <section className="card py-3">
+        <h2 className="text-[length:var(--text-section)]">My access</h2>
         <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
           {MODULE_LIST.map((m) => (
             <li key={m} className="flex justify-between gap-2 rounded-md bg-card-2 px-3 py-1.5"><span>{MODULE_LABELS[m]}</span><span className="text-muted">{LEVEL_LABELS[s.access[m]]}</span></li>

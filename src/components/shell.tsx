@@ -85,7 +85,7 @@ export function LogoMark({ size = 20 }: { size?: number }) {
 
 function Initials({ name }: { name: string }) {
   const t = name.split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
-  return <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-stem-soft text-xs font-semibold text-stem-strong">{t}</span>;
+  return <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-stem-strong">{t}</span>;
 }
 
 /** Everything inside the sidebar (also used in the mobile drawer). */

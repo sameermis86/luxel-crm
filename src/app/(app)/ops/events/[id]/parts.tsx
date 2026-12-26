@@ -73,7 +73,7 @@ export function PullSheet({ eventId, items, removed, printedSheet }: { eventId: 
   const row = (i: PullItem, child = false) => (
     <tr key={i.id} className={child ? "bg-paper/40" : ""}>
       <td className={`td ${child ? "pl-8" : ""}`}>
-        <div className={child ? "text-sm" : "font-medium"}>{child && <span className="mr-1 text-muted">↳</span>}{i.name}</div>
+        <div className={child ? "text-sm" : "font-semibold"}>{child && <span className="mr-1 text-muted">↳</span>}{i.name}</div>
         <NoteField id={i.id} note={i.notes} act={act} />
       </td>
       <td className="td text-right tabular">{i.qty}</td>
@@ -92,11 +92,11 @@ export function PullSheet({ eventId, items, removed, printedSheet }: { eventId: 
         Lines come from Goodshuffle as packages. Add the pieces under each one so the team knows exactly what to pull.
         {printedSheet && <> Goodshuffle&apos;s own <a className="underline" href={printedSheet} target="_blank" rel="noreferrer">printed pull sheet ↗</a> has the component list if it&apos;s set up there.</>}
       </p>
-      {err && <p className="text-sm text-bloom" role="alert">{err}</p>}
-      {areas.length === 0 && <p className="card p-6 text-sm text-muted">No items on this project in Goodshuffle.</p>}
+      {err && <p className="text-sm font-semibold text-ink" role="alert">{err}</p>}
+      {areas.length === 0 && <p className="card py-3 text-sm text-muted">No items on this project in Goodshuffle.</p>}
       {areas.map((area) => (
         <section key={area} className="card overflow-hidden break-inside-avoid">
-          <h2 className="border-b border-edge px-5 py-3 text-[17px]">{area}</h2>
+          <h2 className="border-b border-edge px-5 py-3 text-[length:var(--text-section)]">{area}</h2>
           <div className="overflow-x-auto">
           <table className="w-full min-w-[520px]">
             <thead className="bg-card-2"><tr><th className="th">Item</th><th className="th w-14 text-right">Qty</th><th className="th w-16 text-center">Pulled</th><th className="th w-16 text-center">Loaded</th><th className="th w-20 text-center">Returned</th><th className="th w-16 print:hidden" /></tr></thead>
@@ -109,8 +109,8 @@ export function PullSheet({ eventId, items, removed, printedSheet }: { eventId: 
         </section>
       ))}
       {logistics.length > 0 && (
-        <section className="card p-4 text-sm">
-          <h2 className="mb-1 text-[17px]">Logistics</h2>
+        <section className="card py-3 text-sm">
+          <h2 className="mb-1 text-[length:var(--text-section)]">Logistics</h2>
           <ul className="list-disc pl-5">{logistics.map((l) => <li key={l.id}>{l.name}{l.qty !== 1 ? ` × ${l.qty}` : ""}</li>)}</ul>
         </section>
       )}
@@ -158,7 +158,7 @@ function NoteField({ id, note, act }: { id: string; note: string | null; act: Ac
   const [v, setV] = useState(note ?? "");
   if (!edit)
     return note ? (
-      <button type="button" className="text-left text-xs text-amber" onClick={() => setEdit(true)}>Note: {note}</button>
+      <button type="button" className="text-left text-xs font-semibold text-ink" onClick={() => setEdit(true)}>Note: {note}</button>
     ) : (
       <button type="button" className="text-xs text-muted opacity-0 hover:opacity-100 focus:opacity-100 print:hidden" onClick={() => setEdit(true)}>+ note</button>
     );
@@ -200,12 +200,12 @@ export function Checklist({ eventId, phase, tasks, returns }: {
   const [area, setArea] = useState(areas[0] ?? "General");
   return (
     <div className="space-y-4">
-      {err && <p className="text-sm text-bloom" role="alert">{err}</p>}
-      {areas.length === 0 && <p className="card p-6 text-sm text-muted">No {phase} tasks yet.</p>}
+      {err && <p className="text-sm font-semibold text-ink" role="alert">{err}</p>}
+      {areas.length === 0 && <p className="card py-3 text-sm text-muted">No {phase} tasks yet.</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {areas.map((a) => (
           <section key={a} className="card break-inside-avoid p-4">
-            <h2 className="mb-3 text-[17px]">{a}</h2>
+            <h2 className="mb-3 text-[length:var(--text-section)]">{a}</h2>
             <ul className="space-y-1.5">
               {tasks.filter((t) => t.area === a).map((t) => (
                 <li key={t.id}>
@@ -237,7 +237,7 @@ export function Checklist({ eventId, phase, tasks, returns }: {
 
       {phase === "teardown" && returns.length > 0 && (
         <section className="card overflow-hidden">
-          <h2 className="border-b border-edge px-5 py-3 text-[17px]">Count back in</h2>
+          <h2 className="border-b border-edge px-5 py-3 text-[length:var(--text-section)]">Count back in</h2>
           <table className="w-full">
             <thead><tr><th className="th">Item</th><th className="th">Area</th><th className="th w-16 text-right">Qty</th><th className="th w-24 text-center">Returned</th></tr></thead>
             <tbody className="divide-y divide-edge">

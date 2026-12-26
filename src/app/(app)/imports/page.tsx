@@ -110,7 +110,7 @@ export default async function ImportsPage() {
                 <td className="td text-right tabular">
                   {(b.errors as any[]).length > 0 ? (
                     <details>
-                      <summary className="cursor-pointer text-bloom">{(b.errors as any[]).length}</summary>
+                      <summary className="cursor-pointer font-semibold text-ink">{(b.errors as any[]).length}</summary>
                       <ul className="mt-1 text-left text-xs">
                         {(b.errors as { row: number; reason: string }[]).slice(0, 20).map((e) => <li key={e.row}>Row {e.row}: {e.reason}</li>)}
                       </ul>

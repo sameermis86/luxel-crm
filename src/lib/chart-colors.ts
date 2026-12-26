@@ -1,31 +1,29 @@
 /**
- * Validated with the dataviz validator (light mode, surface #FFFFFF; all checks pass):
- *   leads #5B7FC7 / won #3D8A5F
- *   qualified #3D8A5F / needs info #D4A017 / unqualified #8B6BB8
- *   series order blue #5B7FC7 / gold #D4A017 / green #3D8A5F / purple #8B6BB8 passes (CVD worst ΔE 13.3);
- *   blue next to purple FAILS (ΔE 2.5 deutan), so keep that order:
- *   channels: Quote Builder / Contact form / Goodshuffle / Other; quote stages: sent (blue) / signed incl. action needed (green) / lost (purple)
- * Gold is under 3:1 contrast, so values are always available as text (tooltip, labels, table view).
+ * Chart colours for the "studio order book" system: near-black for the series that matters, greys for context,
+ * bordeaux (the accent) only for one highlighted series. Series are told apart by lightness, not hue, so they stay
+ * distinct for every kind of colour-vision deficiency; values are always also available as text (labels, table view).
+ * Luminance steps on white: ink 17.7:1, accent 10.1:1, mid 3.5:1, light 1.7:1 (light is a context fill only, never alone).
  */
+const INK = "#18181a", ACCENT = "#7b1e36", MID = "#8a8a8f", LIGHT = "#c9c9c6";
 export const C = {
-  leads: "#5B7FC7",
-  won: "#3D8A5F",
-  revenue: "#3D8A5F", // Finance: booked contract value (single series)
-  prevYear: "#5B7FC7", // Finance year over year: last year (blue) next to this year (revenue green), the validated leads/won pair
-  qualified: "#3D8A5F",
-  needs_info: "#D4A017",
-  unqualified: "#8B6BB8",
-  open: "#5B7FC7",
-  quote_out: "#D4A017",
-  lost: "#8B6BB8",
-  ch_quote_builder: "#5B7FC7",
-  ch_contact_us_form: "#D4A017",
-  ch_goodshuffle: "#3D8A5F",
-  ch_other: "#8B6BB8",
-  q_quote_sent: "#5B7FC7",
-  q_signed: "#3D8A5F",
-  q_lost: "#8B6BB8",
-  grid: "#ECE8E0",
-  axis: "#7B786F",
-  ink: "#1B2420",
+  leads: INK,
+  won: INK,
+  revenue: INK, // Finance: booked contract value (single series)
+  prevYear: LIGHT, // Finance year over year: last year as a light context bar next to this year
+  qualified: INK,
+  needs_info: MID,
+  unqualified: LIGHT,
+  open: INK,
+  quote_out: ACCENT,
+  lost: MID,
+  ch_quote_builder: INK,
+  ch_contact_us_form: ACCENT,
+  ch_goodshuffle: MID,
+  ch_other: LIGHT,
+  q_quote_sent: MID,
+  q_signed: INK,
+  q_lost: LIGHT,
+  grid: "#e4e4e1",
+  axis: "#5c5c61",
+  ink: INK,
 } as const;

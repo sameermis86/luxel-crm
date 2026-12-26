@@ -45,7 +45,7 @@ export default async function VenuesPage({ searchParams }: { searchParams: Promi
               <tbody className="divide-y divide-edge">
                 {shown.slice(0, 300).map((v) => (
                   <tr key={v.key}>
-                    <td className="td"><Link href={`/venues/${encodeURIComponent(v.key)}`} className="font-medium hover:underline">{v.name}</Link>{v.city && <span className="block text-xs text-muted">{v.city}</span>}{v.hasNotes && <span className="chip ml-0 mt-1 border-edge bg-card-2 text-muted">Notes</span>}</td>
+                    <td className="td"><Link href={`/venues/${encodeURIComponent(v.key)}`} className="font-semibold hover:underline">{v.name}</Link>{v.city && <span className="block text-xs text-muted">{v.city}</span>}{v.hasNotes && <span className="chip ml-0 mt-1 border-edge bg-card-2 text-muted">Notes</span>}</td>
                     <td className="td text-right tabular">{v.inquiries}</td>
                     <td className="td text-right tabular">{v.won}</td>
                     <td className="td text-right tabular">{v.won + v.lost ? `${Math.round((v.won / (v.won + v.lost)) * 100)}%` : "—"}</td>
@@ -63,7 +63,7 @@ export default async function VenuesPage({ searchParams }: { searchParams: Promi
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <section className="card overflow-hidden">
             <div className="px-5 pt-5">
-              <h2 className="text-[19px]">Who sends us work</h2>
+              <h2 className="text-[length:var(--text-section)]">Who sends us work</h2>
               <p className="mt-1 text-xs text-muted">Leads with source Referral, Venue partner or Wedding show, grouped by the name in the lead&apos;s source detail. Add the referrer&apos;s name there when you know it.</p>
             </div>
             <div className="mt-3 overflow-x-auto">
@@ -72,7 +72,7 @@ export default async function VenuesPage({ searchParams }: { searchParams: Promi
                 <tbody className="divide-y divide-edge">
                   {partners.map((p) => (
                     <tr key={`${p.source}|${p.name}`}>
-                      <td className="td font-medium">{p.name === "Not named" ? <span className="text-muted">Not named</span> : p.name}</td>
+                      <td className="td font-semibold">{p.name === "Not named" ? <span className="text-muted">Not named</span> : p.name}</td>
                       <td className="td">{titleCase(p.source)}</td>
                       <td className="td text-right tabular">{p.inquiries}</td>
                       <td className="td text-right tabular">{p.won}</td>
@@ -85,8 +85,8 @@ export default async function VenuesPage({ searchParams }: { searchParams: Promi
               </table>
             </div>
           </section>
-          <section className="card p-5 text-sm">
-            <h2 className="text-[17px]">Planners &amp; partners</h2>
+          <section className="card py-3 text-sm">
+            <h2 className="text-[length:var(--text-section)]">Planners &amp; partners</h2>
             <p className="mt-1 text-xs text-muted">Marked with &ldquo;Mark as planner&rdquo; on a lead: their bookings and emails never become leads. Managed in Settings.</p>
             <ul className="mt-2 divide-y divide-edge">
               {planners.map((p) => <li key={p} className="py-1.5 font-mono text-xs">{p}</li>)}

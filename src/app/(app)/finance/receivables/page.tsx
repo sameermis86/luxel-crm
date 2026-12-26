@@ -46,7 +46,7 @@ export default async function ReceivablesPage() {
       <Aging title="Goodshuffle balances by age" aging={r.goodshuffle.aging} note={`Age counts from the due date: ${dueRule}. Change it in Settings → Finance.`} />
 
       <section className="card overflow-hidden">
-        <h2 className="px-5 pt-5 text-[19px]">Balance due before the event</h2>
+        <h2 className="px-5 pt-5 text-[length:var(--text-section)]">Balance due before the event</h2>
         <p className="px-5 pt-1 text-sm text-muted">Events from today through {short(r.dueSoonEnd)} that still have a balance in Goodshuffle.</p>
         <List
           empty="No upcoming events with a balance."
@@ -56,7 +56,7 @@ export default async function ReceivablesPage() {
             title: g.client ?? g.name ?? `Project ${g.project}`,
             sub: <>Project <span className="font-mono">{g.project}</span>{g.leadId && <> · <Link href={`/leads/${g.leadId}`} className="hover:text-ink">{g.recordId}</Link></>}</>,
             amount: g.balance,
-            extra: g.due && g.due < today ? <span className="chip border-bloom/30 bg-bloom-soft text-bloom-strong">Was due {short(g.due)}</span> : g.due ? <span className="text-xs text-muted">Due {short(g.due)}</span> : null,
+            extra: g.due && g.due < today ? <span className="chip border-rule bg-surface-2 font-semibold text-ink">Was due {short(g.due)}</span> : g.due ? <span className="text-xs text-muted">Due {short(g.due)}</span> : null,
             draft: paymentReminderDraft({ client: g.client, amountDue: g.balance, eventDate: g.eventDate, dueDate: g.due, senderName: sender }),
             to: g.emailOptOut ? null : g.email,
           }))}
@@ -65,7 +65,7 @@ export default async function ReceivablesPage() {
 
       {useWave && (
         <section className="card overflow-hidden">
-          <h2 className="px-5 pt-5 text-[19px]">Overdue Wave invoices</h2>
+          <h2 className="px-5 pt-5 text-[length:var(--text-section)]">Overdue Wave invoices</h2>
           <List
             empty="No overdue invoices."
             rows={r.wave.overdue
@@ -86,7 +86,7 @@ export default async function ReceivablesPage() {
       )}
 
       <section className="card overflow-hidden">
-        <h2 className="px-5 pt-5 text-[19px]">Past events with a balance</h2>
+        <h2 className="px-5 pt-5 text-[length:var(--text-section)]">Past events with a balance</h2>
         <p className="px-5 pt-1 text-sm text-muted">Goodshuffle still shows an amount due. If it was paid outside Goodshuffle, update it there and re-import.</p>
         <List
           empty="No past events with a balance."
@@ -121,9 +121,9 @@ function daysLabel(from: string, to: string) {
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="card p-4">
+    <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 font-display text-[28px] leading-none tabular">{value}</p>
+      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );
@@ -132,15 +132,15 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub: string 
 function Aging({ title, aging, note }: { title: string; aging: Record<AgingBucket, { amount: number; count: number }>; note?: string }) {
   const total = AGING_BUCKETS.reduce((a, b) => a + aging[b].amount, 0);
   return (
-    <section className="card p-5">
-      <h2 className="text-[17px]">{title}</h2>
+    <section className="card py-3">
+      <h2 className="text-[length:var(--text-section)]">{title}</h2>
       {note && <p className="mt-1 text-xs text-muted">{note}</p>}
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {AGING_BUCKETS.map((b) => (
-          <div key={b} className={`rounded-[var(--radius-control)] border p-3 ${b === "current" ? "border-edge" : aging[b].amount > 0 ? "border-bloom/30 bg-bloom-soft" : "border-edge"}`}>
+          <div key={b} className={`rounded-[var(--radius-control)] border p-3 ${b === "current" ? "border-edge" : aging[b].amount > 0 ? "border-rule bg-surface-2" : "border-edge"}`}>
             <p className="text-xs text-muted">{AGING_LABELS[b]}</p>
-            <p className="mt-1 text-[17px] font-medium tabular">{cad(aging[b].amount)}</p>
-            <p className="text-[11px] text-muted">{aging[b].count} · {total ? Math.round((aging[b].amount / total) * 100) : 0}%</p>
+            <p className="mt-1 text-[length:var(--text-section)] font-semibold tabular">{cad(aging[b].amount)}</p>
+            <p className="text-xs text-muted">{aging[b].count} · {total ? Math.round((aging[b].amount / total) * 100) : 0}%</p>
           </div>
         ))}
       </div>
@@ -158,11 +158,11 @@ function List({ rows, empty }: { rows: Row[]; empty: string }) {
         <li key={r.key} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 py-3">
           <span className="w-24 shrink-0 text-sm tabular text-muted">{short(r.date)}</span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{r.title}</p>
+            <p className="truncate text-sm font-semibold">{r.title}</p>
             <p className="text-xs text-muted">{r.sub}</p>
           </div>
           <div className="flex flex-col items-end gap-1">
-            <span className="text-sm font-medium tabular">{cad(r.amount)}</span>
+            <span className="text-sm font-semibold tabular">{cad(r.amount)}</span>
             {r.extra}
           </div>
           <div className="basis-full sm:pl-28"><DraftReminder subject={r.draft.subject} body={r.draft.body} to={r.to} /></div>

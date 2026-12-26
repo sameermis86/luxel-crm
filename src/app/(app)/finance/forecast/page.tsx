@@ -39,9 +39,9 @@ export default async function ForecastPage() {
         <Kpi label="Cash in 12 months (rough)" value={last.cash == null ? "—" : cad(last.cash)} sub={f.cashToday == null ? "Connect Wave for today's balance" : `from ${cad(f.cashToday)} in the bank today`} />
       </section>
 
-      <section className="card p-5">
+      <section className="card py-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px]">Expected revenue by event month</h2>
+          <h2 className="text-[length:var(--text-section)]">Expected revenue by event month</h2>
           <div className="flex gap-4 text-xs text-muted" aria-hidden>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: C.revenue }} />Signed</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: C.quote_out }} />Open quotes (weighted)</span>
@@ -55,13 +55,13 @@ export default async function ForecastPage() {
                 {q > 0 && <div className="mx-auto w-[min(70%,36px)] rounded-t-[4px]" style={{ height: `${(q / max) * 100}%`, background: C.quote_out, marginBottom: s > 0 ? 2 : 0 }} />}
                 {s > 0 && <div className={`mx-auto w-[min(70%,36px)] ${q > 0 ? "" : "rounded-t-[4px]"}`} style={{ height: `${Math.max(1, (s / max) * 100)}%`, background: C.revenue }} />}
                 <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-md border border-edge bg-card px-2 py-1 text-xs whitespace-nowrap shadow-lg group-hover:block group-focus:block">
-                  <strong className="font-medium">{label(m.month)}</strong> · signed {cad(s)} · quotes {cad(q)}
+                  <strong className="font-semibold">{label(m.month)}</strong> · signed {cad(s)} · quotes {cad(q)}
                 </span>
               </div>
             );
           })}
         </div>
-        <div className="mt-1.5 flex gap-[2px] text-center text-[11px] text-muted">{f.months.map((m) => <span key={m.month} className="flex-1">{MONTHS[Number(m.month.slice(5)) - 1]}</span>)}</div>
+        <div className="mt-1.5 flex gap-[2px] text-center text-xs text-muted">{f.months.map((m) => <span key={m.month} className="flex-1">{MONTHS[Number(m.month.slice(5)) - 1]}</span>)}</div>
       </section>
 
       <section className="card overflow-hidden">
@@ -76,9 +76,9 @@ export default async function ForecastPage() {
                   <td className="td">{label(m.month)}</td>
                   <td className="td text-right tabular">{cad(m.signed)} <span className="text-xs text-muted">· {m.signedCount}</span></td>
                   <td className="td text-right tabular">{cad(m.pipeline)} <span className="text-xs text-muted">· {m.pipelineCount}</span></td>
-                  <td className="td text-right tabular font-medium">{cad(m.revenue)}</td>
+                  <td className="td text-right tabular font-semibold">{cad(m.revenue)}</td>
                   <td className="td text-right tabular">{cad(m.costs)}</td>
-                  <td className={`td text-right tabular ${m.profit != null && m.profit < 0 ? "text-bloom" : ""}`}>{cad(m.profit)}</td>
+                  <td className={`td text-right tabular ${m.profit != null && m.profit < 0 ? "font-semibold text-ink" : ""}`}>{cad(m.profit)}</td>
                   <td className="td text-right tabular">{cad(m.cash)}</td>
                 </tr>
               ))}
@@ -97,9 +97,9 @@ export default async function ForecastPage() {
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="card p-4">
+    <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 font-display text-[28px] leading-none tabular">{value}</p>
+      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );

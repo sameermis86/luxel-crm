@@ -19,10 +19,10 @@ export function WixSyncPanel({ status, canRun }: { status: SyncStatus; canRun: b
   const [msg, setMsg] = useState<string | null>(null);
   const r = status.lastResult;
   return (
-    <section className="card p-5">
+    <section className="card py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-[19px]">Wix sync</h2>
+          <h2 className="text-[length:var(--text-section)]">Wix sync</h2>
           <p className="text-sm text-muted">
             Every 15 minutes the CRM pulls new submissions from your Wix forms and the Quote Builder. Past events and non-lead forms (job applications, newsletter) are skipped.
           </p>
@@ -52,7 +52,7 @@ export function WixSyncPanel({ status, canRun }: { status: SyncStatus; canRun: b
           <div><dt className="text-muted">Skipped (past / not a lead)</dt><dd className="tabular">{(r?.skippedPastEvent ?? 0) + (r?.skippedNotLead ?? 0)}</dd></div>
         </dl>
       )}
-      {status.lastError && <p className="mt-2 text-sm text-bloom">Last run failed: {status.lastError}</p>}
+      {status.lastError && <p className="mt-2 text-sm font-semibold text-ink">Last run failed: {status.lastError}</p>}
       {msg && <p className="mt-2 text-sm text-stem" role="status">{msg}</p>}
     </section>
   );
@@ -60,9 +60,9 @@ export function WixSyncPanel({ status, canRun }: { status: SyncStatus; canRun: b
 
 export function NotConnected({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mt-4 flex gap-3 rounded-lg border border-amber/25 bg-amber-soft/70 px-3.5 py-3 text-sm text-ink/80">
-      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber" aria-hidden />
-      <p><span className="font-medium text-amber">Not connected yet.</span> {children}</p>
+    <div className="mt-4 flex gap-3 rounded-lg border border-rule bg-surface-2 px-3.5 py-3 text-sm text-ink/80">
+      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-none bg-amber" aria-hidden />
+      <p><span className="font-semibold text-ink">Not connected yet.</span> {children}</p>
     </div>
   );
 }

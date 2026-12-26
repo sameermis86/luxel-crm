@@ -100,7 +100,7 @@ export function StatusCell({ leadId, recordId, status: initial, readOnly, canUnd
           <button type="button" className="btn-ghost px-1.5 py-0.5 text-xs" onClick={() => setPendingTo(null)}>Cancel</button>
         </div>
       )}
-      {error && <p className="mt-1 max-w-[220px] text-[11px] text-bloom" role="alert">{error}</p>}
+      {error && <p className="mt-1 max-w-[220px] text-xs font-semibold text-ink" role="alert">{error}</p>}
     </div>
   );
 }

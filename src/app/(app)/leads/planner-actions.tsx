@@ -33,14 +33,14 @@ export function PlannerButton({ leadId, appointmentId, email, small }: { leadId?
       <div className="absolute right-0 z-20 mt-1.5 w-64 rounded-[var(--radius-card)] border border-edge bg-card p-1.5 text-sm shadow-lg">
         <p className="px-2 pt-1 pb-1.5 text-xs text-muted">Not a lead: no follow-ups, no lead from their bookings.</p>
         <button type="button" disabled={pending} onClick={() => go("email")} className="w-full rounded-md px-2 py-1.5 text-left hover:bg-card-2">
-          Just <span className="font-medium break-all">{email}</span>
+          Just <span className="font-semibold break-all">{email}</span>
         </button>
         {company && (
           <button type="button" disabled={pending} onClick={() => go("domain")} className="w-full rounded-md px-2 py-1.5 text-left hover:bg-card-2">
-            Everyone at <span className="font-medium">@{domain}</span>
+            Everyone at <span className="font-semibold">@{domain}</span>
           </button>
         )}
-        {msg && <p role="status" className={`px-2 py-1 text-xs ${msg.ok ? "text-stem-strong" : "text-bloom"}`}>{msg.text}</p>}
+        {msg && <p role="status" className={`px-2 py-1 text-xs ${msg.ok ? "text-stem-strong" : "font-semibold text-ink"}`}>{msg.text}</p>}
       </div>
     </details>
   );
@@ -66,7 +66,7 @@ export function RestoreLeadButton({ leadId }: { leadId: string }) {
       >
         <RotateCcw size={13} strokeWidth={1.75} aria-hidden /> {pending ? "Restoring…" : "Restore lead"}
       </button>
-      {err && <span className="text-xs text-bloom">{err}</span>}
+      {err && <span className="text-xs font-semibold text-ink">{err}</span>}
     </span>
   );
 }

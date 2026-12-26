@@ -7,8 +7,8 @@ const fmt = (iso?: string) =>
 /** info@ mailbox → emails on lead timelines (read-only, headers only). */
 export function MailboxPanel({ configured, mailbox, state }: { configured: boolean; mailbox: string | null; state: MailboxState }) {
   return (
-    <section className="card p-5">
-      <h2 className="text-[19px]">Mailbox</h2>
+    <section className="card py-3">
+      <h2 className="text-[length:var(--text-section)]">Mailbox</h2>
       <p className="text-sm text-muted">
         Reads every folder of {mailbox ?? "the shared mailbox"} (not trash, spam or drafts) every sync, matching clients by email address
         whatever the subject. An email we sent counts as contact and closes the follow-up it took care of; a client&apos;s email to us counts as
@@ -31,7 +31,7 @@ export function MailboxPanel({ configured, mailbox, state }: { configured: boole
             <div><dt className="text-muted">Folders read</dt><dd className="tabular">{state.foldersRead ?? "—"}</dd></div>
           </dl>
           <p className="hint">{state.catchingUp ? "Still reading older mail: the first run works through the backlog over several syncs. " : ""}Numbers are for the last check; each email is logged once.</p>
-          {state.lastError && <p className="mt-2 text-sm text-bloom">Last check failed: {state.lastError}</p>}
+          {state.lastError && <p className="mt-2 text-sm font-semibold text-ink">Last check failed: {state.lastError}</p>}
         </>
       )}
     </section>

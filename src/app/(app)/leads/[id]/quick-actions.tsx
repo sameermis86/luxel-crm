@@ -103,7 +103,7 @@ function useFormAction(action: (prev: ActionResult | null, fd: FormData) => Prom
 
 function Msg({ state }: { state: ActionResult | null }) {
   if (!state || state.ok) return null;
-  return <p className="text-sm text-bloom" role="alert">{state.error}</p>;
+  return <p className="text-sm font-semibold text-ink" role="alert">{state.error}</p>;
 }
 
 function ActivityForm({ leadId, kind, onDone }: { leadId: string; kind: "call" | "email" | "meeting" | "note"; onDone: (suggested: string | null) => void }) {

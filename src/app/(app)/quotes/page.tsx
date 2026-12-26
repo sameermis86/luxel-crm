@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Quotes" };
 
 const STATE = {
-  reply: { label: "They replied", tone: "border-bloom/30 bg-bloom-soft text-bloom-strong" },
-  due: { label: "Follow-up due", tone: "border-amber/30 bg-amber-soft text-amber" },
+  reply: { label: "They replied", tone: "border-rule bg-surface-2 font-semibold text-ink" },
+  due: { label: "Follow-up due", tone: "border-rule bg-surface-2 font-semibold text-ink" },
   decide: { label: "Keep or close?", tone: "border-edge-strong bg-card-2 text-ink" },
   waiting: { label: "Waiting", tone: "border-edge bg-card text-muted" },
 } as const;
@@ -49,7 +49,7 @@ export default async function QuotesPage() {
                 <tbody className="divide-y divide-edge">
                   {list.map((q) => (
                     <tr key={q.id}>
-                      <td className="td"><Link href={`/leads/${q.id}`} className="font-medium hover:underline">{fullName(q) || q.recordId}</Link><span className="block text-xs text-muted">{q.recordId}{q.ownerName ? ` · ${q.ownerName}` : ""}</span></td>
+                      <td className="td"><Link href={`/leads/${q.id}`} className="font-semibold hover:underline">{fullName(q) || q.recordId}</Link><span className="block text-xs text-muted">{q.recordId}{q.ownerName ? ` · ${q.ownerName}` : ""}</span></td>
                       <td className="td">{fmtDate(q.eventDate)}<span className="block max-w-[200px] truncate text-xs text-muted">{q.venueName ?? ""}</span></td>
                       <td className="td text-right tabular">{q.value ? fmtMoney(q.value) : "—"}</td>
                       <td className="td tabular">{q.daysOut} days ago</td>
@@ -60,7 +60,7 @@ export default async function QuotesPage() {
                       </td>
                       <td className="td text-right">
                         {canWrite && (q.state === "due" || q.state === "reply") && (
-                          <Link href={`/leads/${q.id}?msg=${q.state === "reply" ? "reply" : "quote_follow_up"}#reminder`} className="btn-primary btn-sm">{q.state === "reply" ? "Reply" : "Follow up"} <ArrowRight size={13} aria-hidden /></Link>
+                          <Link href={`/leads/${q.id}?msg=${q.state === "reply" ? "reply" : "quote_follow_up"}#reminder`} className="btn btn-sm">{q.state === "reply" ? "Reply" : "Follow up"} <ArrowRight size={13} aria-hidden /></Link>
                         )}
                         {q.state === "decide" && <Link href={`/leads/${q.id}`} className="btn btn-sm">Open</Link>}
                       </td>
@@ -73,14 +73,14 @@ export default async function QuotesPage() {
               {list.map((q) => (
                 <li key={q.id} className="space-y-1 px-4 py-3 text-sm">
                   <div className="flex items-start justify-between gap-2">
-                    <Link href={`/leads/${q.id}`} className="font-medium hover:underline">{fullName(q) || q.recordId}</Link>
+                    <Link href={`/leads/${q.id}`} className="font-semibold hover:underline">{fullName(q) || q.recordId}</Link>
                     <span className="tabular">{q.value ? fmtMoney(q.value) : ""}</span>
                   </div>
                   <p className="text-xs text-muted">{fmtDate(q.eventDate)}{q.venueName ? ` · ${q.venueName}` : ""} · sent {q.daysOut} days ago</p>
                   <div className="flex items-center justify-between gap-2">
                     <span className={`chip ${STATE[q.state].tone}`}>{q.state === "due" && q.step ? `Follow-up ${q.step} due` : STATE[q.state].label}</span>
                     {canWrite && (q.state === "due" || q.state === "reply") && (
-                      <Link href={`/leads/${q.id}?msg=${q.state === "reply" ? "reply" : "quote_follow_up"}#reminder`} className="btn-primary btn-sm">{q.state === "reply" ? "Reply" : "Follow up"}</Link>
+                      <Link href={`/leads/${q.id}?msg=${q.state === "reply" ? "reply" : "quote_follow_up"}#reminder`} className="btn btn-sm">{q.state === "reply" ? "Reply" : "Follow up"}</Link>
                     )}
                   </div>
                 </li>
@@ -91,8 +91,8 @@ export default async function QuotesPage() {
       </section>
 
       {noReason.length > 0 && (
-        <section className="card p-5">
-          <h2 className="text-[19px]">Lost without a reason</h2>
+        <section className="card py-3">
+          <h2 className="text-[length:var(--text-section)]">Lost without a reason</h2>
           <p className="mt-1 text-sm text-muted">Mostly losses synced from Goodshuffle. A reason for each one makes the <Link href="/insights" className="underline">win/loss insights</Link> useful.</p>
           <ul className="mt-3 divide-y divide-edge text-sm">
             {noReason.map((l) => (
@@ -111,7 +111,7 @@ export default async function QuotesPage() {
 function Dots({ n }: { n: number }) {
   return (
     <span className="inline-flex items-center gap-1" aria-label={`${Math.min(n, QUOTE_STEPS.length)} of ${QUOTE_STEPS.length} follow-ups sent`}>
-      {QUOTE_STEPS.map((_, i) => <span key={i} className={`h-2 w-2 rounded-full ${i < n ? "bg-stem" : "border border-edge-strong"}`} />)}
+      {QUOTE_STEPS.map((_, i) => <span key={i} className={`h-2 w-2 rounded-none ${i < n ? "bg-stem" : "border border-edge-strong"}`} />)}
       <span className="ml-1 text-xs text-muted tabular">{Math.min(n, 3)}/3</span>
     </span>
   );
@@ -119,9 +119,9 @@ function Dots({ n }: { n: number }) {
 
 function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="card p-4">
+    <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 font-display text-[28px] leading-none tabular">{value}</p>
+      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );

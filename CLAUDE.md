@@ -21,17 +21,19 @@ Luxel Decor & Flowers (Vaughan, ON) operations app, organised by module: **Sales
 - **Ops data comes from Goodshuffle; the team's work is ours.** The Ops sync may update Goodshuffle-sourced fields and flag removed lines, but never overwrites ticks, notes, or items/tasks the team added.
 - Dates: business days and "today" are America/Toronto. Use `src/lib/dates.ts`.
 
-## Design system ("the atelier")
+## Design system ("the studio order book")
 
-Tokens live in `src/app/globals.css` (`@theme`); pages never hard-code colours, shadows or radii.
-- Palette (brand, unchanged identity): ink #17201C, bloom #BC5468 (accent: primary create actions, alerts), stem #5F8568 / stem-strong #456A50 (success, text on soft green), sage #8AA890, amber #9C6A1E. Surfaces: paper #F5F3EE (canvas), paper-2 (sunken), card #FFF, card-2 #FAF9F6 (table heads, insets). Lines: edge #E5E0D6, edge-strong #D3CCBF. Text: ink, muted #646158 (secondary, ≥4.5:1), faint (placeholders/decoration only).
-- Type: Fraunces (display serif: page titles, section titles, big numbers) + Geist (UI). Page title 28/34px, section 19px, card heading 17px, body 14px, captions 12–13px. Eyebrows are the only uppercase text.
-- Shape & depth: controls 8px radius, cards 12px, pills full; shadow-xs on cards/controls, shadow-lg only for popovers/drawers.
-- Components (utilities in globals.css): `btn`, `btn-primary` (ink), `btn-bloom` (one primary create action per screen), `btn-ghost`, `btn-danger`, `btn-sm`; `input` (also selects/textarea/file), `label`, `hint`; `card`, `eyebrow`; `chip`; `th`/`td`; `seg`/`seg-item` (segmented control, `aria-current="page"` marks the active item); `.check-chip` (checkbox as a toggle pill). Status colours come from `STATUS_TONE` in `src/components/badges.tsx`.
-- Layout: `Shell` (`src/components/shell.tsx`): desktop sidebar (division switcher, section nav, notifications, user) and a phone top bar + drawer; every page starts with `PageHeader` (`src/components/page-header.tsx`). Icons: lucide-react, 15–17px, stroke 1.75.
-- Wide tables get a stacked list on phones (see leads) or scroll inside their card; the page itself never scrolls sideways.
-- Motion ~150ms ease-out; respect `prefers-reduced-motion`. Focus ring: 2px bloom.
-- Chart colours are in `src/lib/chart-colors.ts` (validated for colour-vision deficiency; re-run the validator if you change them).
+Calm, dense, quick to scan. Structure comes from alignment, spacing and thin rules, not boxes. Tokens live in `src/app/globals.css` (`@theme`); pages never hard-code colours, sizes or radii.
+- Colour: white/grey surfaces (`surface`, `surface-2`, `surface-3`), near-black `ink` #18181A, `muted` #5C5C61 (6.6:1), `faint` for placeholders only. One accent, bordeaux `accent` #7B1E36, for primary actions and selection only. One warning colour, `warn` #9A3F0C, for overdue follow-ups only. Lines: `rule`, `rule-strong`. Old names (bloom, stem, amber, paper, card, edge) are aliases; don't use them in new code.
+- Type: IBM Plex Sans only, weights 400 and 600; no serif in the interface (client-facing quotes may use one). Scale: 12 meta, 13 table/secondary, 14 body, 16 section (`--text-section`), 20 page (`--text-page`), 28 figure (`--text-figure`). Money and dates use tabular figures (`.tabular`, `<time>`). No all-caps labels.
+- Shape: 4px corners everywhere (the radius scale is capped). Shadows only on things that float: the `panel` utility (menus, dialogs, popovers). `card` is a top rule, not a box.
+- Status is text with a small mark (`StatusPill` / `StatusMark` in `src/components/badges.tsx`): dot for open, square for won, ring for closed. `chip` is plain text. No icons beside labels; icon-only buttons need an `aria-label`.
+- Buttons: `btn-primary` (bordeaux, one per screen), `btn`, `btn-ghost`, `btn-danger`, `btn-sm`; 44px tall on phones. Rows use `btn btn-sm`, never primary.
+- Layout: `Shell` (text sidebar, phone top bar + drawer), `PageHeader` (title + one specific line), `BottomAction` for the screen's primary action on phones. Phones get rows, not tables; tap targets 44px; the page never scrolls sideways.
+- Home is a worklist (reply first, follow-ups, loose ends; upcoming events; dates filling up). Leads is an order book sorted by event date. Pipeline (`/pipeline`) is compact columns.
+- Motion: none on load; ~100ms colour changes only; respect `prefers-reduced-motion`. Focus ring: 2px accent.
+- Chart colours are in `src/lib/chart-colors.ts`: ink for the series that matters, greys for context, accent for one highlight; series differ by lightness so they hold up for colour-vision deficiency.
+- States: every list has an empty state with a way out; `loading.tsx` uses static grey shapes; `(app)/error.tsx` handles failures.
 
 ## After each change
 

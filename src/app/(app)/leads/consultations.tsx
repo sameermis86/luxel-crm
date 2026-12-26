@@ -61,9 +61,9 @@ export function ConsultationsPanel({ data }: { data: ConsultPanelData }) {
             <Placeholder />
           ) : (
             <>
-              {data.lastError && <p className="px-4 pt-3 text-sm text-bloom">Last sync failed: {data.lastError}</p>}
+              {data.lastError && <p className="px-4 pt-3 text-sm font-semibold text-ink">Last sync failed: {data.lastError}</p>}
               {data.statusPlan && data.statusPlan.length > 0 && <StatusPlan plan={data.statusPlan} onDone={setPlanMsg} />}
-              {planMsg && <p role="status" className={`border-b border-edge px-4 py-2 text-sm ${planMsg.ok ? "text-stem-strong" : "text-bloom"}`}>{planMsg.text}</p>}
+              {planMsg && <p role="status" className={`border-b border-edge px-4 py-2 text-sm ${planMsg.ok ? "text-stem-strong" : "font-semibold text-ink"}`}>{planMsg.text}</p>}
               <div className="grid divide-edge md:grid-cols-2 md:divide-x">
                 <List
                   title="Coming up"
@@ -75,7 +75,7 @@ export function ConsultationsPanel({ data }: { data: ConsultPanelData }) {
                 <List title="Met in the last 14 days" empty="No consultations in the last 14 days." rows={data.recent} isOwner={data.isOwner} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-4 py-2">
-                <p className="text-[11px] text-muted">
+                <p className="text-xs text-muted">
                   Synced {data.lastRunAt ? new Date(data.lastRunAt).toLocaleString("en-CA", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "not yet"} · bookings move lead statuses forward automatically on each sync
                 </p>
                 {data.isOwner && <SyncNow />}
@@ -118,7 +118,7 @@ function Item({ r, isOwner }: { r: ConsultRow; isOwner: boolean }) {
         </div>
         <div className="truncate text-xs text-muted">
           {[r.serviceName, r.staffName && `with ${r.staffName}`].filter(Boolean).join(" · ") || "Consultation"}
-          {cancelled && <span className="ml-1 text-bloom">· cancelled</span>}
+          {cancelled && <span className="ml-1 font-semibold text-ink">· cancelled</span>}
           {!cancelled && r.leadId && <> · <Link href={`/leads/${r.leadId}/prep`} className="text-ink underline-offset-2 hover:underline">Prep sheet</Link></>}
         </div>
       </div>
@@ -173,7 +173,7 @@ function Placeholder() {
       <div className="max-w-xl">
         <p className="text-sm">
           Once Setmore is connected, clients who have booked a consultation, or met you recently, show up here with the lead they belong to.
-          Bookings from people who aren&apos;t in the CRM yet get an <strong className="font-medium">Add as lead</strong> button.
+          Bookings from people who aren&apos;t in the CRM yet get an <strong className="font-semibold">Add as lead</strong> button.
         </p>
         <p className="mt-2 text-xs text-muted">
           Waiting for the Setmore API token: request it from api@setmore.com (Setmore Pro plan), then add it in Vercel as <code className="rounded bg-paper px-1">SETMORE_REFRESH_TOKEN</code>.
@@ -202,14 +202,14 @@ function StatusPlan({ plan, onDone }: { plan: NonNullable<ConsultPanelData["stat
     <div className="border-b border-edge bg-card-2 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm">
-          <strong className="font-medium">{n} lead{n === 1 ? "" : "s"}</strong> can move forward from their bookings, waiting for the next sync
+          <strong className="font-semibold">{n} lead{n === 1 ? "" : "s"}</strong> can move forward from their bookings, waiting for the next sync
           <span className="text-muted">
             {" "}({[held && `${held} to Consult held`, scheduled && `${scheduled} to Consult scheduled`].filter(Boolean).join(", ")})
           </span>
         </p>
         <button
           type="button"
-          className="btn-primary btn-sm"
+          className="btn btn-sm"
           disabled={pending}
           onClick={() => {
             if (!confirm(`Update ${n} lead status${n === 1 ? "" : "es"} from Setmore bookings?`)) return;
@@ -235,7 +235,7 @@ function StatusPlan({ plan, onDone }: { plan: NonNullable<ConsultPanelData["stat
                 <tr key={c.leadId}>
                   <td className="td"><Link href={`/leads/${c.leadId}`} className="hover:underline"><span className="tabular text-muted">{c.recordId}</span> {c.name}</Link></td>
                   <td className="td tabular text-muted">{day(c.bookingAt)}, {time(c.bookingAt)}</td>
-                  <td className="td">{STATUS_LABELS[c.from as Status] ?? c.from} → <strong className="font-medium">{STATUS_LABELS[c.to as Status] ?? c.to}</strong></td>
+                  <td className="td">{STATUS_LABELS[c.from as Status] ?? c.from} → <strong className="font-semibold">{STATUS_LABELS[c.to as Status] ?? c.to}</strong></td>
                 </tr>
               ))}
             </tbody>
@@ -254,7 +254,7 @@ function SyncNow() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   return (
     <span className="flex items-center gap-2">
-      {msg && <span role="status" className={`text-xs ${msg.ok ? "text-stem-strong" : "text-bloom"}`}>{msg.text}</span>}
+      {msg && <span role="status" className={`text-xs ${msg.ok ? "text-stem-strong" : "font-semibold text-ink"}`}>{msg.text}</span>}
       <button
         type="button"
         className="btn btn-sm"

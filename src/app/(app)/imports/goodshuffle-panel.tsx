@@ -34,10 +34,10 @@ export function GoodshufflePanel({ data, isOwner }: { data: GsPanelData; isOwner
   const pendingChanges = data.changes.filter((c) => !c.applied);
 
   return (
-    <section className="card p-5">
+    <section className="card py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-[19px]">Goodshuffle Pro</h2>
+          <h2 className="text-[length:var(--text-section)]">Goodshuffle Pro</h2>
           <p className="text-sm text-muted">
             Reads Goodshuffle&apos;s Google Calendar sync and moves matching leads forward: Quote Sent → Proposal sent, Signed / Action Needed → Won, Lost → Lost. It never moves a lead backwards.
           </p>
@@ -97,9 +97,9 @@ export function GoodshufflePanel({ data, isOwner }: { data: GsPanelData; isOwner
               </dd>
             </div>
           </dl>
-          {data.lastError && <p className="mt-2 text-sm text-bloom">Last check failed: {data.lastError}</p>}
+          {data.lastError && <p className="mt-2 text-sm font-semibold text-ink">Last check failed: {data.lastError}</p>}
 
-          <h3 className="mt-4 text-sm font-medium">{data.mode === "apply" ? "Changes made in the last check" : "Proposed changes"} ({data.changes.length})</h3>
+          <h3 className="mt-4 text-sm font-semibold">{data.mode === "apply" ? "Changes made in the last check" : "Proposed changes"} ({data.changes.length})</h3>
           {data.changes.length === 0 ? (
             <p className="text-sm text-muted">Nothing to change.</p>
           ) : (
@@ -111,9 +111,9 @@ export function GoodshufflePanel({ data, isOwner }: { data: GsPanelData; isOwner
                     <tr key={c.leadId}>
                       <td className="td"><Link className="hover:underline" href={`/leads/${c.leadId}`}><span className="text-muted tabular">{c.recordId}</span> {c.leadName}</Link></td>
                       <td className="td">{GS[c.gsStatus] ?? c.gsStatus}{c.eventDate ? <span className="text-xs text-muted"> · {c.eventDate}</span> : null}</td>
-                      <td className="td">{STATUS_LABELS[c.from as Status] ?? c.from} → <strong className="font-medium">{STATUS_LABELS[c.to as Status] ?? c.to}</strong></td>
+                      <td className="td">{STATUS_LABELS[c.from as Status] ?? c.from} → <strong className="font-semibold">{STATUS_LABELS[c.to as Status] ?? c.to}</strong></td>
                       <td className="td text-muted">{c.how}</td>
-                      <td className="td text-xs">{c.applied ? <span className="text-stem">applied</span> : c.error ? <span className="text-bloom">{c.error}</span> : <span className="text-muted">pending</span>}</td>
+                      <td className="td text-xs">{c.applied ? <span className="text-stem">applied</span> : c.error ? <span className="font-semibold text-ink">{c.error}</span> : <span className="text-muted">pending</span>}</td>
                     </tr>
                   ))}
                 </tbody>

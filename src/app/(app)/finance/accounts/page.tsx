@@ -55,7 +55,7 @@ export default async function ProfitCashPage({ searchParams }: { searchParams: P
 
       {!report ? (
         <div className="card px-5 py-10 text-center">
-          <h2 className="text-[19px]">No transactions uploaded yet</h2>
+          <h2 className="text-[length:var(--text-section)]">No transactions uploaded yet</h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-muted">
             Export <span className="text-ink">Account Transactions (General Ledger)</span> from Wave&apos;s Reports as CSV and upload it here. Profit and loss and cash flow by month appear straight away.
           </p>
@@ -85,9 +85,9 @@ function Report({ r, year }: { r: NonNullable<Awaited<ReturnType<typeof ledgerRe
         <Kpi label="Net profit" value={cad(t.year.net)} sub={`${pct(t.year.net, t.year.income)} of income`} />
       </section>
 
-      <section className="card p-5">
+      <section className="card py-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[19px]">Net profit by month, {year}</h2>
+          <h2 className="text-[length:var(--text-section)]">Net profit by month, {year}</h2>
           <div className="flex gap-4 text-xs text-muted" aria-hidden>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: C.won }} />Profit</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: C.lost }} />Loss</span>
@@ -104,18 +104,18 @@ function Report({ r, year }: { r: NonNullable<Awaited<ReturnType<typeof ledgerRe
               </div>
               {shown[i] && (
                 <span className="pointer-events-none absolute top-0 left-1/2 z-10 hidden -translate-x-1/2 rounded-md border border-edge bg-card px-2 py-1 text-xs whitespace-nowrap shadow-lg group-hover:block group-focus:block">
-                  <strong className="font-medium">{MONTHS[i]}</strong> · income {cad(t.income[i])} · net {cad(v)}
+                  <strong className="font-semibold">{MONTHS[i]}</strong> · income {cad(t.income[i])} · net {cad(v)}
                 </span>
               )}
             </div>
           ))}
         </div>
-        <div className="mt-1.5 flex gap-[2px] text-center text-[11px] text-muted">{MONTHS.map((m, i) => <span key={m} className={`flex-1 ${shown[i] ? "" : "text-faint"}`}>{m}</span>)}</div>
+        <div className="mt-1.5 flex gap-[2px] text-center text-xs text-muted">{MONTHS.map((m, i) => <span key={m} className={`flex-1 ${shown[i] ? "" : "text-faint"}`}>{m}</span>)}</div>
       </section>
 
       <section className="card overflow-hidden">
         <div className="px-5 pt-5">
-          <h2 className="text-[19px]">Profit &amp; loss, {year}</h2>
+          <h2 className="text-[length:var(--text-section)]">Profit &amp; loss, {year}</h2>
           <p className="mt-1 text-xs text-muted">By the date in Wave. Months with nothing uploaded are blank. Compare the totals with Wave&apos;s own Profit &amp; Loss report.</p>
         </div>
         <div className="mt-3 overflow-x-auto">
@@ -139,7 +139,7 @@ function Report({ r, year }: { r: NonNullable<Awaited<ReturnType<typeof ledgerRe
           </table>
         </div>
         {r.unmatched.lines > 0 && (
-          <p className="border-t border-edge px-5 py-3 text-xs text-amber">
+          <p className="border-t border-edge px-5 py-3 text-xs font-semibold text-ink">
             {r.unmatched.lines} line{r.unmatched.lines === 1 ? "" : "s"} on accounts that aren&apos;t in Wave&apos;s chart of accounts are left out: {r.unmatched.accounts.join(", ")}.
           </p>
         )}
@@ -147,7 +147,7 @@ function Report({ r, year }: { r: NonNullable<Awaited<ReturnType<typeof ledgerRe
 
       <section className="card overflow-hidden">
         <div className="px-5 pt-5">
-          <h2 className="text-[19px]">Cash flow, {year}</h2>
+          <h2 className="text-[length:var(--text-section)]">Cash flow, {year}</h2>
           <p className="mt-1 text-xs text-muted">Money in and out of the bank accounts. Moves between your own bank accounts are left out. Credit card spending shows when the card is paid.</p>
         </div>
         <div className="mt-3 overflow-x-auto">
@@ -159,11 +159,11 @@ function Report({ r, year }: { r: NonNullable<Awaited<ReturnType<typeof ledgerRe
                   <td className="td">{MONTHS[Number(c.month.slice(5)) - 1]}</td>
                   <td className="td text-right tabular">{cad(c.in)}</td>
                   <td className="td text-right tabular">{cad(c.out)}</td>
-                  <td className="td text-right tabular font-medium">{cad(c.net)}</td>
+                  <td className="td text-right tabular font-semibold">{cad(c.net)}</td>
                   <td className="td text-right tabular">{c.closing == null ? <span className="text-faint">—</span> : cad(c.closing)}</td>
                 </tr>
               ))}
-              <tr className="bg-card-2 font-medium">
+              <tr className="bg-card-2 font-semibold">
                 <td className="td">Total</td>
                 <td className="td text-right tabular">{cad(cashShown.reduce((s, c) => s + c.in, 0))}</td>
                 <td className="td text-right tabular">{cad(cashShown.reduce((s, c) => s + c.out, 0))}</td>
@@ -190,7 +190,7 @@ function Report({ r, year }: { r: NonNullable<Awaited<ReturnType<typeof ledgerRe
 function Group({ title, rows, shown }: { title: string; rows: PnlRow[]; shown: boolean[] }) {
   return (
     <>
-      <tr><td colSpan={14} className="sticky left-0 bg-card px-4 pt-4 pb-1 text-[13px] font-medium text-muted">{title}</td></tr>
+      <tr><td colSpan={14} className="sticky left-0 bg-card px-4 pt-4 pb-1 text-[13px] font-semibold text-muted">{title}</td></tr>
       {rows.map((r) => (
         <tr key={`${r.type}|${r.subtype}|${r.account}`} className="border-t border-edge">
           <td className="td sticky left-0 z-10 max-w-[220px] truncate bg-card" title={r.account}>{r.account}</td>
@@ -205,7 +205,7 @@ function Group({ title, rows, shown }: { title: string; rows: PnlRow[]; shown: b
 
 function Total({ label, v, total, shown, strong }: { label: string; v: number[]; total: number; shown: boolean[]; strong?: boolean }) {
   return (
-    <tr className={`border-t border-edge-strong ${strong ? "bg-card-2 font-medium" : ""}`}>
+    <tr className={`border-t border-edge-strong ${strong ? "bg-card-2 font-semibold" : ""}`}>
       <td className={`td sticky left-0 z-10 ${strong ? "bg-card-2" : "bg-card"}`}>{label}</td>
       {v.map((x, i) => <td key={i} className="td text-right tabular text-[13px]">{shown[i] ? cad(x) : ""}</td>)}
       <td className="td text-right tabular">{cad(total)}</td>
@@ -215,9 +215,9 @@ function Total({ label, v, total, shown, strong }: { label: string; v: number[];
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="card p-4">
+    <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 font-display text-[28px] leading-none tabular">{value}</p>
+      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );

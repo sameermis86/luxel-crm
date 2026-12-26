@@ -67,7 +67,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
       {mergedInto && (
         <div className="border-l-2 border-ink bg-surface-2 px-4 py-3 text-sm">
           This record was merged into{" "}
-          <Link className="font-medium underline" href={`/leads/${mergedInto.id}`}>{mergedInto.recordId}</Link>. It is read-only and kept so old links still work.
+          <Link className="font-semibold underline" href={`/leads/${mergedInto.id}`}>{mergedInto.recordId}</Link>. It is read-only and kept so old links still work.
         </div>
       )}
       {lead.archivedAt && (
