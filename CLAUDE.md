@@ -1,6 +1,6 @@
 # CLAUDE.md: Luxel CRM
 
-Luxel Decor & Flowers (Vaughan, ON) operations app, organised by module: **Sales & CRM** (lead management, plus the sales playbook: next step, quote follow-ups, win/loss, venues, new-inquiry alerts; see docs/playbook.md), **Fulfillment & Ops** (`/ops`: event board, pull sheets, setup/teardown from signed Goodshuffle contracts; see docs/ops.md), **Finance** (`/finance`: revenue from Goodshuffle contract exports with a data-health strip and year over year, plus Wave invoices synced read-only and matched to contracts by project number; Receivables: Wave amounts due and Goodshuffle balances by age, with reminder drafts a person sends; and Profit & cash: P&L and cash flow from Wave transactions uploaded as CSV, balances live; see docs/wave.md), **Floral orders** (next phase), **Admin** (settings, team & access, audit log). Single tenant today, `org_id` on every table for multi-tenancy later. Built to merge into StemLedger (same stack and conventions). See README.md for setup and architecture.
+Luxel Decor & Flowers (Vaughan, ON) operations app, organised by module: **Sales & CRM** (lead management, plus the sales playbook: next step, quote follow-ups, win/loss, venues, new-inquiry alerts; see docs/playbook.md), **Fulfillment & Ops** (`/ops`: event board, pull sheets, setup/teardown from signed Goodshuffle contracts; see docs/ops.md), **Finance** (`/finance`: revenue from Goodshuffle contract exports with a data-health strip and year over year, plus Wave invoices synced read-only and matched to contracts by project number; Receivables: Wave amounts due and Goodshuffle balances by age, with reminder drafts a person sends; and Profit & cash: P&L and cash flow from Wave transactions uploaded as CSV, balances live; see docs/wave.md; and **Bookings**: the master order list mirrored daily from OneDrive, read only, see docs/order-book.md), **Floral orders** (next phase), **Admin** (settings, team & access, audit log). Single tenant today, `org_id` on every table for multi-tenancy later. Built to merge into StemLedger (same stack and conventions). See README.md for setup and architecture.
 
 ## Rules (do not break)
 
@@ -20,6 +20,7 @@ Luxel Decor & Flowers (Vaughan, ON) operations app, organised by module: **Sales
 - Every schema change ships as a migration (`pnpm db:generate`, or `--custom` for SQL). Grant new tables/sequences to `luxel_app` and add RLS policies.
 - **Ops data comes from Goodshuffle; the team's work is ours.** The Ops sync may update Goodshuffle-sourced fields and flag removed lines, but never overwrites ticks, notes, or items/tasks the team added.
 - Dates: business days and "today" are America/Toronto. Use `src/lib/dates.ts`.
+- **OneDrive is the source of truth for files and is read only.** The master order list (bookings) comes from its newest "Luxel Orders" workbook, raw rows only; `order_book` is a mirror replaced on each sync, never edited in the app.
 
 ## Design system ("the studio order book")
 

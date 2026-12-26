@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { SESSION_COOKIE, cookieOptions, readStamp, signStamp, stampState } from "@/lib/session-cookie";
 
 // /api/cron authenticates itself with CRON_SECRET; /api/intake with the Wix secret; /api/track takes only anonymous counts (src/lib/funnel.ts)
-const PUBLIC = ["/login", "/unsubscribe", "/api/intake", "/api/track", "/api/inngest", "/api/auth", "/api/cron", "/api/reports", "/_next", "/favicon", "/icon", "/apple-icon", "/brand/", "/manifest.webmanifest", "/sw.js"];
+const PUBLIC = ["/login", "/unsubscribe", "/api/intake", "/api/track", "/api/finance/order-book", "/api/inngest", "/api/auth", "/api/cron", "/api/reports", "/_next", "/favicon", "/icon", "/apple-icon", "/brand/", "/manifest.webmanifest", "/sw.js"];
 
 /**
  * Cheap gate: bounce to /login when there's obviously no session. The real

@@ -595,6 +595,43 @@ export const financeImports = pgTable("finance_imports", {
 });
 
 /** Read-only copy of Wave (accounting) invoices, matched to a Goodshuffle contract by project number. */
+/**
+ * The master order list (OneDrive: 002 Quotes Sales and Proposals / 01. ... / "Luxel Orders" workbook, sheet "Orders 2026").
+ * Read-only mirror: each sync replaces the whole set with the newest file's raw rows. Never edited in the app.
+ */
+export const orderBook = pgTable(
+  "order_book",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    row: integer("row").notNull(), // row order in the source sheet
+    invoiceType: text("invoice_type"), // Invoice / Proforma
+    invoiceNumber: text("invoice_number"),
+    bookedOn: date("booked_on"),
+    venue: text("venue"),
+    eventDate: date("event_date").notNull(),
+    client: text("client"),
+    total: money("total").notNull(), // incl. HST
+    net: money("net"), // before HST
+    balance: money("balance"),
+    status: text("status"),
+    syncId: uuid("sync_id").notNull(),
+  },
+  (t) => [index("order_book_event_idx").on(t.orgId, t.eventDate)],
+);
+export type OrderBookRow = typeof orderBook.$inferSelect;
+
+export const orderBookSyncs = pgTable("order_book_syncs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull().references(() => orgs.id),
+  sourceFile: text("source_file").notNull(),
+  sourceModifiedAt: ts("source_modified_at"),
+  latestBookedOn: date("latest_booked_on"),
+  rows: integer("rows").notNull(),
+  skipped: integer("skipped").notNull().default(0),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const waveInvoices = pgTable(
   "wave_invoices",
   {

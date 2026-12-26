@@ -1,0 +1,39 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { timingSafeEqual } from "node:crypto";
+import { resolveOrgId } from "@/server/org";
+import { systemCtx, withCtx } from "@/db/client";
+import { orderBookSyncSchema } from "@/lib/order-book";
+import { replaceOrderBook } from "@/server/order-book";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const MAX_BYTES = 2_000_000;
+
+/**
+ * Receives the master order list (raw rows of the newest OneDrive "Luxel Orders" workbook) from the scheduled sync session.
+ * Auth: header `x-luxel-sync-token` must equal ORDERS_SYNC_TOKEN (32+ chars). Replaces the mirror in one transaction.
+ */
+export async function POST(req: NextRequest) {
+  const secret = process.env.ORDERS_SYNC_TOKEN ?? "";
+  const got = req.headers.get("x-luxel-sync-token") ?? "";
+  const ok = secret.length >= 32 && got.length === secret.length && timingSafeEqual(Buffer.from(got), Buffer.from(secret));
+  if (!ok) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  const raw = await req.text();
+  if (raw.length > MAX_BYTES) return NextResponse.json({ error: "too large" }, { status: 413 });
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ error: "invalid json" }, { status: 400 });
+  }
+  const parsed = orderBookSyncSchema.safeParse(body);
+  if (!parsed.success) return NextResponse.json({ error: "invalid", issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`) }, { status: 400 });
+
+  const orgId = await resolveOrgId();
+  if (!orgId) return NextResponse.json({ error: "org not found" }, { status: 500 });
+  const ctx = systemCtx(orgId);
+  const r = await withCtx(ctx, (tx) => replaceOrderBook(tx, ctx, parsed.data));
+  return NextResponse.json({ ok: true, ...r });
+}
