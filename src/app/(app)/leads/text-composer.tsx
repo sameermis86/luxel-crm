@@ -35,10 +35,10 @@ export function TextComposer({ lead, templates, senderName, compact, purpose = "
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Message template">
+      <div className="flex flex-wrap gap-x-4" role="radiogroup" aria-label="Message template">
         {templates.map((x, i) => (
           <button key={i} type="button" role="radio" aria-checked={t === i} onClick={() => pick(i)}
-            className={`chip cursor-pointer ${t === i ? "border-accent bg-accent text-white" : "border-edge-strong bg-card text-ink/80 hover:border-ink/30"}`}>
+            className={`inline-flex min-h-9 items-center border-b-2 px-1 text-[13px] font-semibold max-sm:min-h-11 ${t === i ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}>
             {x.label}
           </button>
         ))}
@@ -123,10 +123,10 @@ export function EmailComposer({ lead, templates, senderName, signature, compact,
   if (msg?.ok) return <p role="status" className="flex items-center gap-1.5 text-sm text-stem-strong"><Check size={15} aria-hidden /> {msg.text}</p>;
   return (
     <div className="space-y-2">
-      {templates.length > 1 && <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Email template">
+      {templates.length > 1 && <div className="flex flex-wrap gap-x-4" role="radiogroup" aria-label="Email template">
         {templates.map((x, i) => (
           <button key={i} type="button" role="radio" aria-checked={t === i} onClick={() => pick(i)}
-            className={`chip cursor-pointer ${t === i ? "border-accent bg-accent text-white" : "border-edge-strong bg-card text-ink/80 hover:border-ink/30"}`}>
+            className={`inline-flex min-h-9 items-center border-b-2 px-1 text-[13px] font-semibold max-sm:min-h-11 ${t === i ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}>
             {x.label}
           </button>
         ))}

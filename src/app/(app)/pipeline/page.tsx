@@ -38,7 +38,7 @@ export default async function PipelinePage() {
           <section key={c.key} aria-labelledby={`col-${c.key}`} className="w-[78vw] max-w-[300px] shrink-0 snap-start lg:w-auto lg:max-w-none">
             <header className="border-b-2 border-ink pb-1.5">
               <h2 id={`col-${c.key}`} className="flex items-baseline justify-between text-[13px]">
-                <Link href={c.href} className="hover:text-accent">{c.label}</Link>
+                <Link href={c.href} className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0">{c.label}</Link>
                 <span className="tabular">{c.total}</span>
               </h2>
               <p className="text-xs text-muted tabular">{c.value ? money(c.value) : "No values yet"}{c.priced < c.total && c.value ? ` · ${c.total - c.priced} unpriced` : ""}</p>

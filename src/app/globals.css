@@ -133,6 +133,25 @@ textarea.input { height: auto; padding-top: 0.5rem; padding-bottom: 0.5rem; }
 :is(.btn, .btn-primary, .btn-bloom, .btn-ghost, .btn-danger, .chip):not([aria-label]) > svg.lucide,
 :is(h1, h2, h3) > svg.lucide { display: none; }
 
+/* phones: every tap target is at least 44px tall. Links inside rows, lists, definitions and headings grow to 44px;
+   links inside running sentences are left inline (WCAG 2.5.8 inline exception). */
+@media (max-width: 639px) {
+  /* inline-block + vertical padding keeps the text (and its spaces) as written, and makes one line 44px */
+  main :is(td, li, dd, dt, h2, h3) a:not([class*="btn"]):not(.block):not(.flex):not(.inline-flex) {
+    display: inline-block;
+    min-width: 44px;
+    padding-block: max(0px, calc((44px - 1lh) / 2));
+  }
+  main :is(td, li, dd) a.block:not([class*="btn"]) { padding-block: max(0px, calc((44px - 1lh) / 2)); }
+  main summary,
+  main label:has(> input[type="checkbox"]),
+  main label:has(> input[type="radio"]) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 /* money and dates line up */
 .tabular, time, [data-num] { font-variant-numeric: tabular-nums; }
 
@@ -196,7 +215,7 @@ textarea.input { height: auto; padding-top: 0.5rem; padding-bottom: 0.5rem; }
   @apply inline-flex items-center gap-4 border-b border-rule text-[13px];
 }
 @utility seg-item {
-  @apply -mb-px border-b-2 border-transparent py-1.5 font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink max-sm:py-3;
+  @apply -mb-px inline-flex min-w-11 justify-center border-b-2 border-transparent py-1.5 font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink max-sm:py-3;
 }
 
 @media print {
@@ -221,6 +240,7 @@ textarea.input { height: auto; padding-top: 0.5rem; padding-bottom: 0.5rem; }
   cursor: pointer;
   user-select: none;
 }
+@media (max-width: 639px) { .check-chip { height: 2.75rem; } }
 .check-chip:hover { border-color: color-mix(in srgb, var(--color-ink) 30%, transparent); }
 .check-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .check-chip:has(input:checked) { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }

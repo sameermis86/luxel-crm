@@ -325,8 +325,8 @@ function EventFacts({ lead, today, check, venueHref }: {
       {lead.eventDate ? (
         <p className="mt-0.5 tabular"><span className="text-[22px] leading-tight font-semibold">{new Date(lead.eventDate + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span> <span className="text-[13px] text-muted">{when}</span></p>
       ) : <p className="mt-0.5 text-[15px] text-muted">No date yet</p>}
-      <p className="mt-1 text-[13px]">
-        {lead.venueName ? (venueHref ? <Link href={venueHref} className="hover:text-accent hover:underline" title="Venue history">{lead.venueName}</Link> : lead.venueName) : <span className="text-muted">Venue not set</span>}
+      <p className="mt-1 text-[13px] max-sm:flex max-sm:min-h-11 max-sm:items-center">
+        {lead.venueName ? (venueHref ? <Link href={venueHref} className="hover:text-accent hover:underline max-sm:inline-block max-sm:py-3" title="Venue history">{lead.venueName}</Link> : lead.venueName) : <span className="text-muted">Venue not set</span>}
         {lead.venueCity && <span className="text-muted">, {lead.venueCity}</span>}
       </p>
       <p className="text-[13px] tabular">

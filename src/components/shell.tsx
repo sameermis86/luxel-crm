@@ -254,7 +254,7 @@ export function Shell(props: ShellProps) {
         <button type="button" className="btn-ghost w-11 px-0" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}>
           <Menu size={20} strokeWidth={1.5} />
         </button>
-        <Link href="/" aria-label="Luxel home"><Logo height={34} /></Link>
+        <Link href="/" aria-label="Luxel home" className="flex h-11 min-w-11 items-center"><Logo height={34} /></Link>
         <span className="flex-1" />
         <span className="truncate pr-2 text-[13px] text-muted">{division.label}</span>
       </header>
@@ -275,7 +275,7 @@ export function Shell(props: ShellProps) {
 
       <main id="main" className="mx-auto w-full max-w-[1280px] min-w-0 overflow-x-clip px-4 pt-5 pb-28 sm:px-6 lg:px-10 lg:pt-8 lg:pb-10">
         {props.children}
-        <footer className="mt-16 flex flex-col gap-2 border-t border-rule pt-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between print:hidden">
+        <footer className="mt-16 flex flex-col gap-2 border-t border-rule max-sm:hidden pt-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between print:hidden">
           <span>Luxel Decor &amp; Flowers · Woodbridge, Ontario</span>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-1">
             {props.access.sales !== "none" && <Link href="/" className="hover:text-ink">Sales &amp; CRM</Link>}

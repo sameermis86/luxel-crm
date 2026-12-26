@@ -30,7 +30,7 @@ export function MergeForm(props: { a: Side; b: Side; fields: { key: string; labe
           <tr className="border-b border-edge">
             <th className="th w-40">Field</th>
             <th className="th">
-              <span className="chip border-rule bg-stem text-white">Keep</span> {survivor.recordId}
+              <span className="chip font-semibold">Keep:</span> {survivor.recordId}
               <div className="text-xs font-normal normal-case text-muted">created {survivor.created} · {survivor.status.replace(/_/g, " ")}</div>
             </th>
             <th className="th">

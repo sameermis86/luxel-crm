@@ -162,7 +162,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
           <section aria-labelledby="h-pipe">
             <div className="mb-1 flex items-baseline justify-between">
               <h2 id="h-pipe" className="text-[length:var(--text-section)]">Open pipeline</h2>
-              <Link href="/pipeline" className="text-[13px] text-muted hover:text-ink">By stage</Link>
+              <Link href="/pipeline" className="text-[13px] text-muted hover:text-ink max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">By stage</Link>
             </div>
             <ul className="border-t border-rule text-[13px]">
               {d.pipeline.map((p) => (
@@ -271,7 +271,7 @@ function ActionGroup({ a, now, tz }: { a: Action; now: Date; tz: string }) {
           <span className={`tabular ${warn ? "text-warn" : ""}`}>{a.count}</span> {PHRASE[a.key] ?? a.title.toLowerCase()}
           <span className="ml-2 font-normal text-muted max-sm:hidden">{a.hint}</span>
         </h3>
-        <Link href={a.href} className="shrink-0 text-[13px] text-muted hover:text-ink max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{a.count > a.leads.length ? `All ${a.count}` : "Open list"}</Link>
+        <Link href={a.href} className="shrink-0 text-[13px] text-muted hover:text-ink max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-end">{a.count > a.leads.length ? `All ${a.count}` : "Open list"}</Link>
       </div>
       <ul>
         {a.leads.map((l) => (
