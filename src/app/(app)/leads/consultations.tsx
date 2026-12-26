@@ -47,12 +47,12 @@ export function ConsultationsPanel({ data }: { data: ConsultPanelData }) {
   const [planMsg, setPlanMsg] = useState<{ ok: boolean; text: string } | null>(null); // outlives the plan box, which empties on success
   return (
     <section className="card" aria-labelledby="consult-h">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-card)] px-5 py-3.5 text-left transition-colors hover:bg-card-2">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left hover:text-accent">
         <span className="flex items-baseline gap-2">
-          <h2 id="consult-h" className="text-[17px]">Consultations</h2>
+          <h2 id="consult-h" className="text-[length:var(--text-section)]">Consultations</h2>
           <span className="text-xs text-muted">from Setmore{data.configured ? (data.upcomingTotal ? ` · ${data.upcomingTotal} coming up` : "") : " · not connected yet"}</span>
         </span>
-        <span className="text-xs font-medium text-muted" aria-hidden>{open ? "Hide" : data.configured ? "Show" : "Details"}</span>
+        <span className="text-[13px] text-muted" aria-hidden>{open ? "Hide" : data.configured ? "Show" : "Details"}</span>
       </button>
 
       {open && (
@@ -91,7 +91,7 @@ export function ConsultationsPanel({ data }: { data: ConsultPanelData }) {
 function List({ title, rows, empty, footer, isOwner }: { title: string; rows: ConsultRow[]; empty: string; footer?: React.ReactNode; isOwner: boolean }) {
   return (
     <div className="px-4 py-3">
-      <h3 className="mb-1.5 text-xs font-medium tracking-wide text-muted uppercase" style={{ fontFamily: "var(--font-sans)" }}>{title}</h3>
+      <h3 className="mb-1 text-[13px] font-semibold text-muted">{title}</h3>
       {rows.length === 0 ? (
         <p className="py-3 text-sm text-muted">{empty}</p>
       ) : (
@@ -109,7 +109,7 @@ function Item({ r, isOwner }: { r: ConsultRow; isOwner: boolean }) {
   return (
     <li className="flex items-center gap-3 py-2">
       <div className="w-[88px] shrink-0 text-xs tabular">
-        <div className="font-medium">{day(r.startsAt)}</div>
+        <div className="font-semibold">{day(r.startsAt)}</div>
         <div className="text-muted">{time(r.startsAt)}</div>
       </div>
       <div className="min-w-0 flex-1">
@@ -124,7 +124,7 @@ function Item({ r, isOwner }: { r: ConsultRow; isOwner: boolean }) {
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {r.planner ? (
-          <span className="chip border-edge bg-card-2 text-muted" title="On Settings → Planners & partners: no lead, no follow-ups">Planner</span>
+          <span className="text-xs text-muted" title="On Settings → Planners & partners: no lead, no follow-ups">Planner</span>
         ) : r.leadId ? (
           <Link href={`/leads/${r.leadId}`} className="flex items-center gap-1.5 text-xs">
             <span className="tabular text-muted">{r.recordId}</span>

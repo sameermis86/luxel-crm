@@ -31,6 +31,7 @@ export const listColumns = {
   returningInquiry: leads.returningInquiry,
   duplicateOfId: leads.duplicateOfId,
   quoteValue: leads.quoteValue,
+  estimateTotal: leads.estimateTotal,
   budgetMin: leads.budgetMin,
   budgetMax: leads.budgetMax,
   guestCount: leads.guestCount,

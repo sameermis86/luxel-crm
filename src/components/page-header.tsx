@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 /** The one page header: a short title, an optional line of specifics, actions on the right. No eyebrows, no serif. */
 export function PageHeader({ eyebrow, title, description, actions, children }: {
   eyebrow?: React.ReactNode;
@@ -31,6 +33,15 @@ export function SectionTitle({ title, note, actions }: { title: React.ReactNode;
         {note && <span className="text-xs text-muted">{note}</span>}
       </div>
       {actions}
+    </div>
+  );
+}
+
+/** Phones: the screen's one primary action, fixed at the bottom within thumb reach (44px+). Hidden from sm up. */
+export function BottomAction({ href, label }: { href: string; label: string }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-surface px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden print:hidden">
+      <Link href={href} className="btn-primary w-full">{label}</Link>
     </div>
   );
 }

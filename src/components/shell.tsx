@@ -238,7 +238,6 @@ export function Shell(props: ShellProps) {
     return () => document.removeEventListener("keydown", esc);
   }, [drawer]);
   const division = DIVISIONS.find((d) => d.key === divisionOf(path)) ?? { key: "account" as const, label: "My account", href: "/account", icon: UserRound };
-  const section = sectionsFor(division.key, props).find((s) => isActive(path, s));
 
   return (
     <div className="min-h-screen lg:pl-[232px]">
@@ -254,9 +253,9 @@ export function Shell(props: ShellProps) {
         <button type="button" className="btn-ghost w-11 px-0" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}>
           <Menu size={20} strokeWidth={1.5} />
         </button>
-        <span className="truncate text-[15px] font-semibold">{section?.label ?? division.label}</span>
+        <Link href="/" aria-label="Luxel home"><Logo height={34} /></Link>
         <span className="flex-1" />
-        <Link href="/" aria-label="Luxel home" className="pr-2"><Logo height={34} /></Link>
+        <span className="truncate pr-2 text-[13px] text-muted">{division.label}</span>
       </header>
 
       {/* drawer */}

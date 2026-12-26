@@ -60,7 +60,7 @@ export function StatusCell({ leadId, recordId, status: initial, readOnly, canUnd
         value={pendingTo ?? status}
         disabled={saving}
         onChange={(e) => onPick(e.target.value as Status)}
-        className={`h-8 cursor-pointer appearance-none rounded-[var(--radius-control)] border pr-5 pl-1 text-[13px] hover:border-rule-strong focus:border-accent focus:outline-none max-sm:h-11 ${TONE[pendingTo ?? status]} ${saving ? "opacity-60" : ""}`}
+        className={`h-8 w-[136px] cursor-pointer appearance-none rounded-[var(--radius-control)] border pr-5 pl-1 text-[13px] hover:border-rule-strong focus:border-accent focus:outline-none max-sm:h-11 ${TONE[pendingTo ?? status]} ${saving ? "opacity-60" : ""}`}
         style={{ backgroundImage: "linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%)", backgroundPosition: "calc(100% - 10px) 55%, calc(100% - 6px) 55%", backgroundSize: "4px 4px", backgroundRepeat: "no-repeat" }}
         title="Change status"
       >

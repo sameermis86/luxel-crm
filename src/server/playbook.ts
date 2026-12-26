@@ -151,6 +151,29 @@ export async function dateCheck(tx: Tx, date: string, excludeLeadId: string | nu
   return { date, sameDay, weekend, max: maxPerDay, busy: booked >= maxPerDay };
 }
 
+/** How full each date is, for many dates at once (same rules as dateCheck: the ops board and won leads are booked,
+ *  open quotes are quotes). Read-only, for the leads list's date column. */
+export async function dateLoads(tx: Tx, dates: string[], maxPerDay: number): Promise<Record<string, { booked: number; quotes: number; busy: boolean }>> {
+  const uniq = [...new Set(dates.filter(Boolean))];
+  if (!uniq.length) return {};
+  const list = sql.join(uniq.map((d) => sql`${d}::date`), sql`, `);
+  const ops = await tx
+    .select({ day: opsEvents.eventDate, leadId: opsEvents.leadId })
+    .from(opsEvents)
+    .where(sql`${opsEvents.eventDate} in (${list}) and ${opsEvents.goneAt} is null`);
+  const onBoard = new Set(ops.map((o) => o.leadId).filter(Boolean));
+  const ls = await tx
+    .select({ id: leads.id, day: leads.eventDate, status: leads.status })
+    .from(leads)
+    .where(sql`${leads.eventDate} in (${list}) and ${leads.duplicateOfId} is null and ${leads.archivedAt} is null and (${leads.status} = 'won' or ${leads.status} = 'proposal_sent' or ${leads.goodshuffleStatus} = 'quote_sent')`);
+  const out: Record<string, { booked: number; quotes: number; busy: boolean }> = {};
+  for (const d of uniq) out[d] = { booked: 0, quotes: 0, busy: false };
+  for (const o of ops) if (out[o.day]) out[o.day].booked++;
+  for (const l of ls) if (l.day && out[l.day] && !onBoard.has(l.id)) l.status === "won" ? out[l.day].booked++ : out[l.day].quotes++;
+  for (const d of uniq) out[d].busy = out[d].booked >= maxPerDay;
+  return out;
+}
+
 /* ----------------------------- client care (reviews, anniversaries) ----------------------------- */
 
 /** Booked clients due a thank-you/review ask or an anniversary note (each opens a drafted message). */

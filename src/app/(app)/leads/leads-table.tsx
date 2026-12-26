@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { Fragment, useActionState, useState } from "react";
 import type { Status, EventType, Source, LostReason } from "@/db/schema";
 import { STATUSES, LOST_REASONS } from "@/db/schema";
 import { STATUS_LABELS, LOST_REASON_LABELS } from "@/lib/status";
-import { fmtDate, fmtRelative, titleCase } from "@/lib/format";
+import { fmtRelative, titleCase } from "@/lib/format";
+import { StatusMark } from "@/components/badges";
 import { bulkAction, type ActionResult } from "./actions";
 import { StatusCell } from "./status-cell";
 
@@ -15,6 +16,7 @@ export interface Row {
   firstName: string | null;
   lastName: string | null;
   partnerName: string | null;
+  phone?: string | null;
   eventType: EventType;
   eventDate: string | null;
   venueName?: string | null;
@@ -24,21 +26,79 @@ export interface Row {
   ownerName: string | null;
   nextFollowUpAt: string | null;
   nextConsultAt?: string | null;
+  lastContactedAt?: string | null;
   createdAt: string;
   returningInquiry: boolean;
   duplicateOfId?: string | null;
+  quoteValue?: number | null;
+  estimateTotal?: number | null;
+  budgetMin?: number | null;
+  budgetMax?: number | null;
 }
 
+/** How full a date is: booked events (ops board + won) and open quotes on it. */
+export type DateLoad = Record<string, { booked: number; quotes: number; busy: boolean }>;
+
 const COLS: { key: string; label: string; sort?: string; cls?: string }[] = [
-  { key: "name", label: "Name", sort: "name" },
-  { key: "event_date", label: "Event", sort: "event_date" },
-  { key: "venue", label: "Venue", sort: "venue" },
-  // source is on the lead page and in the filters; the column only shows on very wide screens
-  { key: "source", label: "Source", sort: "source", cls: "hidden 2xl:table-cell" },
-  { key: "status", label: "Status", sort: "status" },
-  { key: "owner", label: "Owner" },
+  { key: "event_date", label: "Event date", sort: "event_date" },
+  { key: "name", label: "Client", sort: "name" },
+  { key: "venue", label: "Venue", sort: "venue", cls: "max-lg:hidden" },
+  { key: "value", label: "Value", cls: "text-right" },
+  { key: "status", label: "Stage", sort: "status" },
   { key: "next_follow_up", label: "Next step", sort: "next_follow_up" },
+  { key: "last", label: "Last contact", cls: "text-right max-xl:hidden" },
+  { key: "owner", label: "Owner", cls: "max-xl:hidden" },
 ];
+
+const CLOSED: Status[] = ["won", "lost", "unqualified", "not_reachable"];
+const TZ = "America/Toronto";
+const name = (r: Row) => [r.firstName, r.lastName].filter(Boolean).join(" ") || "No name given";
+const cad = (n: number) => n >= 10_000 ? `$${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : `$${n.toLocaleString("en-CA", { maximumFractionDigits: 0 })}`;
+const money = (n: number) => n.toLocaleString("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
+
+/** Quote if sent, else the website estimate, else the budget range they gave. Missing is said plainly. */
+export function leadValue(r: Row): { text: string; kind: "quote" | "estimate" | "budget" | "none" } {
+  if (r.quoteValue) return { text: money(r.quoteValue), kind: "quote" };
+  if (r.estimateTotal) return { text: money(r.estimateTotal), kind: "estimate" };
+  if (r.budgetMin || r.budgetMax) return { text: r.budgetMin && r.budgetMax ? `${cad(r.budgetMin)}–${cad(r.budgetMax)}` : cad((r.budgetMin ?? r.budgetMax)!), kind: "budget" };
+  return { text: "No budget", kind: "none" };
+}
+
+function daysSince(iso: string | null | undefined, now: Date) {
+  if (!iso) return null;
+  return Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000));
+}
+
+function nextStepText(r: Row, now: Date): { text: string; overdue: boolean } {
+  if (r.nextConsultAt) return { text: `Consult ${new Date(r.nextConsultAt).toLocaleString("en-CA", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`, overdue: false };
+  if (!r.nextFollowUpAt) return { text: CLOSED.includes(r.status) ? "—" : "No next step set", overdue: false };
+  const overdue = new Date(r.nextFollowUpAt) < now && !CLOSED.includes(r.status);
+  return { text: overdue ? `Overdue ${fmtRelative(r.nextFollowUpAt, now).replace(/ ago$/, "")}` : `Follow up ${fmtRelative(r.nextFollowUpAt, now)}`, overdue };
+}
+
+const parts = (d: string) => {
+  const dt = new Date(d + "T12:00:00Z");
+  return {
+    wd: dt.toLocaleDateString("en-CA", { weekday: "short", timeZone: "UTC" }),
+    day: dt.toLocaleDateString("en-CA", { day: "numeric", timeZone: "UTC" }),
+    mon: dt.toLocaleDateString("en-CA", { month: "short", timeZone: "UTC" }),
+    year: dt.getUTCFullYear(),
+    month: dt.toLocaleDateString("en-CA", { month: "long", year: "numeric", timeZone: "UTC" }),
+  };
+};
+
+function LoadLine({ load, self }: { load?: DateLoad[string]; self: Status }) {
+  if (!load) return null;
+  // don't count this lead against itself
+  const booked = load.booked - (self === "won" ? 1 : 0);
+  const quotes = load.quotes - (self === "proposal_sent" ? 1 : 0);
+  if (booked <= 0 && quotes <= 0) return null;
+  return (
+    <span className={`block text-xs ${load.busy ? "font-semibold text-ink" : "text-muted"}`}>
+      {load.busy ? "Date full · " : ""}{[booked > 0 && `${booked} booked`, quotes > 0 && `${quotes} quoted`].filter(Boolean).join(", ")}
+    </span>
+  );
+}
 
 export function LeadsTable(props: {
   rows: Row[];
@@ -51,11 +111,15 @@ export function LeadsTable(props: {
   canUndoWin?: boolean;
   total: number;
   nowIso: string;
+  dateLoad?: DateLoad;
+  emptyHref?: string;
 }) {
   const { rows, sort, dir, query } = props;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [allMatching, setAllMatching] = useState(false);
   const now = new Date(props.nowIso);
+  const load = props.dateLoad ?? {};
+  const byDate = sort === "event_date";
   const sortHref = (key: string) => {
     const s = new URLSearchParams(query);
     s.set("sort", key);
@@ -71,9 +135,16 @@ export function LeadsTable(props: {
     });
   };
   const allOnPage = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  const cols = COLS.length + (props.canBulk ? 1 : 0);
+  const empty = (
+    <div className="py-16 text-center">
+      <p className="font-semibold">No leads match these filters.</p>
+      <p className="mt-1 text-[13px] text-muted">Search by name, email, phone or LX number, or <Link href={props.emptyHref ?? "/leads"} className="text-accent underline underline-offset-2">clear the filters</Link>.</p>
+    </div>
+  );
 
   return (
-    <div className="space-y-2">
+    <div>
       {props.canBulk && (selected.size > 0 || allMatching) && (
         <BulkBar
           ids={[...selected]}
@@ -89,113 +160,129 @@ export function LeadsTable(props: {
           }}
         />
       )}
-      {/* phones: a stacked list (the table needs ~1000px) */}
-      <ul className="card divide-y divide-edge md:hidden">
-        {rows.length === 0 && <li className="px-4 py-12 text-center text-sm text-muted">No leads match these filters.</li>}
-        {rows.map((r) => {
-          const overdue = r.nextFollowUpAt && new Date(r.nextFollowUpAt) < now && !["won", "lost", "unqualified", "not_reachable"].includes(r.status);
+
+      {/* phones: one row per lead, date first; tap the row to open, call from the row */}
+      <ul className="-mx-4 border-t border-rule md:hidden">
+        {rows.length === 0 && <li>{empty}</li>}
+        {rows.map((r, i) => {
+          const p = r.eventDate ? parts(r.eventDate) : null;
+          const prev = rows[i - 1]?.eventDate;
+          const newMonth = byDate && p && (!prev || parts(prev).month !== p.month);
+          const step = nextStepText(r, now);
+          const v = leadValue(r);
           return (
-            <li key={r.id} className="px-4 py-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <Link href={`/leads/${r.id}`} className="min-w-0">
-                  <span className="block truncate font-medium">{[r.firstName, r.lastName].filter(Boolean).join(" ") || "(no name)"}{r.partnerName && <span className="font-normal text-muted"> &amp; {r.partnerName}</span>}</span>
-                  <span className="mt-0.5 block truncate text-xs text-muted">
-                    <span className="font-mono">{r.recordId}</span> · {titleCase(r.eventType)} · {fmtDate(r.eventDate)}
+            <li key={r.id}>
+              {newMonth && <p className="border-b border-rule bg-surface-2 px-4 py-1.5 text-xs font-semibold text-muted">{p!.month}</p>}
+              <div className="flex items-stretch border-b border-rule">
+                <Link href={`/leads/${r.id}`} className="flex min-w-0 flex-1 gap-3 py-3 pl-4 pr-2 active:bg-surface-2">
+                  <span className="w-11 shrink-0 text-center leading-tight tabular">
+                    {p ? (
+                      <>
+                        <span className="block text-xs text-muted">{p.wd}</span>
+                        <span className="block text-[20px] font-semibold">{p.day}</span>
+                        <span className="block text-xs text-muted">{p.mon}</span>
+                      </>
+                    ) : <span className="block pt-2 text-xs text-muted">No date</span>}
                   </span>
-                  {(r.venueName || r.venueCity) && <span className="mt-0.5 block truncate text-xs text-muted">{[r.venueName, r.venueCity].filter(Boolean).join(", ")}</span>}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-semibold">{name(r)}</span>
+                      <span className={`shrink-0 text-[13px] tabular ${v.kind === "none" ? "text-muted" : ""}`}>{v.kind === "none" ? "—" : v.text}</span>
+                    </span>
+                    <span className="block truncate text-[13px] text-muted">{[r.venueName ?? "Venue not set", r.venueCity].filter(Boolean).join(", ")}</span>
+                    <span className="mt-1 flex items-center gap-1.5 text-[13px]">
+                      <StatusMark status={r.status} /><span className="text-muted">{STATUS_LABELS[r.status]}</span>
+                      {step.text !== "—" && <><span className="text-muted">·</span>
+                      <span className={`truncate ${step.overdue ? "font-semibold text-warn" : "text-muted"}`}>{step.text}</span></>}
+                    </span>
+                    {p && <LoadLine load={load[r.eventDate!]} self={r.status} />}
+                  </span>
                 </Link>
-                <StatusCell leadId={r.id} recordId={r.recordId} status={r.status} readOnly={!!r.duplicateOfId} canUndoWin={props.canUndoWin} />
-              </div>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                <span>{r.ownerName ?? "Unassigned"}</span>
-                <span className={overdue ? "font-medium text-bloom-strong" : ""}>Follow-up {r.nextFollowUpAt ? fmtRelative(r.nextFollowUpAt, now) : "none"}</span>
-                {r.nextConsultAt && <span className="text-stem-strong">Consult {new Date(r.nextConsultAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric" })}</span>}
+                {!r.phone && <span className="w-14 shrink-0 border-l border-rule" aria-hidden />}
+                {r.phone && (
+                  <a href={`tel:${r.phone}`} className="flex w-14 shrink-0 items-center justify-center border-l border-rule text-[13px] font-semibold text-accent active:bg-surface-2" aria-label={`Call ${name(r)}`}>Call</a>
+                )}
               </div>
             </li>
           );
         })}
       </ul>
 
-      <div className="card hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[760px] border-collapse">
-          <thead className="sticky top-0 z-10 border-b border-edge bg-card-2">
-            <tr>
+      {/* desktop: the order book. Event date carries the most weight. */}
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full border-collapse">
+          <thead className="sticky top-0 z-10 bg-surface">
+            <tr className="border-y border-rule">
               {props.canBulk && (
-                <th className="th w-8">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all on this page"
-                    checked={allOnPage}
-                    onChange={() => setSelected(allOnPage ? new Set() : new Set(rows.map((r) => r.id)))}
-                  />
+                <th className="th w-8 pr-0">
+                  <input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={() => setSelected(allOnPage ? new Set() : new Set(rows.map((r) => r.id)))} />
                 </th>
               )}
               {COLS.map((c) => (
                 <th key={c.key} className={`th ${c.cls ?? ""}`} aria-sort={c.sort && sort === c.sort ? (dir === "asc" ? "ascending" : "descending") : undefined}>
                   {c.sort ? (
-                    <Link href={sortHref(c.sort)} className="hover:text-ink">
-                      {c.label}
-                      {sort === c.sort ? (dir === "asc" ? " ↑" : " ↓") : ""}
+                    <Link href={sortHref(c.sort)} className={`inline-flex items-center gap-1 hover:text-ink ${sort === c.sort ? "text-ink" : ""}`}>
+                      {c.label}<span aria-hidden className="w-2 text-accent">{sort === c.sort ? (dir === "asc" ? "↑" : "↓") : ""}</span>
                     </Link>
-                  ) : (
-                    c.label
-                  )}
+                  ) : c.label}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-edge">
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={COLS.length + 1} className="td py-16 text-center text-muted">
-                  No leads match these filters. Try clearing one, or search by name.
-                </td>
-              </tr>
-            )}
-            {rows.map((r) => {
-              const overdue = r.nextFollowUpAt && new Date(r.nextFollowUpAt) < now && !["won", "lost", "unqualified", "not_reachable"].includes(r.status);
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={cols}>{empty}</td></tr>}
+            {rows.map((r, i) => {
+              const p = r.eventDate ? parts(r.eventDate) : null;
+              const prevDate = rows[i - 1]?.eventDate;
+              const newMonth = byDate && p && (!prevDate || parts(prevDate).month !== p.month);
+              const sameDayAsPrev = byDate && !!r.eventDate && prevDate === r.eventDate;
+              const step = nextStepText(r, now);
+              const v = leadValue(r);
+              const since = daysSince(r.lastContactedAt, now);
+              const sel = allMatching || selected.has(r.id);
               return (
-                <tr key={r.id} className="transition-colors duration-100 hover:bg-card-2">
-                  {props.canBulk && (
-                    <td className="td">
-                      <input type="checkbox" aria-label={`Select ${r.recordId}`} checked={allMatching || selected.has(r.id)} onChange={() => toggle(r.id)} />
-                    </td>
+                <Fragment key={r.id}>
+                  {newMonth && (
+                    <tr><td colSpan={cols} className="border-b border-rule bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted">{p!.month}</td></tr>
                   )}
-                  <td className="td min-w-[180px]">
-                    <Link href={`/leads/${r.id}`} className="block font-medium whitespace-nowrap transition-colors hover:text-bloom-strong">
-                      {[r.firstName, r.lastName].filter(Boolean).join(" ") || "(no name)"}
-                    </Link>
-                    <span className="block text-xs whitespace-nowrap text-muted">
-                      <span className="font-mono">{r.recordId}</span>{r.partnerName && <> · &amp; {r.partnerName}</>}
-                    </span>
-                  </td>
-                  <td className="td whitespace-nowrap">
-                    {fmtDate(r.eventDate)}
-                    <div className="text-xs text-muted">{titleCase(r.eventType)}</div>
-                  </td>
-                  <td className="td max-w-[200px]">
-                    {r.venueName || r.venueCity ? (
-                      <>
-                        <span className="block truncate" title={r.venueName ?? undefined}>{r.venueName ?? <span className="text-muted">Venue TBD</span>}</span>
-                        {r.venueCity && <span className="block truncate text-xs text-muted">{r.venueCity}</span>}
-                      </>
-                    ) : <span className="text-muted">—</span>}
-                  </td>
-                  <td className="td hidden whitespace-nowrap 2xl:table-cell">{titleCase(r.source)}</td>
-                  <td className="td"><StatusCell leadId={r.id} recordId={r.recordId} status={r.status} readOnly={!!r.duplicateOfId} canUndoWin={props.canUndoWin} /></td>
-                  <td className="td whitespace-nowrap">{r.ownerName?.split(" ")[0] ?? <span className="text-muted">Unassigned</span>}</td>
-                  <td className="td whitespace-nowrap tabular">
-                    {r.nextConsultAt ? (
-                      <span className="chip border-stem/25 bg-stem-soft text-stem-strong" title="Consultation booked in Setmore">
-                        Consult {new Date(r.nextConsultAt).toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                      </span>
-                    ) : r.nextFollowUpAt ? (
-                      <span className={overdue ? "font-medium text-bloom" : ""} title={overdue ? "Follow-up overdue" : "Next follow-up"}>
-                        {overdue ? "Overdue · " : "Follow up "}{fmtRelative(r.nextFollowUpAt, now)}
-                      </span>
-                    ) : <span className="text-muted">No next step</span>}
-                  </td>
-                </tr>
+                  <tr className={`border-b border-rule align-top ${sel ? "bg-accent-soft" : "hover:bg-surface-2"}`}>
+                    {props.canBulk && (
+                      <td className="td pr-0">
+                        <input type="checkbox" aria-label={`Select ${r.recordId}`} checked={sel} onChange={() => toggle(r.id)} />
+                      </td>
+                    )}
+                    <td className="td w-[150px] whitespace-nowrap tabular">
+                      {p ? (
+                        <>
+                          <span className={`text-[15px] font-semibold ${sameDayAsPrev ? "text-muted" : ""}`}>
+                            <span className="inline-block w-9 font-normal text-muted">{p.wd}</span>{p.mon} {p.day}
+                          </span>
+                          {p.year !== now.getFullYear() && !byDate && <span className="ml-1 text-xs text-muted">{p.year}</span>}
+                          <LoadLine load={load[r.eventDate!]} self={r.status} />
+                        </>
+                      ) : <span className="text-muted">No date yet</span>}
+                    </td>
+                    <td className="td min-w-[170px]">
+                      <Link href={`/leads/${r.id}`} className="font-semibold hover:text-accent hover:underline">{name(r)}</Link>
+                      {r.partnerName && <span className="text-muted"> &amp; {r.partnerName}</span>}
+                      <span className="block text-xs text-muted">{titleCase(r.eventType)} · <span className="font-mono">{r.recordId}</span></span>
+                    </td>
+                    <td className="td max-w-[220px] max-lg:hidden">
+                      {r.venueName ? <span className="block truncate" title={r.venueName}>{r.venueName}</span> : <span className="text-muted">Not set</span>}
+                      {r.venueCity && <span className="block truncate text-xs text-muted">{r.venueCity}</span>}
+                    </td>
+                    <td className="td text-right whitespace-nowrap tabular">
+                      <span className={v.kind === "none" ? "text-muted" : v.kind === "quote" ? "font-semibold" : ""}>{v.text}</span>
+                      {v.kind !== "none" && <span className="block text-xs text-muted">{v.kind}</span>}
+                    </td>
+                    <td className="td"><StatusCell leadId={r.id} recordId={r.recordId} status={r.status} readOnly={!!r.duplicateOfId} canUndoWin={props.canUndoWin} /></td>
+                    <td className={`td whitespace-nowrap tabular ${step.overdue ? "font-semibold text-warn" : step.text === "No next step set" || step.text === "—" ? "text-muted" : ""}`}>{step.text}</td>
+                    <td className="td text-right whitespace-nowrap tabular max-xl:hidden">
+                      {since == null ? <span className="text-muted">Never</span> : since === 0 ? "Today" : <>{since}<span className="text-muted"> d</span></>}
+                    </td>
+                    <td className="td whitespace-nowrap max-xl:hidden">{r.ownerName?.split(" ")[0] ?? <span className="text-muted">Nobody</span>}</td>
+                  </tr>
+                </Fragment>
               );
             })}
           </tbody>
@@ -224,17 +311,17 @@ function BulkBar(props: {
   }, null);
   const count = props.allMatching ? props.total : props.ids.length;
   return (
-    <form action={action} className="sticky top-16 z-20 flex flex-wrap items-end gap-3 rounded-xl border border-ink bg-ink p-3 text-sm text-white shadow-lg lg:top-4 [&_.label]:text-white/70 [&_.input]:text-ink">
+    <form action={action} className="panel sticky top-16 z-20 mb-3 flex flex-wrap items-end gap-3 p-3 text-sm lg:top-4">
       {props.allMatching ? (
         <input type="hidden" name="scope" value="filter" />
       ) : (
         props.ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)
       )}
       <input type="hidden" name="query" value={props.query} />
-      <div className="font-medium">
+      <div className="font-semibold">
         {count} selected
         {!props.allMatching && props.ids.length === props.pageCount && props.total > props.pageCount && (
-          <button type="button" className="ml-2 text-white/80 underline underline-offset-2 hover:text-white" onClick={props.onSelectAllMatching}>
+          <button type="button" className="ml-2 font-normal text-accent underline underline-offset-2" onClick={props.onSelectAllMatching}>
             Select all {props.total} matching
           </button>
         )}
@@ -292,9 +379,9 @@ function BulkBar(props: {
           </div>
         </>
       )}
-      <button className="btn border-white bg-white text-ink hover:bg-paper" disabled={pending}>{pending ? "Working…" : "Apply"}</button>
-      <button type="button" className="btn-ghost text-white hover:bg-white/10" onClick={props.onDone}>Cancel</button>
-      {state && <span className={state.ok ? "text-stem" : "text-bloom"}>{state.ok ? state.message : state.error}</span>}
+      <button className="btn-primary" disabled={pending}>{pending ? "Working…" : "Apply"}</button>
+      <button type="button" className="btn-ghost" onClick={props.onDone}>Cancel</button>
+      {state && <span role="status" className={state.ok ? "text-ink" : "font-semibold text-accent"}>{state.ok ? state.message : state.error}</span>}
     </form>
   );
 }

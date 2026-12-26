@@ -11,7 +11,9 @@ import { LeadsTable } from "./leads-table";
 import { FiltersToggle } from "./filters-toggle";
 import { nextActions, parseDashFilter } from "@/lib/metrics";
 import { PageHeader } from "@/components/page-header";
-import { Download, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Search } from "lucide-react";
+import { BottomAction } from "@/components/page-header";
+import { dateLoads } from "@/server/playbook";
 import { ConsultationsPanel, type ConsultPanelData } from "./consultations";
 import { countLeads } from "@/server/leads/queries";
 import { getSetmoreState, listAppointments, planConsultStatuses, setmoreConfigured } from "@/server/integrations/setmore";
@@ -75,9 +77,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         key: a.key, label: FOCUS_LABEL[a.key] ?? a.title, tone: a.tone, href: leadsHref(a.filter, a.sort), query: filterToParams(a.filter).toString(), count: await countLeads(tx, a.filter, p.wc),
       })),
     )).filter((f) => f.count > 0);
-    return { rows, total, users, views, consult, focus };
+    const dateLoad = await dateLoads(tx, rows.map((r) => r.eventDate).filter((d): d is string => !!d), p.settings.playbook.maxEventsPerDay);
+    return { rows, total, users, views, consult, focus, dateLoad };
   }, "sales:view");
-  const { rows, total, users, views, consult, page, focus } = data;
+  const { rows, total, users, views, consult, page, focus, dateLoad } = data;
   const query = filterToParams(filter).toString();
   const pages = Math.max(1, Math.ceil(total / params.per));
   const single = (v: string[] | undefined) => (v?.length === 1 ? v[0] : "");
@@ -91,28 +94,28 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
   };
   const summary = describeFilter(filter);
 
+  const activeFilters = Object.keys(filter).filter((k) => filter[k as keyof LeadFilter] !== undefined).length;
   return (
-    <div className="space-y-5">
+    <div>
       <PageHeader
-        eyebrow="Sales & CRM"
         title="Leads"
         description={
           <>
-            <span className="tabular font-medium text-ink" data-testid="lead-count">{total.toLocaleString()}</span> lead{total === 1 ? "" : "s"}
-            {summary.length ? <> · {summary.join(" · ")}</> : " in the book"}
+            <span className="tabular font-semibold text-ink" data-testid="lead-count">{total.toLocaleString()}</span> lead{total === 1 ? "" : "s"}
+            {summary.length ? <> · {summary.join(" · ")}</> : null}
           </>
         }
         actions={
           <>
-            <a className="btn" href={`/api/leads/export?${query}`}><Download size={15} strokeWidth={1.75} /> Export CSV</a>
-            <Link className="btn-bloom" href="/leads/new"><Plus size={16} strokeWidth={2} /> New lead</Link>
+            <a className="btn-ghost" href={`/api/leads/export?${query}`}>Export CSV</a>
+            <Link className="btn-primary max-sm:hidden" href="/leads/new">New lead</Link>
           </>
         }
       />
 
+      {/* today's work, as sentences that are also filters (same lists and counts as Home) */}
       {focus.length > 0 && (
-        <nav aria-label="Focus" className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
-          <span className="eyebrow mr-1 shrink-0">Focus</span>
+        <nav aria-label="Today's work" className="-mx-4 mb-4 flex gap-x-5 overflow-x-auto px-4 text-[13px] md:mx-0 md:flex-wrap md:px-0">
           {focus.map((f) => {
             const on = f.query === query;
             return (
@@ -120,33 +123,18 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
                 key={f.key}
                 href={on ? "/leads" : f.href}
                 aria-current={on ? "page" : undefined}
-                className={`chip h-8 shrink-0 gap-1.5 px-3 text-sm shadow-xs transition-colors ${on ? "border-ink bg-ink text-paper" : "border-edge bg-card hover:border-edge-strong"}`}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 md:min-h-9 ${on ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
               >
-                <span className={`size-1.5 rounded-full ${f.tone === "urgent" ? "bg-bloom" : f.tone === "quiet" ? "bg-muted" : "bg-amber"}`} aria-hidden />
-                {f.label}
-                <span className={`tabular ${on ? "text-paper/80" : "text-muted"}`}>{f.count}</span>
+                <span className={`font-semibold tabular ${f.key === "overdue" ? "text-warn" : "text-ink"}`}>{f.count}</span>
+                {FOCUS_LABEL[f.key] ?? f.label}
               </Link>
             );
           })}
         </nav>
       )}
 
-      <ConsultationsPanel data={consult} />
-
-      {views.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="eyebrow mr-1">Saved views</span>
-          {views.map((v) => (
-            <span key={v.id} className="chip h-7 border-edge bg-card px-3 shadow-xs">
-              <Link href={`/leads?${v.query}`} className="hover:underline">{v.name}</Link>
-              <DeleteViewButton id={v.id} />
-            </span>
-          ))}
-        </div>
-      )}
-
-      <FiltersToggle active={Object.keys(filter).filter((k) => filter[k as keyof LeadFilter] !== undefined).length}>
-      <form method="get" action="/leads" className="card flex flex-wrap items-center gap-2 p-2.5">
+      <FiltersToggle active={activeFilters}>
+      <form method="get" action="/leads" className="mb-3 flex flex-wrap items-center gap-2">
         {FILTER_KEYS.filter((k) => !FORM_KEYS.has(k)).map((k) => {
           const v = filter[k as keyof LeadFilter];
           if (v === undefined) return null;
@@ -154,42 +142,52 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         })}
         <label className="relative min-w-[220px] flex-[2_1_260px]">
           <span className="sr-only">Search</span>
-          <Search size={16} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
-          <input id="q" name="q" defaultValue={filter.q ?? ""} placeholder="Search name, email, phone or LX-…" className="input pl-9" />
+          <Search size={15} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint" aria-hidden />
+          <input id="q" name="q" defaultValue={filter.q ?? ""} placeholder="Name, email, phone or LX-…" className="input pl-8" />
         </label>
-        <Select name="status" label="Status" value={single(filter.status)} multi={multi(filter.status)} options={STATUSES.map((s) => [s, STATUS_LABELS[s]])} />
+        <Select name="status" label="Stage" value={single(filter.status)} multi={multi(filter.status)} options={STATUSES.map((s) => [s, STATUS_LABELS[s]])} />
         <Select name="owner" label="Owner" value={single(filter.owner)} multi={multi(filter.owner)} options={[["me", "Me"], ["unassigned", "Unassigned"], ...users.map((u) => [u.id, u.name] as [string, string])]} />
         <Select name="source" label="Source" value={single(filter.source)} multi={multi(filter.source)} options={SOURCES.map((s) => [s, titleCase(s)])} />
-        <Select name="event_type" label="Event type" value={single(filter.event_type)} multi={multi(filter.event_type)} options={EVENT_TYPES.map((s) => [s, titleCase(s)])} />
-        <details className="group relative" open={!!(filter.created_from || filter.created_to || filter.awaiting) || undefined}>
-          <summary className="btn cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-            <SlidersHorizontal size={15} strokeWidth={1.75} /> More
-          </summary>
-          <div className="absolute right-0 z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border border-edge bg-card p-4 shadow-lg">
+        <Select name="event_type" label="Event" value={single(filter.event_type)} multi={multi(filter.event_type)} options={EVENT_TYPES.map((s) => [s, titleCase(s)])} />
+        <details className="relative" open={!!(filter.created_from || filter.created_to || filter.awaiting) || undefined}>
+          <summary className="btn-ghost cursor-pointer list-none [&::-webkit-details-marker]:hidden">More filters</summary>
+          <div className="panel absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] space-y-3 p-4">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="label" htmlFor="created_from">Created from</label>
+                <label className="label" htmlFor="created_from">Inquired from</label>
                 <input id="created_from" type="date" name="created_from" defaultValue={filter.created_from ?? ""} className="input" />
               </div>
               <div>
-                <label className="label" htmlFor="created_to">Created to</label>
+                <label className="label" htmlFor="created_to">Inquired to</label>
                 <input id="created_to" type="date" name="created_to" defaultValue={filter.created_to ?? ""} className="input" />
               </div>
             </div>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" name="awaiting" value="1" defaultChecked={!!filter.awaiting} /> Only leads awaiting follow-up
             </label>
           </div>
         </details>
-        <div className="ml-auto flex items-center gap-1.5">
-          <Link href="/leads" className="btn-ghost">Clear</Link>
-          <button className="btn-primary">Apply</button>
+        <div className="ml-auto flex items-center gap-1">
+          {activeFilters > 0 && <Link href="/leads" className="btn-ghost">Clear</Link>}
+          <button className="btn">Apply</button>
         </div>
       </form>
       </FiltersToggle>
 
+      {views.length > 0 && (
+        <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+          <span className="text-muted">Saved views:</span>
+          {views.map((v) => (
+            <span key={v.id} className="inline-flex items-center gap-1.5">
+              <Link href={`/leads?${v.query}`} className={`underline-offset-2 hover:underline ${v.query === query ? "font-semibold text-accent" : ""}`}>{v.name}</Link>
+              <DeleteViewButton id={v.id} />
+            </span>
+          ))}
+        </p>
+      )}
+
       <LeadsTable
-        rows={rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), nextFollowUpAt: r.nextFollowUpAt?.toISOString() ?? null, nextConsultAt: r.nextConsultAt ? new Date(r.nextConsultAt).toISOString() : null }))}
+        rows={rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), nextFollowUpAt: r.nextFollowUpAt?.toISOString() ?? null, lastContactedAt: r.lastContactedAt?.toISOString() ?? null, nextConsultAt: r.nextConsultAt ? new Date(r.nextConsultAt).toISOString() : null }))}
         sort={params.sort}
         dir={params.dir}
         query={query}
@@ -198,16 +196,21 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         canUndoWin={can(page.session, "settings:manage")}
         total={total}
         nowIso={page.now.toISOString()}
+        dateLoad={dateLoad}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <SaveViewForm query={query} />
-        <div className="flex items-center gap-2">
-          <span className="text-muted">Page {params.page} of {pages}</span>
-          {params.page > 1 && <Link className="btn" href={linkWith({ page: String(params.page - 1) })}>← Prev</Link>}
-          {params.page < pages && <Link className="btn" href={linkWith({ page: String(params.page + 1) })}>Next →</Link>}
+        <div className="flex items-center gap-1">
+          <span className="mr-2 text-muted tabular">Page {params.page} of {pages}</span>
+          {params.page > 1 && <Link className="btn-ghost" href={linkWith({ page: String(params.page - 1) })}>Previous</Link>}
+          {params.page < pages && <Link className="btn" href={linkWith({ page: String(params.page + 1) })}>Next</Link>}
         </div>
       </div>
+
+      <div className="mt-10"><ConsultationsPanel data={consult} /></div>
+
+      <BottomAction href="/leads/new" label="New lead" />
     </div>
   );
 }
@@ -218,15 +221,15 @@ function Select({ name, label, value, multi, options }: { name: string; label: s
     return (
       <span className="flex-[1_1_128px]">
         <input type="hidden" name={name} value={multi.join(",")} />
-        <span className="input flex items-center truncate bg-card-2 text-muted" title={multi.join(", ")}>{label}: {multi.length} selected</span>
+        <span className="input flex items-center truncate border-accent text-ink" title={multi.join(", ")}>{label}: {multi.length} selected</span>
       </span>
     );
   }
   return (
     <label className="flex-[1_1_128px]">
       <span className="sr-only">{label}</span>
-      <select id={name} name={name} defaultValue={value} className={`input ${value ? "border-ink/30 text-ink" : "text-muted"}`}>
-        <option value="">{label}: any</option>
+      <select id={name} name={name} defaultValue={value} className={`input ${value ? "border-accent font-semibold text-ink" : "text-muted"}`}>
+        <option value="">{label}: all</option>
         {options.map(([v, l]) => (
           <option key={v} value={v}>{l}</option>
         ))}
@@ -237,10 +240,10 @@ function Select({ name, label, value, multi, options }: { name: string; label: s
 
 /** Short chip labels for the next-best-action lists. */
 const FOCUS_LABEL: Record<string, string> = {
-  reply_new: "Needs reply",
-  overdue: "Overdue",
-  due_today: "Due today",
-  chase_quotes: "Quotes to chase",
-  no_next_step: "No next step",
-  stale_new: "Never answered",
+  reply_new: "to reply to",
+  overdue: "overdue follow-ups",
+  due_today: "due today",
+  chase_quotes: "quotes to chase",
+  no_next_step: "with no next step",
+  stale_new: "never answered",
 };
