@@ -56,9 +56,10 @@ function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSet
     ];
   if (division === "account") return [{ href: "/account", label: "My account & security", icon: UserRound }];
   return [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
+    { href: "/", label: "Today", icon: LayoutDashboard, exact: true },
     { href: "/leads", label: "Leads", icon: Users },
     { href: "/follow-ups", label: "My follow-ups", icon: CalendarCheck2 },
+    { href: "/pipeline", label: "Pipeline", icon: FileText },
     { href: "/quotes", label: "Quotes", icon: FileText },
     { href: "/venues", label: "Venues & partners", icon: MapPin },
     { href: "/insights", label: "Win/loss insights", icon: PieChart },
