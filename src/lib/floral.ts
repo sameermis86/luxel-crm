@@ -198,7 +198,7 @@ type ExistingLine = FloralLine & { source: string; sourceKey: string | null };
  * untouched lines gone from the invoice are removed (edited ones are flagged); old drafts made from Goodshuffle items are dropped.
  * Lines the team edited or added are never touched.
  */
-export function planInvoiceLines(pieces: InvoicePiece[], lines: ExistingLine[], recipes: Recipe[]) {
+export function planInvoiceLines(pieces: InvoicePiece[], lines: ExistingLine[], recipes: Recipe[], catalog: string[] = []) {
   const byKey = new Map(lines.filter((l) => l.sourceKey).map((l) => [l.sourceKey!, l]));
   const create: { sourceKey: string; name: string; area: string | null; quantity: number; recipeId: string | null; stems: Stems; instructions: string | null }[] = [];
   const update: { id: string; name: string; area: string | null; quantity: number; recipeId: string | null; stems: Stems; instructions: string | null; restore: boolean }[] = [];
@@ -208,7 +208,8 @@ export function planInvoiceLines(pieces: InvoicePiece[], lines: ExistingLine[], 
     seen.add(sourceKey);
     const r = pickRecipe(`${p.piece} ${p.text ?? ""}`, recipes);
     const quantity = r?.perFoot ? p.qty * (feetFrom(p.text ?? p.piece) ?? DEFAULT_RUNNER_FEET) : p.qty;
-    const row = { sourceKey, name: p.piece, area: p.section ?? null, quantity, recipeId: r?.id ?? null, stems: r?.stems ?? {}, instructions: p.instructions ?? null };
+    const described = stemsFromDescription(`${p.piece} ${p.instructions ?? ""}`, r?.stems ?? {}, catalog);
+    const row = { sourceKey, name: p.piece, area: p.section ?? null, quantity, recipeId: r?.id ?? null, stems: described.stems, instructions: p.instructions ?? null };
     const line = byKey.get(sourceKey);
     if (!line) create.push(row);
     else if (!line.edited && (line.quantity !== quantity || line.name !== row.name || line.recipeId !== row.recipeId || (line.removedAt != null) || !sameStems(line.stems, row.stems)))
@@ -219,4 +220,82 @@ export function planInvoiceLines(pieces: InvoicePiece[], lines: ExistingLine[], 
   const flagRemoved = gone.filter((l) => l.edited && !l.removedAt).map((l) => l.id);
   const dropLegacy = [...lines.filter((l) => l.source === "auto" && !l.edited), ...gone.filter((l) => !l.edited)].map((l) => l.id);
   return { create, update, flagRemoved, dropLegacy };
+}
+
+/* -------------------- flowers named in the invoice description -------------------- */
+
+const COLOURS: Record<string, string> = {
+  white: "White", ivory: "Ivory", cream: "Cream", blush: "Blush", pink: "Pink", "light pink": "Light pink", "hot pink": "Hot pink", "dusty pink": "Dusty pink",
+  red: "Red", burgundy: "Burgundy", burgandy: "Burgundy", burgundi: "Burgundy", wine: "Burgundy", maroon: "Burgundy", plum: "Plum", purple: "Purple", lavender: "Lavender",
+  lilac: "Lilac", mauve: "Mauve", blue: "Blue", "light blue": "Light blue", navy: "Navy", peach: "Peach", coral: "Coral", orange: "Orange", yellow: "Yellow",
+  champagne: "Champagne", nude: "Nude", green: "Green", "lime green": "Lime green", sage: "Sage", gold: "Gold",
+};
+const FLOWER_TYPES: [RegExp, string][] = [
+  [/spray roses?/, "spray rose"], [/garden roses?/, "garden rose"], [/roses?/, "rose"],
+  [/cal?la(?: lil(?:y|ies|lies))?|cal?las/, "calla lily"], [/hydrangeas?/, "hydrangea"], [/lisianthus/, "lisianthus"], [/ranunculus/, "ranunculus"],
+  [/peon(?:y|ies)/, "peony"], [/phalaenopsis(?: orchids?)?/, "phalaenopsis orchid"], [/cymbidium(?: orchids?)?/, "cymbidium orchid"], [/orchids?/, "orchid"],
+  [/baby'?s breath|gypsophila/, "baby's breath"], [/snapdragons?/, "snapdragon"], [/stock/, "stock"], [/tulips?/, "tulip"], [/anemones?/, "anemone"],
+  [/carnations?/, "carnation"], [/dahlias?/, "dahlia"], [/delphiniums?/, "delphinium"], [/amaranthus/, "amaranthus"], [/limonium/, "limonium"],
+];
+const GREENERY = /eucalyptus|ruscus|salal|greenery|fern|ivy/i;
+/** Luxel's house names: an ivory/white rose is Playa Blanca, an orchid with no kind is a phalaenopsis. */
+function houseName(colour: string | null, type: string, catalog: string[]): string {
+  if (type === "rose" && (!colour || ["White", "Ivory", "Cream"].includes(colour))) return "Playa Blanca rose";
+  if (type === "orchid") type = "phalaenopsis orchid";
+  const want = `${colour ?? "White"} ${type}`;
+  const hit = catalog.find((c) => c.toLowerCase() === want.toLowerCase()) ?? (!colour || colour === "White" ? catalog.find((c) => c.toLowerCase() === type) : undefined);
+  return hit ?? want.charAt(0).toUpperCase() + want.slice(1);
+}
+
+/**
+ * The flowers an invoice description names, with their colours and any per-piece counts:
+ * "White and Plum/ Burgandy Calla lily" → White, Plum, Burgundy calla lily; "1 white rose, 1 white calla lily" → 1 each.
+ */
+export function flowersInText(text: string, catalog: string[] = []): { name: string; count: number | null }[] {
+  const t = text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ");
+  const colourAlt = Object.keys(COLOURS).sort((a, b) => b.length - a.length).map((c) => c.replace(/ /g, "\\s")).join("|");
+  const out: { name: string; count: number | null }[] = [];
+  const seen = new Set<string>();
+  for (const [re, type] of FLOWER_TYPES) {
+    const rx = new RegExp(`(?:(\\d+)\\s+)?(?:(?:mini|small|large|single|fresh)\\s+)?((?:(?:${colourAlt})(?:\\s*(?:/|,|&|and|or)\\s*|\\s+))*)(?:mini\\s+|small\\s+|large\\s+)?\\b(?:${re.source})\\b`, "g");
+    for (const m of t.matchAll(rx)) {
+      // skip "spray rose" when matching plain "rose", etc.
+      const before = t.slice(0, m.index! + m[0].length);
+      if (type === "rose" && /(spray|garden) roses?$/.test(before)) continue;
+      if (type === "orchid" && /(phalaenopsis|cymbidium) orchids?$/.test(before)) continue;
+      const colours = [...(m[2] ?? "").matchAll(new RegExp(colourAlt, "g"))].map((c) => COLOURS[c[0].replace(/\s+/g, " ")]).filter(Boolean);
+      const count = m[1] ? Number(m[1]) : null;
+      for (const c of colours.length ? colours : [null]) {
+        const name = houseName(c, type, catalog);
+        if (seen.has(name)) continue;
+        seen.add(name);
+        out.push({ name, count: colours.length > 1 ? null : count });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Stems for one piece: the recipe says how big it is (its count of flowers and its greenery); the description says which
+ * flowers. Counts written in the description ("1 white rose, 1 white calla lily") are used as they are; otherwise the
+ * recipe's flower count is shared across the named flowers. No flowers named → the recipe as it is.
+ */
+export function stemsFromDescription(text: string, recipeStems: Stems, catalog: string[] = []): { stems: Stems; fromDescription: boolean } {
+  const named = flowersInText(text, catalog);
+  if (!named.length) return { stems: recipeStems, fromDescription: false };
+  const isGreen = (n: string) => GREENERY.test(n);
+  const greens = Object.fromEntries(Object.entries(recipeStems).filter(([n]) => isGreen(n)));
+  const focal = Object.entries(recipeStems).filter(([n]) => !isGreen(n)).reduce((s, [, v]) => s + v, 0);
+  const stems: Stems = {};
+  const counted = named.filter((n) => n.count != null);
+  if (counted.length === named.length) for (const n of named) stems[n.name] = n.count!;
+  else {
+    const fixed = counted.reduce((s, n) => s + n.count!, 0);
+    const rest = named.filter((n) => n.count == null);
+    const each = Math.max(1, Math.ceil(Math.max(focal - fixed, rest.length) / rest.length - 1e-9));
+    for (const n of named) stems[n.name] = n.count ?? each;
+  }
+  const noGreens = /no greenery|without greenery/i.test(text);
+  return { stems: noGreens ? stems : { ...stems, ...greens }, fromDescription: true };
 }

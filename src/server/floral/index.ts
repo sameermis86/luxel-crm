@@ -87,10 +87,11 @@ export async function floralWeek(tx: Tx, weekStart: string) {
 export async function applyInvoiceSync(tx: Tx, ctx: Ctx, payload: z.infer<typeof invoiceSyncSchema>) {
   await ensureFloralLibrary(tx, ctx);
   const recipes = await loadRecipes(tx);
+  const catalog = (await tx.select({ name: floralFlowers.name }).from(floralFlowers)).map((f) => f.name);
   const projects = [...new Set(payload.invoices.map((i) => i.project))];
   const events = projects.length ? await tx.select({ id: opsEvents.id, project: opsEvents.project }).from(opsEvents).where(and(inArray(opsEvents.project, projects), isNull(opsEvents.goneAt))) : [];
   const eventBy = new Map(events.map((e) => [e.project, e.id]));
-  const r = { invoices: payload.invoices.length, matched: 0, unmatched: [] as string[], created: 0, updated: 0, flagged: 0, replacedDrafts: 0 };
+  const r = { invoices: payload.invoices.length, matched: 0, unmatched: [] as string[], created: 0, updated: 0, flagged: 0, replacedDrafts: 0, newFlowers: [] as string[] };
   for (const inv of payload.invoices) {
     const eventId = eventBy.get(inv.project);
     if (!eventId) { r.unmatched.push(inv.project); continue; }
@@ -98,7 +99,14 @@ export async function applyInvoiceSync(tx: Tx, ctx: Ctx, payload: z.infer<typeof
     await tx.insert(floralEventNotes).values({ eventId, orgId: ctx.orgId, notes: inv.notes ?? null, sourceFile: inv.file, invoiceDate: inv.invoiceDate ?? null })
       .onConflictDoUpdate({ target: floralEventNotes.eventId, set: { notes: inv.notes ?? null, sourceFile: inv.file, invoiceDate: inv.invoiceDate ?? null, syncedAt: new Date() } });
     const lines = await tx.select().from(floralLines).where(eq(floralLines.eventId, eventId));
-    const plan = planInvoiceLines(inv.pieces, lines, recipes);
+    const plan = planInvoiceLines(inv.pieces, lines, recipes, catalog);
+    // flowers the invoice names that aren't in the list yet: add them so the team can set supplier, pack and price
+    const fresh = [...new Set([...plan.create, ...plan.update].flatMap((l) => Object.keys(l.stems)))].filter((n) => !catalog.includes(n));
+    if (fresh.length) {
+      await tx.insert(floralFlowers).values(fresh.map((name) => ({ orgId: ctx.orgId, name, supplier: null, packSize: 10 }))).onConflictDoNothing();
+      catalog.push(...fresh);
+      r.newFlowers.push(...fresh);
+    }
     if (plan.dropLegacy.length) await tx.delete(floralLines).where(inArray(floralLines.id, plan.dropLegacy));
     if (plan.create.length) await tx.insert(floralLines).values(plan.create.map((c) => ({ ...c, orgId: ctx.orgId, eventId, source: "invoice" }))).onConflictDoNothing();
     for (const u of plan.update) await tx.update(floralLines).set({ name: u.name, area: u.area, quantity: u.quantity, recipeId: u.recipeId, stems: u.stems, instructions: u.instructions, ...(u.restore ? { removedAt: null } : {}), updatedAt: new Date() }).where(eq(floralLines.id, u.id));

@@ -47,3 +47,7 @@ white stock, phalaenopsis, baby's breath (the OFG gypsophila line's unit is uncl
 5. Invoices have two layouts and both are read: packages (title, then "qty piece - details" lines, one price) and priced items
    (piece name, then its description, then "qty $unit $total"). The description becomes the florist's instructions.
 4. Invoices whose project has no Ops event yet are reported as unmatched (they appear after the Goodshuffle sync brings the event in).
+6. **Stems follow the description.** Flowers named in the invoice (with colours and counts: "White and Plum/ Burgandy Calla lily",
+   "1 white rose, 1 white calla lily") replace the recipe's flowers; the recipe still sets the size (its flower count, shared
+   across the named flowers) and the greenery. White/ivory rose = Playa Blanca. Nothing named → the recipe as it is. A flower
+   not yet in the list is added (no supplier or price) so the team can fill it in.

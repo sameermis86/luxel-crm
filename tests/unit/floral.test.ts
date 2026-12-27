@@ -136,3 +136,24 @@ describe("planning lines from an invoice", () => {
     expect(p.dropLegacy).toEqual(["d", "c"]); // untouched: the invoice decides
   });
 });
+
+import { flowersInText, stemsFromDescription } from "@/lib/floral";
+describe("flowers named in the invoice description", () => {
+  const cat = ["White calla lily", "Playa Blanca rose", "White spray rose", "White hydrangea", "Eucalyptus", "Italian ruscus"];
+  const bouquet = { "Playa Blanca rose": 12, "White lisianthus": 5, Eucalyptus: 0.2 };
+  it("colours and kinds replace the recipe's flowers; the recipe keeps the size and greenery", () => {
+    expect(stemsFromDescription("Bride Bouquet - White and Plum/ Burgandy Calla lily - Round with an ivory ribbon", bouquet, cat).stems)
+      .toEqual({ "White calla lily": 6, "Plum calla lily": 6, "Burgundy calla lily": 6, Eucalyptus: 0.2 });
+  });
+  it("counts written in the description are used as they are", () => {
+    expect(stemsFromDescription("Tube vases. 1 white rose, 1 white calla lily and greenery", { "Playa Blanca rose": 1 }, cat).stems).toEqual({ "Playa Blanca rose": 1, "White calla lily": 1 });
+    expect(stemsFromDescription("5 mini white calla lilies with greenery", bouquet, cat).stems).toEqual({ "White calla lily": 5, Eucalyptus: 0.2 });
+  });
+  it("a boutonniere of two colours gets one stem of each; spray roses aren't read as roses", () => {
+    expect(stemsFromDescription("Boutonnieres All Burgandy/ Plum Calla Lily", { "White spray rose": 1, "Italian ruscus": 0.05 }, cat).stems).toEqual({ "Burgundy calla lily": 1, "Plum calla lily": 1, "Italian ruscus": 0.05 });
+    expect(flowersInText("Corsages (White Spray Rose for Mothers)", cat)).toEqual([{ name: "White spray rose", count: null }]);
+  });
+  it("nothing named: the recipe as it is", () => {
+    expect(stemsFromDescription("Bridesmaid Bouquets", bouquet, cat)).toEqual({ stems: bouquet, fromDescription: false });
+  });
+});

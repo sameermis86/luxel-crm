@@ -41,7 +41,9 @@ describe("floral sheets from the invoices folder (database)", () => {
     const w = await withCtx(env.as(env.sameer), (tx) => floralWeek(tx, "2027-03-22"));
     expect(w.events[0].lines.map((l) => [l.name, l.quantity, l.source])).toEqual([["Bride Bouquet", 1, "invoice"], ["Bridesmaid Bouquets", 4, "invoice"], ["Boutonnieres All Burgundy Calla Lily", 8, "invoice"]]);
     expect(w.events[0].invoice?.notes).toContain("except personal flowers");
-    expect(w.totals["Playa Blanca rose"]).toBe(12 + 4 * 8);
+    expect(w.totals["Playa Blanca rose"]).toBe(4 * 8); // bridesmaids: the recipe (no flowers named)
+    expect(w.totals["Plum calla lily"]).toBeGreaterThan(0); // bride: the invoice names white and plum callas
+    expect(w.totals["Burgundy calla lily"]).toBe(8); // 8 boutonnieres "All Burgundy Calla Lily"
   });
 
   it("re-sync: quantities follow the invoice, team edits stay, untouched dropped pieces go", async () => {
