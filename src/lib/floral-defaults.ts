@@ -5,26 +5,33 @@
  * 2026 (roses in 25s, hydrangeas in 35s, lisianthus/callas/stocks in 10s, greens by the bunch). Everything here is editable
  * in Floral > Recipes; it is only the starting point.
  */
-export interface FlowerDefault { name: string; supplier: string; packSize: number; unit: "stem" | "bunch" }
+export interface FlowerDefault { name: string; supplier: string; packSize: number; unit: "stem" | "bunch"; costPerUnit?: number }
 export interface RecipeDefault { name: string; category: "table" | "bouquet" | "personal" | "ceremony" | "lobby" | "other"; match: string[][]; priority?: number; perFoot?: boolean; stems: Record<string, number>; description: string }
 
 export const FLOWERS: FlowerDefault[] = [
-  { name: "White hydrangea", supplier: "Apex Flowers", packSize: 35, unit: "stem" },
-  { name: "Playa Blanca rose", supplier: "Do Flowers", packSize: 25, unit: "stem" },
-  { name: "Quicksand rose", supplier: "Do Flowers", packSize: 25, unit: "stem" },
-  { name: "Vendela rose", supplier: "Do Flowers", packSize: 25, unit: "stem" },
+  { name: "White hydrangea", supplier: "Apex Flowers", packSize: 35, unit: "stem", costPerUnit: 2.25 },
+  { name: "Playa Blanca rose", supplier: "Do Flowers", packSize: 25, unit: "stem", costPerUnit: 1.55 },
+  { name: "Quicksand rose", supplier: "Do Flowers", packSize: 25, unit: "stem", costPerUnit: 1.49 },
+  { name: "Vendela rose", supplier: "Do Flowers", packSize: 25, unit: "stem", costPerUnit: 1.37 },
   { name: "Candlelight rose", supplier: "Do Flowers", packSize: 25, unit: "stem" },
   { name: "White spray rose", supplier: "OFG", packSize: 10, unit: "stem" },
-  { name: "White lisianthus", supplier: "Apex Flowers", packSize: 10, unit: "stem" },
-  { name: "White snapdragon", supplier: "Apex Flowers", packSize: 10, unit: "stem" },
+  { name: "White lisianthus", supplier: "Apex Flowers", packSize: 10, unit: "stem", costPerUnit: 2.07 },
+  { name: "White snapdragon", supplier: "Apex Flowers", packSize: 10, unit: "stem", costPerUnit: 1.31 },
   { name: "White baby's breath", supplier: "OFG", packSize: 10, unit: "stem" },
-  { name: "White calla lily", supplier: "Apex Flowers", packSize: 10, unit: "stem" },
-  { name: "White ranunculus", supplier: "Apex Flowers", packSize: 10, unit: "stem" },
+  { name: "White calla lily", supplier: "Apex Flowers", packSize: 10, unit: "stem", costPerUnit: 2.81 },
+  { name: "White ranunculus", supplier: "Apex Flowers", packSize: 10, unit: "stem", costPerUnit: 2.44 },
   { name: "White stock", supplier: "Do Flowers", packSize: 10, unit: "stem" },
   { name: "Phalaenopsis orchid", supplier: "OFG", packSize: 1, unit: "stem" },
-  { name: "Italian ruscus", supplier: "OFG", packSize: 1, unit: "bunch" },
-  { name: "Eucalyptus", supplier: "OFG", packSize: 1, unit: "bunch" },
-  { name: "Salal", supplier: "OFG", packSize: 1, unit: "bunch" },
+  { name: "Italian ruscus", supplier: "OFG", packSize: 1, unit: "bunch", costPerUnit: 8.23 },
+  { name: "Eucalyptus", supplier: "OFG", packSize: 1, unit: "bunch", costPerUnit: 9.21 },
+  { name: "Salal", supplier: "OFG", packSize: 1, unit: "bunch", costPerUnit: 7.35 },
+  { name: "Sweet Escimo rose", supplier: "Apex Flowers", packSize: 25, unit: "stem", costPerUnit: 1.49 },
+  { name: "Lime green hydrangea", supplier: "Apex Flowers", packSize: 10, unit: "stem", costPerUnit: 2.91 },
+  { name: "Green amaranthus", supplier: "Apex Flowers", packSize: 10, unit: "stem", costPerUnit: 3.54 },
+  { name: "White limonium", supplier: "Apex Flowers", packSize: 1, unit: "bunch", costPerUnit: 10.33 },
+  { name: "White cymbidium orchid", supplier: "OFG", packSize: 2, unit: "stem", costPerUnit: 21.79 },
+  { name: "Ocean Song rose", supplier: "Fairtrade", packSize: 25, unit: "stem", costPerUnit: 1.39 },
+  { name: "Plum ranunculus", supplier: "OFG", packSize: 5, unit: "stem", costPerUnit: 4 },
 ];
 
 const H = "White hydrangea", R = "Playa Blanca rose", L = "White lisianthus", S = "White spray rose", B = "White baby's breath", SN = "White snapdragon", RU = "Italian ruscus", EU = "Eucalyptus", SA = "Salal";

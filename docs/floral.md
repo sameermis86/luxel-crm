@@ -26,3 +26,8 @@ manage; give the florist Floral edit in Admin → Team & access.
 - **Cost:** cost per stem/bunch in the catalog gives floral cost per event (stems needed × price) and its share of the Goodshuffle contract
   (contract totals show only to people with Finance access); unpriced flowers are named, never guessed.
 - **Order-by:** each flower's lead days (transit + processing, default 4) give an order-by date from the first event that needs it; the week's is the earliest.
+
+**Flower prices:** from the 2026 supplier invoices in OneDrive (Flower Invoices / 2026: OFG = Ontario Flower Growers, Apex Floral,
+Fair Trade Floral), before HST, per stem or bunch (migration 0034 fills blanks only; never overwrites a price the team entered).
+Not included: OFG's 3% admin fee, delivery ($35-40) and bucket rent/deposits. No invoice price yet: white spray rose, candlelight rose,
+white stock, phalaenopsis, baby's breath (the OFG gypsophila line's unit is unclear).

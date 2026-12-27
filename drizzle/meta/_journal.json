@@ -239,6 +239,13 @@
       "when": 1798355368160,
       "tag": "0033_floral_cost_lead",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798356052698,
+      "tag": "0034_floral_invoice_prices",
+      "breakpoints": true
     }
   ]
 }

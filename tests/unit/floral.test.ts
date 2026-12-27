@@ -103,3 +103,12 @@ describe("next-gen helpers", () => {
     expect(r.week).toBe("2027-08-21");
   });
 });
+
+describe("starter catalog prices (2026 supplier invoices)", () => {
+  it("carries invoice prices where known and leaves the rest blank", () => {
+    const by = new Map(FLOWERS.map((f) => [f.name, f.costPerUnit]));
+    expect(by.get("Playa Blanca rose")).toBe(1.55);
+    expect(by.get("White hydrangea")).toBe(2.25);
+    expect(by.get("White spray rose")).toBeUndefined();
+  });
+});

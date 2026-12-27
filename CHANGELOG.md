@@ -3,6 +3,7 @@
 Notable changes and the decisions behind them, newest first. Day-to-day history is in git; business context is in the luxel-brain repo (`projects/luxel-app.md`).
 
 ## 2026-12-27
+- **Floral prices from 2026 invoices** (OFG, Apex, Fair Trade Floral): 11 catalog flowers priced, 7 invoice flowers added (migration 0034, blanks only).
 - **Floral next-gen:** swap a flower across an event or week; flower cost and lead days (migration 0033) → floral cost per event and share of the contract, order-by dates per flower and week.
 - **Floral orders module:** florist sheets drafted from Goodshuffle fresh-flower lines after each Ops sync (recipe library and flower catalog from the 2026 OneDrive florist sheets), team edits kept, weekly stem order by supplier rounded to packs with ordered vs needed. Pages /floral, /floral/week, /floral/recipes; migration 0032; docs/floral.md.
 
