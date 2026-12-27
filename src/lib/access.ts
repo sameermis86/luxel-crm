@@ -12,7 +12,7 @@ export const MODULE_LABELS: Record<Module, string> = {
 export const MODULE_HINTS: Record<Module, string> = {
   sales: "Leads, follow-ups, reminders, imports",
   ops: "Event board, pull sheets, setup and teardown",
-  floral: "Stem orders (coming next)",
+  floral: "Florist sheets, recipes and weekly stem orders",
   finance: "Contracts and revenue",
   admin: "Settings, team & access, integrations, audit log",
 };

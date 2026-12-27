@@ -1,0 +1,22 @@
+# Floral orders
+
+Modelled on Luxel's 2026 florist files in OneDrive (`003 Logistics and Operations/Flower Orders/<year>/<month>/<weekend>.xlsx`):
+an **Orders Master** tab (one row per piece per couple: quantity, piece, recipe written out, stems per flower, totals) and an
+**Order** tab (per flower: needed, ordered, supplier, difference). OneDrive stays read only; the app does this work instead.
+
+**How 2027 is automated**
+1. The scheduled Goodshuffle/Ops sync (every 15 min) brings each signed event's lines into `ops_items`. Right after, `generateFloralLines`
+   (`src/server/floral`) turns fresh-flower lines into draft florist lines (`floral_lines`): silk/faux/LED pieces are skipped
+   (`isFreshItem`), the recipe is picked by name (`pickRecipe`, most specific wins), runners multiply by the feet in the name.
+   "Update from Goodshuffle" on Floral does the same on demand.
+2. The team edits per couple (quantity, recipe, stems per piece, instructions) or adds pieces. **Any saved line is the team's:**
+   later syncs never change it; a Goodshuffle line that disappears is only flagged. Same rule as Ops.
+3. `/floral/week` adds up stems for the week (`stemTotals`), rounds up to each supplier's pack (`orderSheet`), and records what was
+   actually ordered and from whom (`floral_ordered`), showing the difference like the 2026 Order tab.
+
+**Library:** `/floral/recipes`. Starter recipes and the flower catalog (`src/lib/floral-defaults.ts`) come from the 2026 sheets,
+ivory-and-greenery as the house default; pack sizes follow 2026 ordering (roses 25, hydrangeas 35, lisianthus/callas/stocks 10,
+greens by the bunch). Loaded on first visit; managers edit them. Changing a recipe affects new drafts only.
+
+**Access:** module `floral`: view reads, edit changes lines and what was ordered, manage edits the library and catalog. Owners have
+manage; give the florist Floral edit in Admin → Team & access.

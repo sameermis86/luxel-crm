@@ -1,0 +1,82 @@
+import { describe, it, expect } from "vitest";
+import { feetFrom, isFreshItem, orderSheet, pickRecipe, planFloralLines, stemTotals, type Recipe } from "@/lib/floral";
+import { FLOWERS, RECIPES } from "@/lib/floral-defaults";
+
+const recipes: Recipe[] = RECIPES.map((r, i) => ({ id: `r${i}`, name: r.name, match: r.match.map((g) => g.join("|")), priority: r.priority ?? 0, perFoot: !!r.perFoot, stems: r.stems, active: true }));
+const byName = (n: string) => recipes.find((r) => r.name === n)!;
+
+describe("fresh items and recipe matching (2026 patterns)", () => {
+  it("keeps fresh pieces, drops silk/faux/LED", () => {
+    expect(isFreshItem("Low Fresh Floral Arrangement - Effortless")).toBe(true);
+    expect(isFreshItem("Effortless Bridal Bouquet")).toBe(true);
+    expect(isFreshItem("Boutonniere")).toBe(true);
+    expect(isFreshItem("Low Silk Floral Arrangement- Elegant")).toBe(false);
+    expect(isFreshItem("Bud Vase with Single Stem Silk Flowers")).toBe(false);
+    expect(isFreshItem("Empty Hurricane vases for bouquets")).toBe(false);
+  });
+  it("picks the most specific recipe", () => {
+    const pick = (n: string) => pickRecipe(n, recipes)?.name;
+    expect(pick("Low Fresh Floral Arrangement - Effortless")).toBe("Low centerpiece, Effortless");
+    expect(pick("Low Fresh Floral Arrangement- Elegant")).toBe("Low centerpiece, Elegant");
+    expect(pick("Tall Fresh Floral Arrangement - Elevated")).toBe("Tall centerpiece, Elevated");
+    expect(pick("Bud Vase with Single Stem Fresh Flowers")).toBe("Bud vase, single stem");
+    expect(pick("Bud Vase with Double Stem Fresh Flowers")).toBe("Bud vase, double stem");
+    expect(pick("Elevated Bridal Bouquet")).toBe("Bridal bouquet, Elevated");
+    expect(pick("Effortless Bridal Bouquet")).toBe("Bridal bouquet, Effortless");
+    expect(pick("Effortless Bridesmaid Bouquets")).toBe("Bridesmaid bouquet, Effortless");
+    expect(pick("12 ft Long and Low Fresh Florals Thin Runner (Ivory and Greenery)")).toBe("Long and low runner (per foot)");
+    expect(pick("Groom Boutonniere - arrangement")).toBe("Boutonniere");
+    expect(pick("Mystery fresh thing")).toBeUndefined();
+  });
+  it("reads feet from names", () => {
+    expect(feetFrom("6 ft Long and Low Silk")).toBe(6);
+    expect(feetFrom("Long and Low Fresh Flower Runner (4 feet)")).toBe(4);
+    expect(feetFrom("Bouquet")).toBeNull();
+  });
+});
+
+describe("planning florist lines from Goodshuffle", () => {
+  const item = (id: string, name: string, qty: number, removedAt: string | null = null) => ({ id, eventId: "e1", area: "Guest tables", name, qty, removedAt });
+  it("creates drafts, follows unedited changes, leaves team edits, flags removed", () => {
+    const items = [item("i1", "Low Fresh Floral Arrangement - Effortless", 12), item("i2", "4 ft Long and Low Fresh Floral Arrangement", 1), item("i3", "Low Silk Floral Arrangement", 10), item("i4", "Boutonniere", 8, "2026-12-01"), item("i5", "Strange fresh piece", 1)];
+    const p = planFloralLines(items, [], recipes);
+    expect(p.create.map((c) => [c.opsItemId, c.quantity])).toEqual([["i1", 12], ["i2", 4], ["i5", 1]]);
+    expect(p.unmatched.map((u) => u.id)).toEqual(["i5"]);
+
+    const lines: import("@/lib/floral").FloralLine[] = [
+      { id: "l1", eventId: "e1", opsItemId: "i1", name: "x", area: null, quantity: 10, recipeId: byName("Low centerpiece, Effortless").id, stems: byName("Low centerpiece, Effortless").stems, edited: false, removedAt: null },
+      { id: "l2", eventId: "e1", opsItemId: "i2", name: "x", area: null, quantity: 2, recipeId: null, stems: { "Candlelight rose": 9 }, edited: true, removedAt: null },
+      { id: "l4", eventId: "e1", opsItemId: "i4", name: "x", area: null, quantity: 8, recipeId: null, stems: {}, edited: true, removedAt: null },
+    ];
+    const p2 = planFloralLines(items, lines, recipes);
+    expect(p2.update).toEqual([{ id: "l1", quantity: 12, recipeId: byName("Low centerpiece, Effortless").id, stems: byName("Low centerpiece, Effortless").stems }]);
+    expect(p2.flagRemoved).toEqual(["l4"]);
+    expect(p2.create.map((c) => c.opsItemId)).toEqual(["i5"]); // l2 was edited by the team: untouched
+  });
+});
+
+describe("stem totals and the order sheet", () => {
+  it("multiplies per-unit stems, rounds to packs, shows the difference", () => {
+    const t = stemTotals([
+      { quantity: 18, stems: { "White hydrangea": 8, "Playa Blanca rose": 7, Eucalyptus: 1 / 3 }, removedAt: null },
+      { quantity: 12, stems: { "Playa Blanca rose": 1 }, removedAt: null },
+      { quantity: 99, stems: { "Playa Blanca rose": 1 }, removedAt: "2026-12-01" },
+    ]);
+    expect(t).toEqual({ "White hydrangea": 144, "Playa Blanca rose": 138, Eucalyptus: 6 });
+    const sheet = orderSheet(t, FLOWERS, [{ flower: "Playa Blanca rose", ordered: 150, supplier: null, note: null }]);
+    const row = (f: string) => sheet.find((r) => r.flower === f)!;
+    expect(row("White hydrangea")).toMatchObject({ needed: 144, pack: 35, suggested: 175, supplier: "Apex Flowers", ordered: null });
+    expect(row("Playa Blanca rose")).toMatchObject({ suggested: 150, ordered: 150, difference: 12, supplier: "Do Flowers" });
+    expect(row("Eucalyptus")).toMatchObject({ suggested: 6, unit: "bunch" });
+  });
+});
+
+import { formatStems, parseStems } from "@/lib/floral";
+describe("recipe text", () => {
+  it("parses the florist's shorthand, including fractions, and round-trips", () => {
+    const r = parseStems("7 Playa Blanca rose, 8 White hydrangea\n1/3 Eucalyptus; oops");
+    expect(r.stems).toEqual({ "Playa Blanca rose": 7, "White hydrangea": 8, Eucalyptus: 0.333 });
+    expect(r.errors).toEqual(["oops"]);
+    expect(parseStems(formatStems({ "White spray rose": 2 })).stems).toEqual({ "White spray rose": 2 });
+  });
+});

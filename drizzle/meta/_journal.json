@@ -225,6 +225,13 @@
       "when": 1798263930519,
       "tag": "0031_order_book_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798354627636,
+      "tag": "0032_floral",
+      "breakpoints": true
     }
   ]
 }

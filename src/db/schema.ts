@@ -599,6 +599,89 @@ export const financeImports = pgTable("finance_imports", {
  * The master order list (OneDrive: 002 Quotes Sales and Proposals / 01. ... / "Luxel Orders" workbook, sheet "Orders 2026").
  * Read-only mirror: each sync replaces the whole set with the newest file's raw rows. Never edited in the app.
  */
+/* ------------------------------ Floral orders ------------------------------ */
+
+/** Flower catalog: what the florist orders, from whom, and in what pack size (roses by 25, hydrangeas by 35, greens by the bunch). */
+export const floralFlowers = pgTable(
+  "floral_flowers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    name: text("name").notNull(),
+    supplier: text("supplier"),
+    packSize: numeric("pack_size", { mode: "number" }).notNull().default(1),
+    unit: text("unit").notNull().default("stem"), // stem | bunch
+    active: boolean("active").notNull().default(true),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("floral_flowers_org_name").on(t.orgId, t.name)],
+);
+
+/**
+ * Recipe library: one arrangement type (e.g. "Low centerpiece, Effortless") with stems per unit. `match` holds lower-case words that
+ * a Goodshuffle line name must all contain for this recipe to be used; `perFoot` recipes multiply by the feet in the item name.
+ */
+export const floralRecipes = pgTable(
+  "floral_recipes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    name: text("name").notNull(),
+    category: text("category").notNull(), // table | bouquet | personal | ceremony | lobby | other
+    description: text("description"),
+    match: text("match").array().notNull().default(sql`'{}'::text[]`),
+    priority: integer("priority").notNull().default(0),
+    perFoot: boolean("per_foot").notNull().default(false),
+    stems: jsonb("stems").$type<Record<string, number>>().notNull().default({}), // flower name -> stems per unit
+    active: boolean("active").notNull().default(true),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("floral_recipes_org_name").on(t.orgId, t.name)],
+);
+
+/**
+ * A florist line for one event (the "Orders Master" rows). Lines made from Goodshuffle carry `opsItemId`; the team's edits are theirs:
+ * once `edited` is set, regeneration never changes quantity, recipe or stems again (it only flags a removed Goodshuffle line).
+ */
+export const floralLines = pgTable(
+  "floral_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    eventId: uuid("event_id").notNull().references(() => opsEvents.id),
+    opsItemId: uuid("ops_item_id").references(() => opsItems.id),
+    area: text("area"),
+    name: text("name").notNull(),
+    quantity: numeric("quantity", { mode: "number" }).notNull().default(1),
+    recipeId: uuid("recipe_id").references(() => floralRecipes.id),
+    stems: jsonb("stems").$type<Record<string, number>>().notNull().default({}), // flower name -> stems per unit (copied from the recipe)
+    instructions: text("instructions"),
+    source: text("source").notNull().default("auto"), // auto | team
+    edited: boolean("edited").notNull().default(false),
+    removedAt: ts("removed_at"),
+    updatedBy: uuid("updated_by").references(() => users.id),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("floral_lines_event").on(t.orgId, t.eventId), uniqueIndex("floral_lines_ops_item").on(t.opsItemId)],
+);
+
+/** What the team actually ordered for a weekend, per flower (the "Ordered? / From whom?" columns). */
+export const floralOrdered = pgTable(
+  "floral_ordered",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    flower: text("flower").notNull(),
+    ordered: numeric("ordered", { mode: "number" }),
+    supplier: text("supplier"),
+    note: text("note"),
+    updatedBy: uuid("updated_by").references(() => users.id),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.weekStart, t.flower] })],
+);
+
 export const orderBook = pgTable(
   "order_book",
   {

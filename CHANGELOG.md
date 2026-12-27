@@ -2,6 +2,9 @@
 
 Notable changes and the decisions behind them, newest first. Day-to-day history is in git; business context is in the luxel-brain repo (`projects/luxel-app.md`).
 
+## 2026-12-27
+- **Floral orders module:** florist sheets drafted from Goodshuffle fresh-flower lines after each Ops sync (recipe library and flower catalog from the 2026 OneDrive florist sheets), team edits kept, weekly stem order by supplier rounded to packs with ordered vs needed. Pages /floral, /floral/week, /floral/recipes; migration 0032; docs/floral.md.
+
 ## 2026-12-26
 - **Finance > Reconcile:** master-list payments (deposit, final payment, method; migration 0031) matched to Wave bank deposits by amount and date window, name as tiebreak; lists payments not found in the bank, bank money with no order, cash, and orders whose numbers don't add up.
 - **Finance > Bookings:** the master order list (OneDrive "Luxel Orders" workbook, raw rows) mirrored into `order_book` by a token-protected sync endpoint, replaced on each sync; totals by event year and month. Converter script `scripts/order-book-from-onedrive.py`; docs/order-book.md. Migration 0030.

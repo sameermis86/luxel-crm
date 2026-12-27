@@ -1,0 +1,122 @@
+/**
+ * Floral orders: the florist sheet for each event ("Orders Master" in the 2026 OneDrive files) and the weekly stem order
+ * ("Order" tab). Pure functions; the server feeds them Goodshuffle lines (ops_items), florist lines and the recipe library.
+ */
+
+export type Stems = Record<string, number>;
+export interface Recipe { id: string; name: string; match: string[]; priority: number; perFoot: boolean; stems: Stems; active: boolean }
+export interface GsItem { id: string; eventId: string; area: string; name: string; qty: number; removedAt: Date | string | null }
+export interface FloralLine { id: string; eventId: string; opsItemId: string | null; name: string; area: string | null; quantity: number; recipeId: string | null; stems: Stems; edited: boolean; removedAt: Date | string | null }
+
+/** Fresh flowers only: silk, faux and LED pieces come from inventory, not the florist. */
+export function isFreshItem(name: string): boolean {
+  const n = name.toLowerCase();
+  if (/\b(silk|faux|artificial|led|acrylic|empty)\b/.test(n)) return false;
+  return /(fresh|bouquet|boutonniere|corsage|crown|petals|flower ball|single roses in a tube)/.test(n);
+}
+
+/** Feet in an item name: "6 ft Long and Low…" → 6, "Runner (4 feet)" → 4. */
+export function feetFrom(name: string): number | null {
+  const m = name.toLowerCase().match(/(\d+(?:\.\d+)?)\s*(?:ft|feet|foot)\b/);
+  return m ? Number(m[1]) : null;
+}
+export const DEFAULT_RUNNER_FEET = 4;
+
+/** Recipe match groups are stored as "word|word" strings: every word must appear in the item name. Highest priority wins. */
+export function pickRecipe(name: string, recipes: Recipe[]): Recipe | null {
+  const n = name.toLowerCase().replace(/\s+/g, " ");
+  let best: { r: Recipe; score: number } | null = null;
+  for (const r of recipes) {
+    if (!r.active) continue;
+    for (const g of r.match) {
+      const words = g.split("|").map((w) => w.trim()).filter(Boolean);
+      if (!words.length || !words.every((w) => n.includes(w))) continue;
+      const score = r.priority * 100 + words.length;
+      if (!best || score > best.score) best = { r, score };
+    }
+  }
+  return best?.r ?? null;
+}
+
+const sameStems = (a: Stems, b: Stems) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+
+/**
+ * What to change so each event's florist sheet reflects its Goodshuffle fresh-flower lines, without touching the team's work:
+ * new fresh lines become draft florist lines; unedited drafts follow quantity/recipe changes; lines whose Goodshuffle item was
+ * removed are flagged (never deleted). Lines the team added or edited are left alone.
+ */
+export function planFloralLines(items: GsItem[], lines: FloralLine[], recipes: Recipe[]) {
+  const byItem = new Map(lines.filter((l) => l.opsItemId).map((l) => [l.opsItemId!, l]));
+  const create: Omit<FloralLine, "id" | "edited" | "removedAt">[] = [];
+  const update: { id: string; quantity: number; recipeId: string | null; stems: Stems }[] = [];
+  const flagRemoved: string[] = [];
+  const unmatched: GsItem[] = [];
+  for (const it of items) {
+    if (!isFreshItem(it.name)) continue;
+    const line = byItem.get(it.id);
+    if (it.removedAt) {
+      if (line && !line.removedAt) flagRemoved.push(line.id);
+      continue;
+    }
+    const r = pickRecipe(it.name, recipes);
+    if (!r) unmatched.push(it);
+    const quantity = r?.perFoot ? it.qty * (feetFrom(it.name) ?? DEFAULT_RUNNER_FEET) : it.qty;
+    const stems = r?.stems ?? {};
+    if (!line) {
+      create.push({ eventId: it.eventId, opsItemId: it.id, name: it.name, area: it.area, quantity, recipeId: r?.id ?? null, stems });
+    } else if (!line.edited && !line.removedAt && (line.quantity !== quantity || line.recipeId !== (r?.id ?? null) || !sameStems(line.stems, stems))) {
+      update.push({ id: line.id, quantity, recipeId: r?.id ?? null, stems });
+    }
+  }
+  return { create, update, flagRemoved, unmatched };
+}
+
+/** Stems needed per flower for a set of lines (removed lines don't count). */
+export function stemTotals(lines: Pick<FloralLine, "quantity" | "stems" | "removedAt">[]): Stems {
+  const t: Stems = {};
+  for (const l of lines) {
+    if (l.removedAt) continue;
+    for (const [f, per] of Object.entries(l.stems)) t[f] = (t[f] ?? 0) + per * l.quantity;
+  }
+  for (const f of Object.keys(t)) t[f] = Math.round(t[f] * 100) / 100;
+  return t;
+}
+
+export interface CatalogFlower { name: string; supplier: string | null; packSize: number; unit: string }
+export interface OrderedEntry { flower: string; ordered: number | null; supplier: string | null; note: string | null }
+
+/** The weekly order sheet: needed, rounded up to the supplier's pack, what the team ordered, and the difference (ordered − needed). */
+export function orderSheet(totals: Stems, catalog: CatalogFlower[], ordered: OrderedEntry[] = []) {
+  const cat = new Map(catalog.map((c) => [c.name, c]));
+  const ord = new Map(ordered.map((o) => [o.flower, o]));
+  const names = [...new Set([...Object.keys(totals), ...ordered.map((o) => o.flower)])];
+  const rows = names.map((flower) => {
+    const needed = totals[flower] ?? 0;
+    const c = cat.get(flower);
+    const pack = c && c.packSize > 0 ? c.packSize : 1;
+    const suggested = needed > 0 ? Math.ceil(needed / pack - 1e-9) * pack : 0;
+    const o = ord.get(flower);
+    const supplier = o?.supplier ?? c?.supplier ?? null;
+    return { flower, unit: c?.unit ?? "stem", needed, pack, suggested, supplier, ordered: o?.ordered ?? null, note: o?.note ?? null, difference: o?.ordered != null ? Math.round((o.ordered - needed) * 100) / 100 : null, inCatalog: !!c };
+  });
+  rows.sort((a, b) => (a.supplier ?? "~").localeCompare(b.supplier ?? "~") || a.flower.localeCompare(b.flower));
+  return rows;
+}
+
+/** "7 Playa Blanca rose, 8 White hydrangea, 0.33 Eucalyptus" ⇄ { "Playa Blanca rose": 7, ... }. Fractions like 1/3 are allowed. */
+export function parseStems(text: string): { stems: Stems; errors: string[] } {
+  const stems: Stems = {}, errors: string[] = [];
+  for (const raw of text.split(/[,\n;]+/)) {
+    const part = raw.trim();
+    if (!part) continue;
+    const m = part.match(/^(\d+(?:\.\d+)?(?:\s*\/\s*\d+)?)\s*(?:x\s*)?(.+)$/i);
+    if (!m) { errors.push(part); continue; }
+    const [num, den] = m[1].split("/").map((x) => Number(x.trim()));
+    const qty = den ? num / den : num;
+    const name = m[2].trim();
+    if (!(qty > 0) || !name) { errors.push(part); continue; }
+    stems[name] = Math.round(((stems[name] ?? 0) + qty) * 1000) / 1000;
+  }
+  return { stems, errors };
+}
+export const formatStems = (s: Stems) => Object.entries(s).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([f, q]) => `${Math.round(q * 100) / 100} ${f}`).join(", ");

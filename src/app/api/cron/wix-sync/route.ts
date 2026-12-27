@@ -8,7 +8,8 @@ import { applyBookings, undoBookingWins, runSetmoreSync, setmoreConfigured, setm
 import { systemCtx, withCtx } from "@/db/client";
 import { and, eq } from "drizzle-orm";
 import { integrationState } from "@/db/schema";
-import { dateInTz } from "@/lib/dates";
+import { dateInTz, addDaysToDate } from "@/lib/dates";
+import { generateFloralLines } from "@/server/floral";
 import { runNightly } from "@/server/jobs";
 import { buildWeeklySummary, sendWeeklySummary, weeklySummaryTiming } from "@/server/reports/weekly-summary-job";
 import { emailRemindersConfigured, smtpTransport } from "@/server/email-reminders";
@@ -109,6 +110,15 @@ async function handle(req: NextRequest) {
     try {
       // part of the 60s limit, leaving room for the steps after it (each event commits on its own; the next run continues)
       out.ops = await runOpsSync(orgId, { budgetMs: Math.max(5_000, (only === "ops" ? 48_000 : 32_000) - (Date.now() - started)) });
+      // florist sheets follow the Goodshuffle lines just synced (drafts only; the team's edits are never changed)
+      try {
+        const today = dateInTz(new Date());
+        const ctx = systemCtx(orgId);
+        out.floral = await withCtx(ctx, (tx) => generateFloralLines(tx, ctx, today, addDaysToDate(today, 730)));
+      } catch (e) {
+        console.error("[cron] floral generation failed", e);
+        out.floral = { error: (e as Error).message };
+      }
     } catch (e) {
       console.error("[cron] ops sync failed", e);
       out.ops = { error: (e as Error).message };

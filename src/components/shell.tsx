@@ -14,7 +14,7 @@ const DIVISIONS: { key: DivisionKey; label: string; href: string | null; icon: L
   { key: "sales", label: "Sales & CRM", href: "/", icon: Handshake },
   { key: "ops", label: "Fulfillment & Ops", href: "/ops", icon: Truck },
   { key: "finance", label: "Finance", href: "/finance", icon: Landmark },
-  { key: "floral", label: "Floral orders", href: null, icon: Flower2 },
+  { key: "floral", label: "Floral orders", href: "/floral", icon: Flower2 },
   { key: "admin", label: "Admin", href: "/settings", icon: ShieldCheck },
 ];
 
@@ -22,6 +22,7 @@ const under = (path: string, base: string) => path === base || path.startsWith(b
 export function divisionOf(path: string): DivisionKey | "account" {
   if (under(path, "/ops")) return "ops";
   if (under(path, "/finance")) return "finance";
+  if (under(path, "/floral")) return "floral";
   if (under(path, "/settings") || under(path, "/admin")) return "admin";
   if (under(path, "/account")) return "account";
   return "sales";
@@ -41,6 +42,12 @@ export interface ShellProps {
 
 function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSettings" | "access">): Section[] {
   if (division === "ops") return [{ href: "/ops", label: "Event board", icon: CalendarRange, exact: true }];
+  if (division === "floral")
+    return [
+      { href: "/floral", label: "Weeks ahead", icon: Flower2, exact: true },
+      { href: "/floral/week", label: "This week", icon: Flower2 },
+      { href: "/floral/recipes", label: "Recipes & flowers", icon: Flower2 },
+    ];
   if (division === "finance")
     return [
       { href: "/finance", label: "Contracts & revenue", icon: Landmark, exact: true },
@@ -94,7 +101,7 @@ function Initials({ name }: { name: string }) {
 function NavPanel(props: Omit<ShellProps, "children"> & { onNavigate?: () => void }) {
   const path = usePathname();
   const division = divisionOf(path);
-  const allowed = DIVISIONS.filter((d) => d.key === "floral" || (props.access[d.key] ?? "none") !== "none");
+  const allowed = DIVISIONS.filter((d) => (props.access[d.key] ?? "none") !== "none");
   const current = DIVISIONS.find((d) => d.key === division) ?? { key: "account" as const, label: "My account", href: "/account", icon: UserRound };
   const [switcher, setSwitcher] = useState(false);
   return (

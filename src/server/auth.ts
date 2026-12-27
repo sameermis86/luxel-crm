@@ -145,6 +145,9 @@ export type Action =
   | "imports:undo"
   | "ops:view"
   | "ops:write"
+  | "floral:view"
+  | "floral:write"
+  | "floral:manage"
   | "finance:view"
   | "finance:manage"
   | "admin:view"
@@ -166,6 +169,9 @@ const REQUIRES: Record<Action, { module: Module; level: AccessLevel; roles?: Rol
   "imports:undo": { module: "sales", level: "manage" },
   "ops:view": { module: "ops", level: "view" },
   "ops:write": { module: "ops", level: "edit" },
+  "floral:view": { module: "floral", level: "view" },
+  "floral:write": { module: "floral", level: "edit" },
+  "floral:manage": { module: "floral", level: "manage" },
   "finance:view": { module: "finance", level: "view" },
   "finance:manage": { module: "finance", level: "manage" },
   "admin:view": { module: "admin", level: "view" },
