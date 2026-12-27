@@ -1,9 +1,11 @@
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { Ctx, Tx } from "@/db/client";
-import { financeContracts, floralFlowers, floralLines, floralOrdered, floralRecipes, opsEvents, opsItems } from "@/db/schema";
+import { financeContracts, floralEventNotes, floralFlowers, floralLines, floralOrdered, floralRecipes, opsEvents } from "@/db/schema";
 import { audit } from "@/server/audit";
 import { FLOWERS, RECIPES } from "@/lib/floral-defaults";
-import { linesCost, orderByDates, orderSheet, planFloralLines, stemTotals, type Recipe, type Stems } from "@/lib/floral";
+import { linesCost, orderByDates, orderSheet, planInvoiceLines, stemTotals, type Recipe, type Stems } from "@/lib/floral";
+import type { z } from "zod";
+import type { invoiceSyncSchema } from "@/lib/floral";
 import { addDaysToDate } from "@/lib/dates";
 
 /** First use: load the starter catalog and recipes (from the 2026 florist sheets). Never overwrites anything already there. */
@@ -21,29 +23,6 @@ export async function ensureFloralLibrary(tx: Tx, ctx: Ctx) {
 export async function loadRecipes(tx: Tx): Promise<(Recipe & { category: string; description: string | null })[]> {
   const rows = await tx.select().from(floralRecipes).orderBy(asc(floralRecipes.category), asc(floralRecipes.name));
   return rows.map((r) => ({ id: r.id, name: r.name, category: r.category, description: r.description, match: r.match, priority: r.priority, perFoot: r.perFoot, stems: r.stems, active: r.active }));
-}
-
-/**
- * Bring florist sheets in line with Goodshuffle for events from `from` to `to`: new fresh-flower lines become drafts from the
- * recipe library; unedited drafts follow changes; removed Goodshuffle lines are flagged. The team's edits and lines are kept.
- */
-export async function generateFloralLines(tx: Tx, ctx: Ctx, from: string, to: string) {
-  await ensureFloralLibrary(tx, ctx);
-  const events = await tx.select({ id: opsEvents.id }).from(opsEvents).where(and(gte(opsEvents.eventDate, from), lte(opsEvents.eventDate, to), isNull(opsEvents.goneAt)));
-  if (!events.length) return { events: 0, created: 0, updated: 0, flagged: 0, unmatched: 0 };
-  const ids = events.map((e) => e.id);
-  const [items, lines, recipes] = await Promise.all([
-    tx.select({ id: opsItems.id, eventId: opsItems.eventId, area: opsItems.area, name: opsItems.name, qty: opsItems.qty, removedAt: opsItems.removedAt }).from(opsItems).where(and(inArray(opsItems.eventId, ids), eq(opsItems.fromGs, true))),
-    tx.select().from(floralLines).where(inArray(floralLines.eventId, ids)),
-    loadRecipes(tx),
-  ]);
-  const plan = planFloralLines(items, lines, recipes);
-  if (plan.create.length) await tx.insert(floralLines).values(plan.create.map((c) => ({ ...c, orgId: ctx.orgId, source: "auto" }))).onConflictDoNothing();
-  for (const u of plan.update) await tx.update(floralLines).set({ quantity: u.quantity, recipeId: u.recipeId, stems: u.stems, updatedAt: new Date() }).where(eq(floralLines.id, u.id));
-  if (plan.flagRemoved.length) await tx.update(floralLines).set({ removedAt: new Date() }).where(inArray(floralLines.id, plan.flagRemoved));
-  const r = { events: events.length, created: plan.create.length, updated: plan.update.length, flagged: plan.flagRemoved.length, unmatched: plan.unmatched.length };
-  if (r.created || r.updated || r.flagged) await audit(tx, ctx, "floral.generate", `${from}..${to}`, r);
-  return r;
 }
 
 /** Weeks (Monday to Sunday) from `from` with events that have florist lines, for the Floral home. */
@@ -75,6 +54,8 @@ export async function floralWeek(tx: Tx, weekStart: string) {
     tx.select().from(floralOrdered).where(eq(floralOrdered.weekStart, weekStart)),
     loadRecipes(tx),
   ]);
+  const notes = ids.length ? await tx.select().from(floralEventNotes).where(inArray(floralEventNotes.eventId, ids)) : [];
+  const notesBy = new Map(notes.map((n) => [n.eventId, n]));
   const totals: Stems = stemTotals(lines);
   const prices = new Map(catalog.map((c) => [c.name, c.costPerUnit ?? null]));
   // contract totals (Goodshuffle project) for floral cost share; RLS shows them only to people with Finance access
@@ -90,11 +71,40 @@ export async function floralWeek(tx: Tx, weekStart: string) {
     cost: week,
     orderBy: order.week,
     orderByFlower: Object.fromEntries(order.byFlower),
-    events: withLines.map((e) => ({ ...e, cost: linesCost(e.lines, prices), contractTotal: contractBy.get(e.project) ?? null })),
+    events: withLines.map((e) => ({ ...e, cost: linesCost(e.lines, prices), contractTotal: contractBy.get(e.project) ?? null, invoice: notesBy.get(e.id) ?? null })),
     eventsWithout: events.filter((e) => !lines.some((l) => l.eventId === e.id)).length,
     totals,
     sheet: orderSheet(totals, catalog.map((c) => ({ name: c.name, supplier: c.supplier, packSize: c.packSize, unit: c.unit })), ordered).map((r) => ({ ...r, unitCost: prices.get(r.flower) ?? null, orderBy: order.byFlower.get(r.flower) ?? null })),
     catalog,
     recipes,
   };
+}
+
+/**
+ * Florist sheets from the invoices folder (the source Sameer chose): each invoice is matched to its event by Goodshuffle project
+ * number; fresh pieces become lines, the invoice Notes are kept for the florist, and team edits are never changed.
+ */
+export async function applyInvoiceSync(tx: Tx, ctx: Ctx, payload: z.infer<typeof invoiceSyncSchema>) {
+  await ensureFloralLibrary(tx, ctx);
+  const recipes = await loadRecipes(tx);
+  const projects = [...new Set(payload.invoices.map((i) => i.project))];
+  const events = projects.length ? await tx.select({ id: opsEvents.id, project: opsEvents.project }).from(opsEvents).where(and(inArray(opsEvents.project, projects), isNull(opsEvents.goneAt))) : [];
+  const eventBy = new Map(events.map((e) => [e.project, e.id]));
+  const r = { invoices: payload.invoices.length, matched: 0, unmatched: [] as string[], created: 0, updated: 0, flagged: 0, replacedDrafts: 0 };
+  for (const inv of payload.invoices) {
+    const eventId = eventBy.get(inv.project);
+    if (!eventId) { r.unmatched.push(inv.project); continue; }
+    r.matched++;
+    await tx.insert(floralEventNotes).values({ eventId, orgId: ctx.orgId, notes: inv.notes ?? null, sourceFile: inv.file, invoiceDate: inv.invoiceDate ?? null })
+      .onConflictDoUpdate({ target: floralEventNotes.eventId, set: { notes: inv.notes ?? null, sourceFile: inv.file, invoiceDate: inv.invoiceDate ?? null, syncedAt: new Date() } });
+    const lines = await tx.select().from(floralLines).where(eq(floralLines.eventId, eventId));
+    const plan = planInvoiceLines(inv.pieces, lines, recipes);
+    if (plan.dropLegacy.length) await tx.delete(floralLines).where(inArray(floralLines.id, plan.dropLegacy));
+    if (plan.create.length) await tx.insert(floralLines).values(plan.create.map((c) => ({ ...c, orgId: ctx.orgId, eventId, source: "invoice" }))).onConflictDoNothing();
+    for (const u of plan.update) await tx.update(floralLines).set({ name: u.name, area: u.area, quantity: u.quantity, recipeId: u.recipeId, stems: u.stems, instructions: u.instructions, ...(u.restore ? { removedAt: null } : {}), updatedAt: new Date() }).where(eq(floralLines.id, u.id));
+    if (plan.flagRemoved.length) await tx.update(floralLines).set({ removedAt: new Date() }).where(inArray(floralLines.id, plan.flagRemoved));
+    r.created += plan.create.length; r.updated += plan.update.length; r.flagged += plan.flagRemoved.length; r.replacedDrafts += plan.dropLegacy.length;
+  }
+  await audit(tx, ctx, "floral.invoice_sync", null, { ...r, unmatched: r.unmatched.length });
+  return r;
 }

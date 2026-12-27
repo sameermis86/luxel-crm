@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * Floral orders: the florist sheet for each event ("Orders Master" in the 2026 OneDrive files) and the weekly stem order
  * ("Order" tab). Pure functions; the server feeds them Goodshuffle lines (ops_items), florist lines and the recipe library.
@@ -165,4 +167,54 @@ export function orderByDates(events: { eventDate: string; lines: Pick<FloralLine
   for (const [f, d] of first) byFlower.set(f, minusDays(d, leadDays.get(f) ?? fallbackLead));
   const week = [...byFlower.values()].sort()[0] ?? null;
   return { byFlower, week };
+}
+
+/* ------------------------------ source: the invoices folder ------------------------------ */
+
+export const invoicePieceSchema = z.object({
+  key: z.string().min(1).max(40),
+  section: z.string().max(300).nullish(),
+  qty: z.number().positive().max(10_000),
+  piece: z.string().trim().min(1).max(200),
+  instructions: z.string().max(1000).nullish(),
+  text: z.string().max(400).nullish(),
+});
+export const invoiceSyncSchema = z.object({
+  invoices: z.array(z.object({
+    project: z.string().regex(/^\d{4,12}$/),
+    invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+    eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+    file: z.string().max(300),
+    notes: z.string().max(1000).nullish(),
+    pieces: z.array(invoicePieceSchema).max(300),
+  })).max(2000),
+}).strict();
+export type InvoicePiece = z.infer<typeof invoicePieceSchema>;
+
+type ExistingLine = FloralLine & { source: string; sourceKey: string | null };
+
+/**
+ * Bring one event's florist sheet in line with its invoice: each fresh piece becomes (or updates) a line keyed "inv:<key>";
+ * pieces gone from the invoice are flagged; old drafts made from Goodshuffle items are dropped once an invoice exists.
+ * Lines the team edited or added are never touched.
+ */
+export function planInvoiceLines(pieces: InvoicePiece[], lines: ExistingLine[], recipes: Recipe[]) {
+  const byKey = new Map(lines.filter((l) => l.sourceKey).map((l) => [l.sourceKey!, l]));
+  const create: { sourceKey: string; name: string; area: string | null; quantity: number; recipeId: string | null; stems: Stems; instructions: string | null }[] = [];
+  const update: { id: string; name: string; area: string | null; quantity: number; recipeId: string | null; stems: Stems; instructions: string | null; restore: boolean }[] = [];
+  const seen = new Set<string>();
+  for (const p of pieces) {
+    const sourceKey = `inv:${p.key}`;
+    seen.add(sourceKey);
+    const r = pickRecipe(`${p.piece} ${p.text ?? ""}`, recipes);
+    const quantity = r?.perFoot ? p.qty * (feetFrom(p.text ?? p.piece) ?? DEFAULT_RUNNER_FEET) : p.qty;
+    const row = { sourceKey, name: p.piece, area: p.section ?? null, quantity, recipeId: r?.id ?? null, stems: r?.stems ?? {}, instructions: p.instructions ?? null };
+    const line = byKey.get(sourceKey);
+    if (!line) create.push(row);
+    else if (!line.edited && (line.quantity !== quantity || line.name !== row.name || line.recipeId !== row.recipeId || (line.removedAt != null) || !sameStems(line.stems, row.stems)))
+      update.push({ id: line.id, name: row.name, area: row.area, quantity, recipeId: row.recipeId, stems: row.stems, instructions: row.instructions, restore: line.removedAt != null });
+  }
+  const flagRemoved = lines.filter((l) => l.source === "invoice" && l.sourceKey && !seen.has(l.sourceKey) && !l.edited && !l.removedAt).map((l) => l.id);
+  const dropLegacy = lines.filter((l) => l.source === "auto" && !l.edited).map((l) => l.id);
+  return { create, update, flagRemoved, dropLegacy };
 }

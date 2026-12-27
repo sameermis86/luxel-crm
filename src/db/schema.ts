@@ -658,15 +658,26 @@ export const floralLines = pgTable(
     recipeId: uuid("recipe_id").references(() => floralRecipes.id),
     stems: jsonb("stems").$type<Record<string, number>>().notNull().default({}), // flower name -> stems per unit (copied from the recipe)
     instructions: text("instructions"),
-    source: text("source").notNull().default("auto"), // auto | team
+    source: text("source").notNull().default("auto"), // invoice | team (auto: legacy Goodshuffle-item drafts)
+    sourceKey: text("source_key"), // invoice piece key ("inv:<block>-<item>") so re-syncs update the same line
     edited: boolean("edited").notNull().default(false),
     removedAt: ts("removed_at"),
     updatedBy: uuid("updated_by").references(() => users.id),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
-  (t) => [index("floral_lines_event").on(t.orgId, t.eventId), uniqueIndex("floral_lines_ops_item").on(t.opsItemId)],
+  (t) => [index("floral_lines_event").on(t.orgId, t.eventId), uniqueIndex("floral_lines_ops_item").on(t.opsItemId), uniqueIndex("floral_lines_source_key").on(t.eventId, t.sourceKey)],
 );
+
+/** What the client's invoice says about flowers (its Notes: palette, "faux except personal flowers"…) and which file it came from. */
+export const floralEventNotes = pgTable("floral_event_notes", {
+  eventId: uuid("event_id").primaryKey().references(() => opsEvents.id),
+  orgId: uuid("org_id").notNull().references(() => orgs.id),
+  notes: text("notes"),
+  sourceFile: text("source_file"),
+  invoiceDate: date("invoice_date", { mode: "string" }),
+  syncedAt: ts("synced_at").notNull().defaultNow(),
+});
 
 /** What the team actually ordered for a weekend, per flower (the "Ordered? / From whom?" columns). */
 export const floralOrdered = pgTable(

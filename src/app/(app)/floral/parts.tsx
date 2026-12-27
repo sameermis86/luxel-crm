@@ -2,25 +2,9 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { addFlowerAction, addLineAction, generateNowAction, removeLineAction, saveFlowerAction, saveLineAction, saveOrderedAction, saveRecipeAction, swapFlowerAction, type R } from "./actions";
+import { addFlowerAction, addLineAction, removeLineAction, saveFlowerAction, saveLineAction, saveOrderedAction, saveRecipeAction, swapFlowerAction, type R } from "./actions";
 
 const Msg = ({ s }: { s: R | null }) => (s ? <span role="status" className={`text-xs ${s.ok ? "text-muted" : "font-semibold text-ink"}`}>{s.ok ? s.message ?? "Saved" : s.error}</span> : null);
-
-export function GenerateButton({ primary = true }: { primary?: boolean }) {
-  const router = useRouter();
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <button type="button" className={primary ? "btn-primary" : "btn"} disabled={pending} onClick={() => start(async () => {
-        const r = await generateNowAction();
-        setMsg(r.ok && r.data ? `${r.data.created} new, ${r.data.updated} updated, ${r.data.flagged} removed in Goodshuffle${r.data.unmatched ? `, ${r.data.unmatched} need a recipe` : ""}` : r.ok ? "Up to date" : r.error);
-        router.refresh();
-      })}>{pending ? "Updating…" : "Update from Goodshuffle"}</button>
-      {msg && <span role="status" className="text-[13px] text-muted">{msg}</span>}
-    </span>
-  );
-}
 
 type Recipe = { id: string; name: string };
 type Line = { id: string; name: string; quantity: number; recipeId: string | null; stemsText: string; instructions: string | null; source: string; edited: boolean; removed: boolean; needsRecipe: boolean; fromGs: boolean };
@@ -34,7 +18,7 @@ export function LineRow({ line, recipes, canEdit }: { line: Line; recipes: Recip
   if (line.removed) {
     return (
       <li className="border-b border-rule py-2 text-[13px] text-muted">
-        <span className="line-through">{line.quantity} × {line.name}</span> <span>· removed in Goodshuffle{line.edited ? " or by the team" : ""}</span>
+        <span className="line-through">{line.quantity} × {line.name}</span> <span>· {line.edited ? "hidden by the team" : "no longer on the invoice"}</span>
       </li>
     );
   }
@@ -43,7 +27,7 @@ export function LineRow({ line, recipes, canEdit }: { line: Line; recipes: Recip
       <div className="flex items-start gap-3">
         <span className="w-12 shrink-0 text-right font-semibold tabular">{line.quantity}</span>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold">{line.name}{line.source === "team" ? <span className="font-normal text-muted"> · added by the team</span> : line.edited ? <span className="font-normal text-muted"> · edited</span> : <span className="font-normal text-muted"> · draft from Goodshuffle</span>}</p>
+          <p className="text-[13px] font-semibold">{line.name}{line.source === "team" ? <span className="font-normal text-muted"> · added by the team</span> : line.edited ? <span className="font-normal text-muted"> · edited</span> : <span className="font-normal text-muted"> · from the invoice</span>}</p>
           <p className={`text-[13px] ${line.needsRecipe ? "font-semibold text-ink" : "text-muted"}`}>{line.needsRecipe ? "Needs a recipe: pick one or write the stems." : line.stemsText}</p>
           {line.instructions && <p className="text-[13px]">{line.instructions}</p>}
         </div>

@@ -112,3 +112,26 @@ describe("starter catalog prices (2026 supplier invoices)", () => {
     expect(by.get("White spray rose")).toBeUndefined();
   });
 });
+
+import { planInvoiceLines } from "@/lib/floral";
+describe("planning lines from an invoice", () => {
+  const base = { eventId: "e1", opsItemId: null, area: null, recipeId: null, stems: {}, removedAt: null };
+  it("creates keyed lines, keeps edits, flags dropped pieces, drops unedited Goodshuffle drafts", () => {
+    const lines = [
+      { ...base, id: "a", name: "Bride Bouquet", quantity: 1, edited: false, source: "invoice", sourceKey: "inv:5-1", recipeId: byName("Bridal bouquet, Effortless").id, stems: byName("Bridal bouquet, Effortless").stems },
+      { ...base, id: "b", name: "Bridesmaid Bouquets", quantity: 6, edited: true, source: "invoice", sourceKey: "inv:5-2" },
+      { ...base, id: "c", name: "Corsages", quantity: 2, edited: false, source: "invoice", sourceKey: "inv:5-9" },
+      { ...base, id: "d", name: "Old draft", quantity: 3, edited: false, source: "auto", sourceKey: null },
+      { ...base, id: "e", name: "Team piece", quantity: 1, edited: true, source: "team", sourceKey: null },
+    ];
+    const p = planInvoiceLines([
+      { key: "5-1", qty: 1, piece: "Bride Bouquet" },
+      { key: "5-2", qty: 4, piece: "Bridesmaid Bouquets" },
+      { key: "5-3", qty: 8, piece: "Boutonnieres" },
+    ], lines, recipes);
+    expect(p.create.map((c) => [c.sourceKey, c.quantity, c.recipeId])).toEqual([["inv:5-3", 8, byName("Boutonniere").id]]);
+    expect(p.update).toEqual([]); // a unchanged, b edited by the team
+    expect(p.flagRemoved).toEqual(["c"]);
+    expect(p.dropLegacy).toEqual(["d"]);
+  });
+});

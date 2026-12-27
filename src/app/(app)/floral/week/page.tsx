@@ -72,11 +72,13 @@ export default async function FloralWeekPage({ searchParams }: { searchParams: P
 
           <section aria-labelledby="h-sheets">
             <h2 id="h-sheets" className="mb-1 text-[length:var(--text-section)]">Florist sheets</h2>
-            <p className="mb-3 text-[13px] text-muted">Drafted from Goodshuffle with the recipe library. Change flowers and colours per couple; a saved line is the team&apos;s and the sync won&apos;t change it.</p>
+            <p className="mb-3 text-[13px] text-muted">Read from each couple&apos;s invoice (OneDrive invoices folder) with the recipe library. Change flowers and colours per couple; a saved line is the team&apos;s and the sync won&apos;t change it.</p>
             {w.events.map((e) => (
               <article key={e.id} className="mb-8 border-t border-rule pt-3">
                 <h3 className="text-[15px] font-semibold"><span className="tabular">{fmt(e.eventDate, { weekday: "short", month: "short", day: "numeric" })}</span> · {e.client || e.name}</h3>
                 <p className="mb-1 text-[13px] text-muted">{[e.venue, `Goodshuffle ${e.project}`].filter(Boolean).join(" · ")} · <Link href={`/ops/events/${e.id}`} className="underline underline-offset-2">Event board</Link></p>
+                {e.invoice?.notes && <p className="mb-1 border-l-2 border-ink pl-2 text-[13px]"><span className="font-semibold">Invoice notes:</span> {e.invoice.notes}</p>}
+                {e.invoice && <p className="mb-1 text-xs text-muted">From {e.invoice.sourceFile}{e.invoice.invoiceDate ? `, invoice dated ${fmt(e.invoice.invoiceDate, { month: "short", day: "numeric", year: "numeric" })}` : ""}</p>}
                 {e.cost.cost > 0 && (
                   <p className="mb-1 text-[13px]">Floral cost <span className="font-semibold tabular">{money(e.cost.cost)}</span>{e.contractTotal ? <span className="text-muted"> · {Math.round((e.cost.cost / e.contractTotal) * 100)}% of the {money(e.contractTotal)} contract</span> : null}{e.cost.unpriced.length ? <span className="text-muted"> · not priced: {e.cost.unpriced.join(", ")}</span> : null}</p>
                 )}

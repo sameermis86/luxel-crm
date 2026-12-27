@@ -4,7 +4,9 @@ Modelled on Luxel's 2026 florist files in OneDrive (`003 Logistics and Operation
 an **Orders Master** tab (one row per piece per couple: quantity, piece, recipe written out, stems per flower, totals) and an
 **Order** tab (per flower: needed, ordered, supplier, difference). OneDrive stays read only; the app does this work instead.
 
-**How 2027 is automated**
+**Source (Sameer, 2026-12-27): the invoices folder, not Goodshuffle items.** See "From the invoices folder" below; the steps under "How 2027 is automated" describe the first version (Goodshuffle items), now retired.
+
+**How 2027 is automated (first version, retired)**
 1. The scheduled Goodshuffle/Ops sync (every 15 min) brings each signed event's lines into `ops_items`. Right after, `generateFloralLines`
    (`src/server/floral`) turns fresh-flower lines into draft florist lines (`floral_lines`): silk/faux/LED pieces are skipped
    (`isFreshItem`), the recipe is picked by name (`pickRecipe`, most specific wins), runners multiply by the feet in the name.
@@ -31,3 +33,14 @@ manage; give the florist Floral edit in Admin → Team & access.
 Fair Trade Floral), before HST, per stem or bunch (migration 0034 fills blanks only; never overwrites a price the team entered).
 Not included: OFG's 3% admin fee, delivery ($35-40) and bucket rent/deposits. No invoice price yet: white spray rose, candlelight rose,
 white stock, phalaenopsis, baby's breath (the OFG gypsophila line's unit is unclear).
+
+**From the invoices folder (current source)**
+1. Every morning a scheduled session lists `002 Quotes Sales and Proposals/05. Invoices/<year>/<month>/<weekend>` in OneDrive
+   (read only), downloads the invoice PDFs and runs `scripts/floral-from-invoices.py` locally (client details never pass through chat).
+   Newest invoice per Goodshuffle project wins (latest invoice date, then V2 over V1).
+2. Fresh pieces only: a section titled "... Fresh", or lines naming fresh flowers, bouquets, boutonnieres, corsages, petals, crowns;
+   silk/faux/LED never; when the Notes say all flowers are faux "except personal flowers", only personal pieces count.
+3. `POST /api/floral/invoices` (header `x-luxel-sync-token`, same key as the orders sync) matches each invoice to its event by project
+   number, keeps the invoice Notes for the florist (palette etc.), and creates or updates lines keyed `inv:<block>-<item>`. Team edits
+   and team lines are never touched; pieces gone from the invoice are flagged; earlier Goodshuffle-item drafts are dropped.
+4. Invoices whose project has no Ops event yet are reported as unmatched (they appear after the Goodshuffle sync brings the event in).

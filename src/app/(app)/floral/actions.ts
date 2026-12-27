@@ -6,7 +6,6 @@ import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { withCtx } from "@/db/client";
 import { floralFlowers, floralLines, floralOrdered, floralRecipes, opsEvents } from "@/db/schema";
 import { requireSession, ctxFor, authorize, ForbiddenError } from "@/server/auth";
-import { generateFloralLines } from "@/server/floral";
 import { parseStems, swapFlower } from "@/lib/floral";
 import { addDaysToDate, dateInTz } from "@/lib/dates";
 import { audit } from "@/server/audit";
@@ -33,19 +32,6 @@ function stemsFrom(text: string) {
   const { stems, errors } = parseStems(text);
   if (errors.length) throw new Error(`Check these stems: ${errors.join(", ")} (write like "7 Playa Blanca rose, 1/3 Eucalyptus")`);
   return stems;
-}
-
-/** Build or refresh draft florist lines from Goodshuffle now (the scheduled sync does this too). */
-export async function generateNowAction(): Promise<R<{ created: number; updated: number; flagged: number; unmatched: number }>> {
-  const session = await requireSession();
-  const res = await run(async () => {
-    authorize(session, "floral:write");
-    const ctx = ctxFor(session);
-    const today = dateInTz(new Date());
-    return withCtx(ctx, (tx) => generateFloralLines(tx, ctx, today, addDaysToDate(today, 730)));
-  });
-  revalidatePath("/floral", "layout");
-  return res;
 }
 
 const lineSchema = z.object({ quantity: qty, recipeId: z.string().uuid().or(z.literal("")).optional(), stems: z.string().max(2000).optional(), instructions: z.string().max(2000).optional(), name: z.string().trim().min(1).max(200).optional() });
