@@ -41,6 +41,9 @@ white stock, phalaenopsis, baby's breath (the OFG gypsophila line's unit is uncl
 2. Fresh pieces only: a section titled "... Fresh", or lines naming fresh flowers, bouquets, boutonnieres, corsages, petals, crowns;
    silk/faux/LED never; when the Notes say all flowers are faux "except personal flowers", only personal pieces count.
 3. `POST /api/floral/invoices` (header `x-luxel-sync-token`, same key as the orders sync) matches each invoice to its event by project
-   number, keeps the invoice Notes for the florist (palette etc.), and creates or updates lines keyed `inv:<block>-<item>`. Team edits
-   and team lines are never touched; pieces gone from the invoice are flagged; earlier Goodshuffle-item drafts are dropped.
+   number, keeps the invoice Notes for the florist (palette etc.), and creates or updates lines keyed by piece name (`inv:<slug>#<n>`).
+   Team edits and team lines are never touched; an untouched line gone from the invoice is removed, an edited one is flagged;
+   earlier Goodshuffle-item drafts are dropped.
+5. Invoices have two layouts and both are read: packages (title, then "qty piece - details" lines, one price) and priced items
+   (piece name, then its description, then "qty $unit $total"). The description becomes the florist's instructions.
 4. Invoices whose project has no Ops event yet are reported as unmatched (they appear after the Goodshuffle sync brings the event in).

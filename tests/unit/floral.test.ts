@@ -121,6 +121,7 @@ describe("planning lines from an invoice", () => {
       { ...base, id: "a", name: "Bride Bouquet", quantity: 1, edited: false, source: "invoice", sourceKey: "inv:5-1", recipeId: byName("Bridal bouquet, Effortless").id, stems: byName("Bridal bouquet, Effortless").stems },
       { ...base, id: "b", name: "Bridesmaid Bouquets", quantity: 6, edited: true, source: "invoice", sourceKey: "inv:5-2" },
       { ...base, id: "c", name: "Corsages", quantity: 2, edited: false, source: "invoice", sourceKey: "inv:5-9" },
+      { ...base, id: "f", name: "Flower girl", quantity: 1, edited: true, source: "invoice", sourceKey: "inv:5-8" },
       { ...base, id: "d", name: "Old draft", quantity: 3, edited: false, source: "auto", sourceKey: null },
       { ...base, id: "e", name: "Team piece", quantity: 1, edited: true, source: "team", sourceKey: null },
     ];
@@ -131,7 +132,7 @@ describe("planning lines from an invoice", () => {
     ], lines, recipes);
     expect(p.create.map((c) => [c.sourceKey, c.quantity, c.recipeId])).toEqual([["inv:5-3", 8, byName("Boutonniere").id]]);
     expect(p.update).toEqual([]); // a unchanged, b edited by the team
-    expect(p.flagRemoved).toEqual(["c"]);
-    expect(p.dropLegacy).toEqual(["d"]);
+    expect(p.flagRemoved).toEqual(["f"]); // edited by the team: kept, flagged
+    expect(p.dropLegacy).toEqual(["d", "c"]); // untouched: the invoice decides
   });
 });

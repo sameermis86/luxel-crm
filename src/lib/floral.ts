@@ -172,7 +172,7 @@ export function orderByDates(events: { eventDate: string; lines: Pick<FloralLine
 /* ------------------------------ source: the invoices folder ------------------------------ */
 
 export const invoicePieceSchema = z.object({
-  key: z.string().min(1).max(40),
+  key: z.string().min(1).max(80),
   section: z.string().max(300).nullish(),
   qty: z.number().positive().max(10_000),
   piece: z.string().trim().min(1).max(200),
@@ -195,7 +195,7 @@ type ExistingLine = FloralLine & { source: string; sourceKey: string | null };
 
 /**
  * Bring one event's florist sheet in line with its invoice: each fresh piece becomes (or updates) a line keyed "inv:<key>";
- * pieces gone from the invoice are flagged; old drafts made from Goodshuffle items are dropped once an invoice exists.
+ * untouched lines gone from the invoice are removed (edited ones are flagged); old drafts made from Goodshuffle items are dropped.
  * Lines the team edited or added are never touched.
  */
 export function planInvoiceLines(pieces: InvoicePiece[], lines: ExistingLine[], recipes: Recipe[]) {
@@ -214,7 +214,9 @@ export function planInvoiceLines(pieces: InvoicePiece[], lines: ExistingLine[], 
     else if (!line.edited && (line.quantity !== quantity || line.name !== row.name || line.recipeId !== row.recipeId || (line.removedAt != null) || !sameStems(line.stems, row.stems)))
       update.push({ id: line.id, name: row.name, area: row.area, quantity, recipeId: row.recipeId, stems: row.stems, instructions: row.instructions, restore: line.removedAt != null });
   }
-  const flagRemoved = lines.filter((l) => l.source === "invoice" && l.sourceKey && !seen.has(l.sourceKey) && !l.edited && !l.removedAt).map((l) => l.id);
-  const dropLegacy = lines.filter((l) => l.source === "auto" && !l.edited).map((l) => l.id);
+  // gone from the invoice: an untouched line simply goes (the invoice is the source); a line the team edited stays, flagged
+  const gone = lines.filter((l) => l.source === "invoice" && l.sourceKey && !seen.has(l.sourceKey));
+  const flagRemoved = gone.filter((l) => l.edited && !l.removedAt).map((l) => l.id);
+  const dropLegacy = [...lines.filter((l) => l.source === "auto" && !l.edited), ...gone.filter((l) => !l.edited)].map((l) => l.id);
   return { create, update, flagRemoved, dropLegacy };
 }

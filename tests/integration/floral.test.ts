@@ -44,14 +44,14 @@ describe("floral sheets from the invoices folder (database)", () => {
     expect(w.totals["Playa Blanca rose"]).toBe(12 + 4 * 8);
   });
 
-  it("re-sync: quantities follow the invoice, team edits stay, dropped pieces are flagged", async () => {
+  it("re-sync: quantities follow the invoice, team edits stay, untouched dropped pieces go", async () => {
     await withCtx(env.as(env.sameer), (tx) => tx.update(floralLines).set({ quantity: 6, edited: true }).where(eq(floralLines.name, "Bridesmaid Bouquets")));
     const body = await (await post(invoice([{ key: "5-1", qty: 1, piece: "Bride Bouquet" }, { key: "5-2", qty: 5, piece: "Bridesmaid Bouquets" }]))).json();
-    expect(body).toMatchObject({ created: 0, flagged: 1 });
+    expect(body).toMatchObject({ created: 0, flagged: 0, replacedDrafts: 1 });
     const rows = await withCtx(env.sys, (tx) => tx.select().from(floralLines));
     const by = (n: string) => rows.find((r) => r.name === n)!;
     expect(by("Bridesmaid Bouquets").quantity).toBe(6); // the team's number, not the invoice's 5
-    expect(by("Boutonnieres All Burgundy Calla Lily").removedAt).not.toBeNull();
+    expect(rows.find((r) => r.name === "Boutonnieres All Burgundy Calla Lily")).toBeUndefined();
   });
 
   it("access: no Floral access means nothing visible; edit can't change the recipe library", async () => {
@@ -61,7 +61,7 @@ describe("floral sheets from the invoices folder (database)", () => {
     const sql = ownerSql();
     await sql`insert into user_access (org_id, user_id, module, level) values (${env.orgId}, ${u.id}, 'floral', 'edit') on conflict (user_id, module) do update set level = 'edit'`;
     await sql.end();
-    expect((await withCtx(staff, (tx) => tx.select().from(floralLines))).length).toBe(3);
+    expect((await withCtx(staff, (tx) => tx.select().from(floralLines))).length).toBe(2);
     expect(await withCtx(staff, (tx) => tx.update(floralRecipes).set({ description: "x" }).returning({ id: floralRecipes.id }))).toHaveLength(0);
   });
 });
