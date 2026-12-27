@@ -19,24 +19,30 @@ ITEM = re.compile(r"^(\.{2,}\s*)?(\d+(?:\.\d+)?)(\s*\*\s*\d+(?:\.\d+)?)?\s+(.+)$
 INLINE_PRICE = re.compile(r"\s+\d+(\.\d+)? \$[\d,]+\.\d\d \$[\d,]+\.\d\d$")
 FRESH_WORDS = re.compile(r"fresh|bouquet|boutonn?i[eè]re|corsage|flower girl|petals|flower crown|floral crown|toss", re.I)
 PERSONAL = re.compile(r"bouquet|boutonn?i[eè]re|corsage|flower girl|crown|toss", re.I)
-NOT_FRESH = re.compile(r"\b(silk|faux|artificial|led|acrylic)\b", re.I)
+NOT_FRESH = re.compile(r"\b(silk|faux|artificial|led|acrylic|delivery|pick ?up|setup|set up)\b", re.I)
 
 
 def text_of(path):
     return subprocess.run(["pdftotext", "-raw", "-l", "2", path, "-"], capture_output=True, text=True, check=True).stdout
 
 
+FOOTER = re.compile(r"(\(#\d+\) \d+ of \d+$)|(^\d{1,2}/\d{1,2}/\d{4} \d{1,2}:\d\d [AP]M E[SD]T)|Trowers|^LUXEL DECOR AND FLOWERS$|^Memo: Invoice|^Make checks payable|^Phone: \(|luxeldecor\.com$|^Vaughan, ON", re.I)
+END = {"Logistics", "Totals", "Payments", "Payment Schedule", "Terms and Conditions"}
+
+
 def parse(text, file_name):
-    lines = [l.strip() for l in text.split("\n")]
     project = (re.search(r"Invoice #(\d+)", text) or [None, None])[1]
+    raw = [l.strip() for l in text.split("\n")]
+    # page headers/footers (print time, page x of y, Luxel's own address) are not part of any section
+    lines = [l for l in raw if not FOOTER.search(l)]
     inv = re.search(r"Invoice Date ([A-Z][a-z]{2} \d{1,2}, \d{4})", text)
     invoice_date = datetime.datetime.strptime(inv[1], "%b %d, %Y").date().isoformat() if inv else None
     ev = re.search(r"(\d{1,2})/(\d{1,2})/(\d{4}) - ", text)
     event_date = f"{ev[3]}-{int(ev[1]):02d}-{int(ev[2]):02d}" if ev else None
     notes = ""
-    if "Notes" in lines and "Event Information" in lines:
-        a, b = lines.index("Notes"), lines.index("Event Information")
-        if a < b: notes = " ".join(l for l in lines[a + 1:b] if l)
+    if "Notes" in raw and "Event Information" in raw:
+        a, b = raw.index("Notes"), raw.index("Event Information")
+        if a < b: notes = " ".join(l for l in raw[a + 1:b] if l)
     faux_except_personal = bool(re.search(r"(all|everything)[^.]{0,40}(faux|silk)[^.]{0,60}except[^.]{0,20}personal", notes, re.I))
     all_faux = bool(re.search(r"(all|everything)[^.]{0,40}(faux|silk)", notes, re.I)) and not faux_except_personal
 
@@ -52,7 +58,7 @@ def parse(text, file_name):
         title = INLINE_PRICE.sub("", lines[i])
         i += 1
         items = []
-        while i < len(lines) and lines[i] != HDR and not CLOSE.match(lines[i]) and f"(#{project})" not in lines[i]:
+        while i < len(lines) and lines[i] != HDR and not CLOSE.match(lines[i]) and lines[i] not in END:
             l = lines[i]
             if l:
                 m = ITEM.match(l)
@@ -67,15 +73,17 @@ def parse(text, file_name):
             if faux_except_personal and not (PERSONAL.search(t) or re.search(r"\bfresh\b", t, re.I)): fresh = False
             if all_faux and not re.search(r"\bfresh\b", t, re.I): fresh = False
             if not fresh: continue
-            piece, _, rest = t.partition(" - ")
             qty = it["qty"]
+            if re.match(r"^(ft|feet|foot)\b", t, re.I):  # "40 ft fresh floral arrangement": the qty column is the length
+                t, qty = f"{qty:g} {t}", 1
+            piece, _, rest = t.partition(" - ")
             if qty <= 0: continue
             pieces.append({"key": f"{block}-{n + 1}", "section": title, "qty": qty, "piece": piece.strip()[:200], "instructions": rest.strip()[:1000] or None, "text": t[:400]})
     return {"project": project, "invoiceDate": invoice_date, "eventDate": event_date, "file": file_name, "notes": notes[:1000] or None, "pieces": pieces}
 
 
 def version_rank(name):
-    m = re.search(r"\bV(\d+)\b", name, re.I)
+    m = re.search(r"(?:^|[^a-z0-9])v(\d+)(?:[^0-9]|$)", name, re.I)
     return int(m[1]) if m else 1
 
 
