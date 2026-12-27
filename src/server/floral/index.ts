@@ -1,9 +1,9 @@
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { Ctx, Tx } from "@/db/client";
-import { floralFlowers, floralLines, floralOrdered, floralRecipes, opsEvents, opsItems } from "@/db/schema";
+import { financeContracts, floralFlowers, floralLines, floralOrdered, floralRecipes, opsEvents, opsItems } from "@/db/schema";
 import { audit } from "@/server/audit";
 import { FLOWERS, RECIPES } from "@/lib/floral-defaults";
-import { orderSheet, planFloralLines, stemTotals, type Recipe, type Stems } from "@/lib/floral";
+import { linesCost, orderByDates, orderSheet, planFloralLines, stemTotals, type Recipe, type Stems } from "@/lib/floral";
 import { addDaysToDate } from "@/lib/dates";
 
 /** First use: load the starter catalog and recipes (from the 2026 florist sheets). Never overwrites anything already there. */
@@ -76,13 +76,24 @@ export async function floralWeek(tx: Tx, weekStart: string) {
     loadRecipes(tx),
   ]);
   const totals: Stems = stemTotals(lines);
+  const prices = new Map(catalog.map((c) => [c.name, c.costPerUnit ?? null]));
+  // contract totals (Goodshuffle project) for floral cost share; RLS shows them only to people with Finance access
+  const projects = events.map((e) => e.project);
+  const contracts = projects.length ? await tx.select({ project: financeContracts.project, total: financeContracts.total }).from(financeContracts).where(inArray(financeContracts.project, projects)) : [];
+  const contractBy = new Map(contracts.map((c) => [c.project, c.total]));
+  const withLines = events.map((e) => ({ ...e, lines: lines.filter((l) => l.eventId === e.id) })).filter((e) => e.lines.length);
+  const order = orderByDates(withLines, new Map(catalog.map((c) => [c.name, c.leadDays])));
+  const week = linesCost(lines, prices);
   return {
     weekStart,
     end,
-    events: events.map((e) => ({ ...e, lines: lines.filter((l) => l.eventId === e.id) })).filter((e) => e.lines.length),
+    cost: week,
+    orderBy: order.week,
+    orderByFlower: Object.fromEntries(order.byFlower),
+    events: withLines.map((e) => ({ ...e, cost: linesCost(e.lines, prices), contractTotal: contractBy.get(e.project) ?? null })),
     eventsWithout: events.filter((e) => !lines.some((l) => l.eventId === e.id)).length,
     totals,
-    sheet: orderSheet(totals, catalog.map((c) => ({ name: c.name, supplier: c.supplier, packSize: c.packSize, unit: c.unit })), ordered),
+    sheet: orderSheet(totals, catalog.map((c) => ({ name: c.name, supplier: c.supplier, packSize: c.packSize, unit: c.unit })), ordered).map((r) => ({ ...r, unitCost: prices.get(r.flower) ?? null, orderBy: order.byFlower.get(r.flower) ?? null })),
     catalog,
     recipes,
   };

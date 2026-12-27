@@ -45,10 +45,10 @@ export default async function RecipesPage() {
 
       <section aria-labelledby="h-flowers" className="mt-10">
         <h2 id="h-flowers" className="mb-1 text-[length:var(--text-section)]">Flower catalog</h2>
-        <p className="mb-2 text-[13px] text-muted">Supplier and pack size decide the &quot;To order&quot; number on each week&apos;s stem order.</p>
+        <p className="mb-2 text-[13px] text-muted">Supplier and pack size decide the &quot;To order&quot; number on each week&apos;s stem order. Cost each (per stem or bunch) gives floral cost per event; lead days set the order-by date (transit plus processing before the event).</p>
         <div className="overflow-x-auto">
           <table className="w-full border-t border-rule text-[13px]">
-            <thead><tr className="border-b border-rule"><th className="th pl-0">Flower</th><th className="th">Supplier</th><th className="th text-right">Pack</th><th className="th">Unit</th><th className="th pr-0"><span className="sr-only">Save</span></th></tr></thead>
+            <thead><tr className="border-b border-rule"><th className="th pl-0">Flower</th><th className="th">Supplier</th><th className="th text-right">Pack</th><th className="th">Unit</th><th className="th text-right">Cost each</th><th className="th text-right">Lead days</th><th className="th pr-0"><span className="sr-only">Save</span></th></tr></thead>
             <tbody>{d.flowers.map((f) => <FlowerRow key={f.id} f={f} canManage={d.canManage} />)}</tbody>
           </table>
         </div>

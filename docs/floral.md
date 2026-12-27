@@ -20,3 +20,9 @@ greens by the bunch). Loaded on first visit; managers edit them. Changing a reci
 
 **Access:** module `floral`: view reads, edit changes lines and what was ordered, manage edits the library and catalog. Owners have
 manage; give the florist Floral edit in Admin → Team & access.
+
+**Next-gen features (2026-12-27)** — from a scan of Curate, Details Flowers and florist forums (brain: projects/floral-nextgen.md):
+- **Swap a flower** across a couple's event or the whole week (wholesaler out, palette change), with a stems-each ratio; swapped lines become the team's.
+- **Cost:** cost per stem/bunch in the catalog gives floral cost per event (stems needed × price) and its share of the Goodshuffle contract
+  (contract totals show only to people with Finance access); unpriced flowers are named, never guessed.
+- **Order-by:** each flower's lead days (transit + processing, default 4) give an order-by date from the first event that needs it; the week's is the earliest.

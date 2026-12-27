@@ -80,3 +80,26 @@ describe("recipe text", () => {
     expect(parseStems(formatStems({ "White spray rose": 2 })).stems).toEqual({ "White spray rose": 2 });
   });
 });
+
+import { linesCost, orderByDates, swapFlower } from "@/lib/floral";
+describe("next-gen helpers", () => {
+  it("swaps a flower, merging with one already in the recipe and scaling by a ratio", () => {
+    expect(swapFlower({ "Playa Blanca rose": 7, "White hydrangea": 8 }, "Playa Blanca rose", "Quicksand rose")).toEqual({ "Quicksand rose": 7, "White hydrangea": 8 });
+    expect(swapFlower({ "Playa Blanca rose": 4, "White spray rose": 2 }, "Playa Blanca rose", "White spray rose", 2)).toEqual({ "White spray rose": 10 });
+    expect(swapFlower({ a: 1 }, "b", "c")).toEqual({ a: 1 });
+  });
+  it("costs lines at catalog prices and lists unpriced flowers", () => {
+    const r = linesCost([{ quantity: 10, stems: { "Playa Blanca rose": 7, Eucalyptus: 0.33 }, removedAt: null }], new Map([["Playa Blanca rose", 1.2], ["Eucalyptus", null]]));
+    expect(r).toEqual({ cost: 84, unpriced: ["Eucalyptus"] });
+  });
+  it("order-by: first event needing each flower minus its lead days; week = earliest", () => {
+    const ev = [
+      { eventDate: "2027-08-28", lines: [{ stems: { "Playa Blanca rose": 1, "White hydrangea": 7 }, removedAt: null }] },
+      { eventDate: "2027-08-27", lines: [{ stems: { "Playa Blanca rose": 1 }, removedAt: null }] },
+    ];
+    const r = orderByDates(ev, new Map([["Playa Blanca rose", 6], ["White hydrangea", 3]]));
+    expect(r.byFlower.get("Playa Blanca rose")).toBe("2027-08-21");
+    expect(r.byFlower.get("White hydrangea")).toBe("2027-08-25");
+    expect(r.week).toBe("2027-08-21");
+  });
+});

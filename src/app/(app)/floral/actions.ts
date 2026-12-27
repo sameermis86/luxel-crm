@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { withCtx } from "@/db/client";
-import { floralFlowers, floralLines, floralOrdered, floralRecipes } from "@/db/schema";
+import { floralFlowers, floralLines, floralOrdered, floralRecipes, opsEvents } from "@/db/schema";
 import { requireSession, ctxFor, authorize, ForbiddenError } from "@/server/auth";
 import { generateFloralLines } from "@/server/floral";
-import { parseStems } from "@/lib/floral";
+import { parseStems, swapFlower } from "@/lib/floral";
 import { addDaysToDate, dateInTz } from "@/lib/dates";
 import { audit } from "@/server/audit";
 
@@ -148,7 +148,13 @@ export async function saveRecipeAction(recipeId: string, _prev: unknown, fd: For
   return res.ok ? { ok: true, message: "Saved" } : res;
 }
 
-const flowerSchema = z.object({ supplier: z.string().trim().max(120).optional(), packSize: z.coerce.number().min(0.01).max(10_000), unit: z.enum(["stem", "bunch"]) });
+const flowerSchema = z.object({
+  supplier: z.string().trim().max(120).optional(),
+  packSize: z.coerce.number().min(0.01).max(10_000),
+  unit: z.enum(["stem", "bunch"]),
+  costPerUnit: z.union([z.literal(""), z.coerce.number().min(0).max(10_000)]).optional(),
+  leadDays: z.coerce.number().int().min(0).max(60).optional(),
+});
 
 /** Supplier and pack size for a flower (manage). */
 export async function saveFlowerAction(flowerId: string, _prev: unknown, fd: FormData): Promise<R> {
@@ -157,7 +163,7 @@ export async function saveFlowerAction(flowerId: string, _prev: unknown, fd: For
     authorize(session, "floral:manage");
     const v = flowerSchema.parse(Object.fromEntries(fd));
     const ctx = ctxFor(session);
-    await withCtx(ctx, (tx) => tx.update(floralFlowers).set({ supplier: v.supplier || null, packSize: v.packSize, unit: v.unit }).where(and(eq(floralFlowers.id, id.parse(flowerId)))));
+    await withCtx(ctx, (tx) => tx.update(floralFlowers).set({ supplier: v.supplier || null, packSize: v.packSize, unit: v.unit, costPerUnit: v.costPerUnit === "" || v.costPerUnit === undefined ? null : v.costPerUnit, ...(v.leadDays !== undefined ? { leadDays: v.leadDays } : {}) }).where(and(eq(floralFlowers.id, id.parse(flowerId)))));
   });
   revalidatePath("/floral", "layout");
   return res.ok ? { ok: true, message: "Saved" } : res;
@@ -170,8 +176,37 @@ export async function addFlowerAction(_prev: unknown, fd: FormData): Promise<R> 
     authorize(session, "floral:manage");
     const v = flowerSchema.extend({ name: z.string().trim().min(2).max(120) }).parse(Object.fromEntries(fd));
     const ctx = ctxFor(session);
-    await withCtx(ctx, (tx) => tx.insert(floralFlowers).values({ orgId: ctx.orgId, name: v.name, supplier: v.supplier || null, packSize: v.packSize, unit: v.unit }).onConflictDoNothing());
+    await withCtx(ctx, (tx) => tx.insert(floralFlowers).values({ orgId: ctx.orgId, name: v.name, supplier: v.supplier || null, packSize: v.packSize, unit: v.unit, costPerUnit: v.costPerUnit === "" || v.costPerUnit === undefined ? null : v.costPerUnit, leadDays: v.leadDays ?? 4 }).onConflictDoNothing());
   });
   revalidatePath("/floral", "layout");
   return res.ok ? { ok: true, message: "Added" } : res;
+}
+
+const swapSchema = z.object({ from: z.string().trim().min(1).max(120), to: z.string().trim().min(1, "Pick the replacement flower").max(120), ratio: z.coerce.number().min(0.01).max(100).default(1), eventId: z.string().uuid().or(z.literal("")).optional() });
+
+/** Swap one flower for another across a couple's event or the whole week (wholesaler out, palette change). Swapped lines become the team's. */
+export async function swapFlowerAction(weekStart: string, _prev: unknown, fd: FormData): Promise<R> {
+  const session = await requireSession();
+  let changed = 0;
+  const res = await run(async () => {
+    authorize(session, "floral:write");
+    const w = isoDate.parse(weekStart);
+    const v = swapSchema.parse(Object.fromEntries(fd));
+    const ctx = ctxFor(session);
+    await withCtx(ctx, async (tx) => {
+      const events = v.eventId
+        ? [{ id: v.eventId }]
+        : await tx.select({ id: opsEvents.id }).from(opsEvents).where(and(gte(opsEvents.eventDate, w), lte(opsEvents.eventDate, addDaysToDate(w, 6)), isNull(opsEvents.goneAt)));
+      if (!events.length) return;
+      const lines = await tx.select().from(floralLines).where(and(inArray(floralLines.eventId, events.map((e) => e.id)), isNull(floralLines.removedAt)));
+      for (const l of lines) {
+        if (!(v.from in l.stems)) continue;
+        await tx.update(floralLines).set({ stems: swapFlower(l.stems, v.from, v.to, v.ratio), edited: true, updatedBy: session.userId, updatedAt: new Date() }).where(eq(floralLines.id, l.id));
+        changed++;
+      }
+      await audit(tx, ctx, "floral.swap", v.eventId || w, { from: v.from, to: v.to, ratio: v.ratio, lines: changed });
+    });
+  });
+  revalidatePath("/floral", "layout");
+  return res.ok ? { ok: true, message: `Swapped in ${changed} piece${changed === 1 ? "" : "s"}` } : res;
 }

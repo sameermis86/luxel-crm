@@ -611,6 +611,8 @@ export const floralFlowers = pgTable(
     supplier: text("supplier"),
     packSize: numeric("pack_size", { mode: "number" }).notNull().default(1),
     unit: text("unit").notNull().default("stem"), // stem | bunch
+    costPerUnit: numeric("cost_per_unit", { mode: "number" }), // what Luxel pays per stem or bunch (blank until the team fills it)
+    leadDays: integer("lead_days").notNull().default(4), // order this many days before the event (transit + processing)
     active: boolean("active").notNull().default(true),
     createdAt: ts("created_at").notNull().defaultNow(),
   },

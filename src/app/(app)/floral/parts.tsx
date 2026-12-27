@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { addFlowerAction, addLineAction, generateNowAction, removeLineAction, saveFlowerAction, saveLineAction, saveOrderedAction, saveRecipeAction, type R } from "./actions";
+import { addFlowerAction, addLineAction, generateNowAction, removeLineAction, saveFlowerAction, saveLineAction, saveOrderedAction, saveRecipeAction, swapFlowerAction, type R } from "./actions";
 
 const Msg = ({ s }: { s: R | null }) => (s ? <span role="status" className={`text-xs ${s.ok ? "text-muted" : "font-semibold text-ink"}`}>{s.ok ? s.message ?? "Saved" : s.error}</span> : null);
 
@@ -124,9 +124,9 @@ export function RecipeForm({ recipe, stemsText }: { recipe: { id: string; name: 
   );
 }
 
-export function FlowerRow({ f, canManage }: { f: { id: string; name: string; supplier: string | null; packSize: number; unit: string }; canManage: boolean }) {
+export function FlowerRow({ f, canManage }: { f: { id: string; name: string; supplier: string | null; packSize: number; unit: string; costPerUnit: number | null; leadDays: number }; canManage: boolean }) {
   const [state, action, pending] = useActionState(saveFlowerAction.bind(null, f.id), null);
-  if (!canManage) return <tr className="border-b border-rule"><td className="td pl-0">{f.name}</td><td className="td">{f.supplier ?? "–"}</td><td className="td text-right tabular">{f.packSize}</td><td className="td">{f.unit}</td><td className="td" /></tr>;
+  if (!canManage) return <tr className="border-b border-rule"><td className="td pl-0">{f.name}</td><td className="td">{f.supplier ?? "–"}</td><td className="td text-right tabular">{f.packSize}</td><td className="td">{f.unit}</td><td className="td text-right tabular">{f.costPerUnit != null ? `$${f.costPerUnit}` : "–"}</td><td className="td text-right tabular">{f.leadDays}</td><td className="td" /></tr>;
   const form = `fl-${f.id}`;
   return (
     <tr className="border-b border-rule">
@@ -134,6 +134,8 @@ export function FlowerRow({ f, canManage }: { f: { id: string; name: string; sup
       <td className="td"><input form={form} name="supplier" defaultValue={f.supplier ?? ""} aria-label={`Supplier for ${f.name}`} className="input w-36" /></td>
       <td className="td text-right"><input form={form} name="packSize" type="number" step="any" min="0.01" defaultValue={f.packSize} aria-label={`Pack size for ${f.name}`} className="input w-20 text-right tabular" /></td>
       <td className="td"><select form={form} name="unit" defaultValue={f.unit} aria-label={`Unit for ${f.name}`} className="input w-24"><option value="stem">stems</option><option value="bunch">bunches</option></select></td>
+      <td className="td text-right"><input form={form} name="costPerUnit" type="number" step="0.01" min="0" defaultValue={f.costPerUnit ?? ""} placeholder="–" aria-label={`Cost per ${f.unit} for ${f.name}`} className="input w-20 text-right tabular" /></td>
+      <td className="td text-right"><input form={form} name="leadDays" type="number" step="1" min="0" max="60" defaultValue={f.leadDays} aria-label={`Lead days for ${f.name}`} className="input w-16 text-right tabular" /></td>
       <td className="td pr-0"><form id={form} action={action} className="flex items-center gap-2"><button className="btn-ghost btn-sm" disabled={pending}>Save</button><Msg s={state} /></form></td>
     </tr>
   );
@@ -147,7 +149,30 @@ export function AddFlower() {
       <label className="block"><span className="label">Supplier</span><input name="supplier" className="input w-36" placeholder="OFG" /></label>
       <label className="block"><span className="label">Pack</span><input name="packSize" type="number" step="any" min="0.01" defaultValue={10} className="input w-20 tabular" /></label>
       <label className="block"><span className="label">Unit</span><select name="unit" defaultValue="stem" className="input w-24"><option value="stem">stems</option><option value="bunch">bunches</option></select></label>
+      <label className="block"><span className="label">Cost each</span><input name="costPerUnit" type="number" step="0.01" min="0" className="input w-20 tabular" /></label>
+      <label className="block"><span className="label">Lead days</span><input name="leadDays" type="number" min="0" max="60" defaultValue={4} className="input w-16 tabular" /></label>
       <button className="btn" disabled={pending}>Add flower</button><Msg s={state} />
+    </form>
+  );
+}
+
+/** Swap a flower across the week or one couple's event: wholesaler out of stock, or the palette changed. */
+export function SwapForm({ weekStart, flowers, catalog, events }: { weekStart: string; flowers: string[]; catalog: string[]; events: { id: string; label: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(swapFlowerAction.bind(null, weekStart), null);
+  if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>Swap a flower</button>;
+  return (
+    <form action={action} className="panel mt-2 grid gap-2 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_90px_minmax(0,1fr)]">
+      <label className="block"><span className="label">Replace</span><select name="from" className="input" required>{flowers.map((f) => <option key={f} value={f}>{f}</option>)}</select></label>
+      <label className="block"><span className="label">With</span><input name="to" list="floral-catalog" className="input" placeholder="Quicksand rose" required /><datalist id="floral-catalog">{catalog.map((c) => <option key={c} value={c} />)}</datalist></label>
+      <label className="block"><span className="label">Stems each</span><input name="ratio" type="number" step="any" min="0.01" defaultValue={1} className="input tabular" /></label>
+      <label className="block"><span className="label">Where</span><select name="eventId" defaultValue="" className="input"><option value="">Whole week</option>{events.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select></label>
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-4">
+        <button className="btn-primary btn-sm" disabled={pending}>{pending ? "Swapping…" : "Swap"}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setOpen(false)}>Close</button>
+        <span className="text-xs text-muted">&quot;Stems each&quot; scales the count, e.g. 2 spray roses for every rose.</span>
+        <Msg s={state} />
+      </div>
     </form>
   );
 }

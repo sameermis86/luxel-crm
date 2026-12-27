@@ -120,3 +120,49 @@ export function parseStems(text: string): { stems: Stems; errors: string[] } {
   return { stems, errors };
 }
 export const formatStems = (s: Stems) => Object.entries(s).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([f, q]) => `${Math.round(q * 100) / 100} ${f}`).join(", ");
+
+/* ------------------------------ next-gen: swaps, cost, order-by ------------------------------ */
+
+/** Swap one flower for another in a recipe (wholesaler out, palette change). `ratio` scales the count (e.g. 2 spray roses per rose). */
+export function swapFlower(stems: Stems, from: string, to: string, ratio = 1): Stems {
+  if (!(from in stems) || from === to) return stems;
+  const out: Stems = {};
+  for (const [f, q] of Object.entries(stems)) {
+    const name = f === from ? to : f;
+    const add = f === from ? q * ratio : q;
+    out[name] = Math.round(((out[name] ?? 0) + add) * 1000) / 1000;
+  }
+  return out;
+}
+
+/** Floral cost of lines at catalog prices (stems actually needed, before pack rounding); flowers without a price are listed. */
+export function linesCost(lines: Pick<FloralLine, "quantity" | "stems" | "removedAt">[], prices: Map<string, number | null>) {
+  let cost = 0;
+  const unpriced = new Set<string>();
+  for (const l of lines) {
+    if (l.removedAt) continue;
+    for (const [f, per] of Object.entries(l.stems)) {
+      const p = prices.get(f);
+      if (p == null) unpriced.add(f);
+      else cost += p * per * l.quantity;
+    }
+  }
+  return { cost: Math.round(cost * 100) / 100, unpriced: [...unpriced].sort() };
+}
+
+const minusDays = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") - n * 86_400_000).toISOString().slice(0, 10);
+
+/** Order-by date per flower: the first event that needs it, minus that flower's lead days. The week's date is the earliest. */
+export function orderByDates(events: { eventDate: string; lines: Pick<FloralLine, "stems" | "removedAt">[] }[], leadDays: Map<string, number>, fallbackLead = 4) {
+  const first = new Map<string, string>();
+  for (const e of [...events].sort((a, b) => a.eventDate.localeCompare(b.eventDate))) {
+    for (const l of e.lines) {
+      if (l.removedAt) continue;
+      for (const f of Object.keys(l.stems)) if (!first.has(f)) first.set(f, e.eventDate);
+    }
+  }
+  const byFlower = new Map<string, string>();
+  for (const [f, d] of first) byFlower.set(f, minusDays(d, leadDays.get(f) ?? fallbackLead));
+  const week = [...byFlower.values()].sort()[0] ?? null;
+  return { byFlower, week };
+}
