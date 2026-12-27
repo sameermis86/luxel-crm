@@ -31,7 +31,7 @@ describe("floral module (database)", () => {
     expect(w.totals["White hydrangea"]).toBe(12 * 7 + 4 * 4);
     expect(w.totals["Playa Blanca rose"]).toBe(12 * 7 + 4 * 4 + 12);
     const hyd = w.sheet.find((s) => s.flower === "White hydrangea")!;
-    expect(hyd).toMatchObject({ needed: 100, pack: 35, suggested: 105, supplier: "Apex Flowers" });
+    expect(hyd).toMatchObject({ needed: 100, pack: 35, suggested: 105, supplier: "Fairtrade" });
   });
 
   it("re-running keeps the team's edits", async () => {

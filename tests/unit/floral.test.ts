@@ -65,7 +65,7 @@ describe("stem totals and the order sheet", () => {
     expect(t).toEqual({ "White hydrangea": 144, "Playa Blanca rose": 138, Eucalyptus: 6 });
     const sheet = orderSheet(t, FLOWERS, [{ flower: "Playa Blanca rose", ordered: 150, supplier: null, note: null }]);
     const row = (f: string) => sheet.find((r) => r.flower === f)!;
-    expect(row("White hydrangea")).toMatchObject({ needed: 144, pack: 35, suggested: 175, supplier: "Apex Flowers", ordered: null });
+    expect(row("White hydrangea")).toMatchObject({ needed: 144, pack: 35, suggested: 175, supplier: "Fairtrade", ordered: null });
     expect(row("Playa Blanca rose")).toMatchObject({ suggested: 150, ordered: 150, difference: 12, supplier: "Do Flowers" });
     expect(row("Eucalyptus")).toMatchObject({ suggested: 6, unit: "bunch" });
   });

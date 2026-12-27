@@ -9,7 +9,7 @@ export interface FlowerDefault { name: string; supplier: string; packSize: numbe
 export interface RecipeDefault { name: string; category: "table" | "bouquet" | "personal" | "ceremony" | "lobby" | "other"; match: string[][]; priority?: number; perFoot?: boolean; stems: Record<string, number>; description: string }
 
 export const FLOWERS: FlowerDefault[] = [
-  { name: "White hydrangea", supplier: "Apex Flowers", packSize: 35, unit: "stem", costPerUnit: 2.25 },
+  { name: "White hydrangea", supplier: "Fairtrade", packSize: 35, unit: "stem", costPerUnit: 2.25 },
   { name: "Playa Blanca rose", supplier: "Do Flowers", packSize: 25, unit: "stem", costPerUnit: 1.55 },
   { name: "Quicksand rose", supplier: "Do Flowers", packSize: 25, unit: "stem", costPerUnit: 1.49 },
   { name: "Vendela rose", supplier: "Do Flowers", packSize: 25, unit: "stem", costPerUnit: 1.37 },
