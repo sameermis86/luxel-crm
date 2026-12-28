@@ -83,3 +83,19 @@ sources by leads and bookings.
 
 One printable page before a consultation: event, the date check, venue history, the timeline so far, and the
 questions to cover.
+
+
+## Copilot (lead page drawer)
+
+The Copilot button on a lead opens a drawer (docked right from 1280px, over the page below that; open/closed is remembered).
+It is rules only, built from what the record already says (`src/lib/copilot.ts`), and every item names its source:
+
+- **Next step**: the same `nextStep()` as the lead page, with a button that opens the drafted message. Nothing is sent
+  until a person sends it (CASL rules unchanged; no draft when the lead opted out of both texts and email).
+- **Suggested updates**, one click each, applied by `applyCopilot()` (`src/server/copilot.ts`) through the normal paths
+  (`updateLead`, follow-ups), logged in the timeline. The server rebuilds the list before applying, so only a suggestion
+  that is still offered can be applied. Today: mark Contacted (a message went out but the stage says New), move to Quote
+  out (Goodshuffle shows a quote sent), set a follow-up or move a late one (`moveLateFollowUps`, from the follow-up
+  settings), close as Lost: no response (after the three quote follow-ups and three weeks). It never sets Won.
+- **Risk flags**: no contact for `followUps.staleContactDays` (Settings, default 14), follow-up late, their date already
+  full, they wrote and haven't heard back, opted out of texts and email.

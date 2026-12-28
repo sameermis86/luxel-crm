@@ -179,6 +179,9 @@ select.input-quiet:not(:hover):not(:focus) { background-image: none; }
   }
 }
 
+/* the Copilot drawer docks right and pushes the page on wide screens */
+@media (min-width: 1280px) { body.copilot-open main#main { padding-right: 392px; } }
+
 /* money and dates line up */
 .tabular, time, [data-num] { font-variant-numeric: tabular-nums; }
 

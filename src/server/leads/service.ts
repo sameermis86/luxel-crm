@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql, asc, lte } from "drizzle-orm";
+import { and, eq, isNull, sql, asc, lte, lt } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx, Tx } from "@/db/client";
 import {
@@ -428,6 +428,25 @@ export async function setFollowUp(
   ]);
   await syncNextFollowUp(tx, ctx, leadId, now, { followUpId: fu.id });
   return fu;
+}
+
+/**
+ * Move every late open follow-up on a lead to a new time (Copilot's "set a follow-up" when the current one is late),
+ * so the lead stops counting as overdue without a follow-up being marked done that wasn't. Each move is logged.
+ * With no late follow-up, sets a new one. Returns how many were moved.
+ */
+export async function moveLateFollowUps(tx: Tx, ctx: Ctx, leadId: string, dueAt: Date, now = new Date(), note = "Moved") {
+  const late = await tx.select().from(followUps).where(and(eq(followUps.leadId, leadId), isNull(followUps.doneAt), lt(followUps.dueAt, now)));
+  if (!late.length) {
+    await setFollowUp(tx, ctx, leadId, { dueAt, note }, now);
+    return 0;
+  }
+  for (const fu of late) {
+    await tx.update(followUps).set({ dueAt }).where(eq(followUps.id, fu.id));
+    await writeEvents(tx, ctx, leadId, [{ type: "follow_up_set", oldValue: serialize(fu.dueAt), newValue: serialize(dueAt), payload: { followUpId: fu.id, note: fu.note, movedFrom: serialize(fu.dueAt), via: note } }]);
+  }
+  await syncNextFollowUp(tx, ctx, leadId, now, { moved: late.map((f) => f.id) });
+  return late.length;
 }
 
 export async function completeFollowUp(tx: Tx, ctx: Ctx, followUpId: string, now = new Date(), payload: Record<string, unknown> = {}) {

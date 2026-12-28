@@ -26,6 +26,8 @@ export const followUpSchema = z.object({
   freshInquiryDays: z.number().int().min(1).default(14),
   /** dashboard action queue: chase a quote with no decision after this many days */
   chaseQuoteDays: z.number().int().min(1).default(7),
+  /** Copilot: an open lead with no contact for this many days is flagged at risk */
+  staleContactDays: z.number().int().min(1).default(14),
   /** new-inquiry alerts only for submissions this recent (a sync catching up on old ones stays quiet) */
   newLeadAlertHours: z.number().min(1).default(6),
 });
@@ -230,6 +232,7 @@ export const DEFAULT_SETTINGS: Settings = {
     digestHour: 8,
     freshInquiryDays: 14,
     chaseQuoteDays: 7,
+    staleContactDays: 14,
     newLeadAlertHours: 6,
   },
   utmRules: [

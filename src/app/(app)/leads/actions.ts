@@ -5,6 +5,7 @@ import { PURPOSES, type Purpose } from "@/lib/playbook";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { applyCopilot } from "@/server/copilot";
 import { and, eq, inArray } from "drizzle-orm";
 import { withCtx } from "@/db/client";
 import { appointments, leads, notifications, savedViews, LOST_REASONS, STATUSES, EVENT_TYPES, SOURCES, TIERS } from "@/db/schema";
@@ -591,4 +592,23 @@ export async function setEmailOptOutAction(leadId: string, optOut: boolean): Pro
     revalidatePath("/reminders");
   }
   return res.ok ? { ok: true, message: optOut ? "Won't be emailed again" : "Emails allowed again" } : res;
+}
+
+
+/**
+ * Copilot one-click update. The server rebuilds the lead's Copilot list and applies the suggestion with this id only
+ * if it is still offered, through the same paths as the buttons (updateLead / setFollowUp). Nothing is sent.
+ */
+export async function applyCopilotAction(leadId: string, suggestionId: string): Promise<ActionResult> {
+  const session = await requireSession();
+  const ctx = ctxFor(session);
+  const res = await run(async () => {
+    authorize(session, "leads:write");
+    const id = z.string().uuid().parse(leadId);
+    const sid = z.string().max(40).parse(suggestionId);
+    return withCtx(ctx, (tx) => applyCopilot(tx, ctx, id, sid, new Date()));
+  });
+  revalidatePath(`/leads/${leadId}`);
+  revalidatePath("/leads");
+  return res;
 }

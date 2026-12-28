@@ -19,6 +19,8 @@ import { lastReminders, emailRemindersConfigured } from "@/server/email-reminder
 import { contactFacts, dateCheck, lastInboundEmail, messageOptions } from "@/server/playbook";
 import { nextStep, venueKey, ACTION_LABELS } from "@/lib/playbook";
 import { dateInTz } from "@/lib/dates";
+import { copilot } from "@/lib/copilot";
+import { CopilotDrawer } from "@/components/copilot-drawer";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +59,10 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   // the message panel opens on its own when the next step is a message, or when asked (?msg=… / ?remind=1)
   const remindOpen = canMessage && (!!sp.msg || sp.remind === "1" || (!!step.purpose && step.urgency === "now"));
   const vKey = venueKey(detail.lead.venueName);
+  const cp = readOnly ? null : copilot(lead, facts!, step, check ? { busy: check.busy, booked: check.sameDay.filter((i) => i.kind === "booked").length } : null, page.now, {
+    staleContactDays: page.settings.followUps.staleContactDays,
+    suggestedFollowUp: suggested,
+  });
   const archiveEvent = lead.archivedAt ? [...timeline].sort((a, b) => b.e.seq - a.e.seq).find((t) => t.e.field === "archivedAt" && t.e.newValue)?.e : null;
   const archiveVia = (archiveEvent?.payload as { via?: string; entry?: string } | null) ?? null;
   const archiveWhy = !archiveEvent ? null : archiveVia?.via === "planner" ? `marked as a planner/partner (${archiveVia.entry})` : "import undone";
@@ -114,9 +120,10 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             {lead.status === "unqualified" && lead.unqualifiedReason && <p className="mt-1 text-[13px] text-muted">Unqualified: {lead.unqualifiedReason}</p>}
           </div>
           {!readOnly && (
-            <div className="flex flex-wrap items-center gap-1 max-sm:hidden">
-              <Link href={`/leads/${lead.id}/prep`} className="btn-ghost">Prep sheet</Link>
-              {isOwner && lead.email && <PlannerButton leadId={lead.id} email={lead.email} />}
+            <div className="flex flex-wrap items-center gap-1">
+              {cp && <CopilotDrawer leadId={lead.id} data={cp} canWrite={canWrite} />}
+              <Link href={`/leads/${lead.id}/prep`} className="btn-ghost max-sm:hidden">Prep sheet</Link>
+              {isOwner && lead.email && <span className="max-sm:hidden"><PlannerButton leadId={lead.id} email={lead.email} /></span>}
             </div>
           )}
         </div>
