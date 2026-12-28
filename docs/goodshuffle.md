@@ -7,7 +7,7 @@ on the same 15-minute schedule as the Wix sync.
 | Goodshuffle | CRM |
 |---|---|
 | Quote Sent | Proposal sent (only if the lead hasn't got that far) |
-| Signed / Action Needed | Won (the won contracts) |
+| Signed / Action Needed | Proposal sent (never Won: Won comes from the order list file, docs/order-book.md) |
 | Lost | Lost (reason "Marked lost in Goodshuffle Pro") |
 | New | no change |
 

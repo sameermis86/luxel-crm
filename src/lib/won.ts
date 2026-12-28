@@ -2,10 +2,10 @@ import type { Status } from "@/db/schema";
 import { matchEvent, type CandidateLead } from "./goodshuffle";
 
 /**
- * Won comes from a Goodshuffle Signed / Action Needed contract (the Goodshuffle sync), a booked row on the master
- * order list, or a person. Never from a Setmore meeting. After each order list sync this plan says which leads become
- * Won (a booked row matches them) and which Wons the Setmore sync made (meetings) go back: no person set them, no
- * signed Goodshuffle contract and not on the list. Pure; used by reconcileWon (src/server/won.ts).
+ * Won comes from the order list file (NEW_Luxel Orders 2026, the confirmed contracts) or a person. Nothing else:
+ * not Goodshuffle's calendars, not Setmore. After each order list sync this plan says which leads become Won (a booked
+ * row matches them) and which Wons a sync made go back: not set by a person and not on the list (Goodshuffle-made:
+ * upcoming events only; Setmore-made: any date). Pure; used by reconcileWon (src/server/won.ts).
  */
 
 export interface OrderRowLike { id: string; client: string | null; eventDate: string; venue: string | null; invoiceNumber: string | null }
@@ -24,17 +24,18 @@ export interface WonCandidate extends CandidateLead {
 
 export interface WonPlan {
   win: { leadId: string; recordId: string; from: Status; row: OrderRowLike }[];
-  /** made Won by a Setmore meeting: moved back (no person, no signed Goodshuffle contract, not on the list) */
-  setmoreWins: { leadId: string; recordId: string }[];
+  /** made Won by a sync (Goodshuffle or Setmore), not by a person, and not on the list: moved back */
+  syncWins: { leadId: string; recordId: string; bySetmore: boolean }[];
   /** on the order list but marked Lost by a person: left for a person to decide */
   lostOnList: { leadId: string; recordId: string; row: OrderRowLike }[];
   /** booked rows with no lead, or more than one possible lead */
   unmatched: { row: OrderRowLike; reason: string }[];
 }
 
-export function wonPlan(allRows: OrderRowLike[], leads: WonCandidate[], today: string): WonPlan {
-  const rows = allRows.filter((r) => r.eventDate >= today);
-  const plan: WonPlan = { win: [], setmoreWins: [], lostOnList: [], unmatched: [] };
+export function wonPlan(allRows: OrderRowLike[], leads: WonCandidate[], today: string, opts: { allDates?: boolean; includeLost?: boolean } = {}): WonPlan {
+  // allDates / includeLost: the one-time full clean-up (owner, 2026-12-28): every client on the list Won, any date
+  const rows = opts.allDates ? allRows : allRows.filter((r) => r.eventDate >= today);
+  const plan: WonPlan = { win: [], syncWins: [], lostOnList: [], unmatched: [] };
   const pool = leads.filter((l) => l.status !== "unqualified");
   const onList = new Set<string>();
   for (const row of rows) {
@@ -47,26 +48,30 @@ export function wonPlan(allRows: OrderRowLike[], leads: WonCandidate[], today: s
     if (onList.has(l.id)) continue;
     onList.add(l.id);
     if (l.status === "won") continue;
-    if (l.status === "lost") { plan.lostOnList.push({ leadId: l.id, recordId: l.recordId, row }); continue; }
+    if (l.status === "lost" && !opts.includeLost) { plan.lostOnList.push({ leadId: l.id, recordId: l.recordId, row }); continue; }
     plan.win.push({ leadId: l.id, recordId: l.recordId, from: l.status, row });
   }
-  // a meeting is never a win: any date, or none (Setmore leads often have no event date)
+  // a Won no person set and the list doesn't show goes back. Setmore meetings at any date (they often have none);
+  // anything else only for upcoming events (past events don't matter)
   for (const l of pool) {
-    if (l.status !== "won" || !l.wonBySetmore || l.wonByPerson || onList.has(l.id)) continue;
-    if (l.goodshuffleStatus === "signed" || l.goodshuffleStatus === "action_needed") continue; // a won contract
-    plan.setmoreWins.push({ leadId: l.id, recordId: l.recordId });
+    if (l.status !== "won" || l.wonByPerson || onList.has(l.id)) continue;
+    if (!opts.allDates && !l.wonBySetmore && !(l.eventDate && l.eventDate >= today)) continue;
+    plan.syncWins.push({ leadId: l.id, recordId: l.recordId, bySetmore: l.wonBySetmore });
   }
   return plan;
 }
 
 /** Why a lead is Won, in a few words for the lead header, from its latest move to Won (or how it was created). */
 export function wonReason(
-  e: { actorKind: string; actorName: string | null; via: string | null; created: boolean } | null,
+  e: { actorKind: string; actorName: string | null; via: string | null; created: boolean; match?: string | null; title?: string | null } | null,
   l: { goodshuffleStatus: string | null; sourceDetail: string | null; source?: string | null },
 ): string {
   const gs = l.goodshuffleStatus === "signed" ? "Signed" : l.goodshuffleStatus === "action_needed" ? "Action Needed" : null;
   if (!e) return gs ? `Goodshuffle ${gs}` : "reason not recorded";
-  if (e.via === "goodshuffle") return `from Goodshuffle${gs ? ` (${gs})` : ""}`;
+  if (e.via === "goodshuffle") {
+    const how = e.match === "Same event date and name" ? "matched by event date and name only" : e.match === "Same email or phone" ? "matched by email or phone" : e.match === "Same Goodshuffle project" ? "same project" : null;
+    return [`from Goodshuffle${gs ? ` (${gs})` : ""}`, e.title ? `“${e.title}”` : null, how].filter(Boolean).join(" · ");
+  }
   if (e.via === "order_list") return "from the order list";
   if (e.via === "setmore" || (e.created && l.sourceDetail === "Setmore booking")) return "from a Setmore booking (old rule; the daily check moves it back)";
   if (e.actorKind === "user") return `set by ${e.actorName ?? "a person"}`;

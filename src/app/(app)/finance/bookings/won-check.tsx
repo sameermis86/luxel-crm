@@ -6,7 +6,7 @@ import type { WonCheck } from "@/server/won";
 export function WonCheckPanel({ check }: { check: WonCheck }) {
   const parts = [
     check.won.length ? `${check.won.length} marked Won from the list` : null,
-    check.movedBack.length ? `${check.movedBack.length} Setmore meetings moved back from Won` : null,
+    check.movedBack.length ? `${check.movedBack.length} moved back from Won (not on the list)` : null,
     check.lostOnList.length ? `${check.lostOnList.length} on the list but marked Lost` : null,
     check.unmatched ? `${check.unmatched} upcoming bookings with no matching lead` : null,
   ].filter(Boolean);
@@ -16,7 +16,7 @@ export function WonCheckPanel({ check }: { check: WonCheck }) {
       <summary className="cursor-pointer text-muted">Won check: {parts.length ? parts.join(" · ") : "nothing to change"}</summary>
       <div className="mt-2 space-y-1 text-xs text-muted">
         {check.won.length > 0 && <p>Marked Won: {links(check.won)}</p>}
-        {check.movedBack.length > 0 && <p>Moved back (a meeting isn&apos;t a win): {check.movedBack.map((m) => <span key={m.recordId} className="mr-2"><Link className="link-action" href={`/leads?q=${m.recordId}`}>{m.recordId}</Link> to {STATUS_LABELS[m.to]}</span>)}</p>}
+        {check.movedBack.length > 0 && <p>Moved back (not on the list): {check.movedBack.map((m) => <span key={m.recordId} className="mr-2"><Link className="link-action" href={`/leads?q=${m.recordId}`}>{m.recordId}</Link> to {STATUS_LABELS[m.to]}</span>)}</p>}
         {check.lostOnList.length > 0 && <p>On the list, marked Lost (a person decides): {links(check.lostOnList)}</p>}
         {check.errors.length > 0 && <p className="text-warn">Couldn&apos;t change: {check.errors.map((e) => `${e.recordId} (${e.error})`).join(", ")}</p>}
       </div>

@@ -80,9 +80,10 @@ describe("plannedStatus (forward only)", () => {
     expect(plannedStatus("proposal_sent", "quote_sent")).toBeNull();
     expect(plannedStatus("won", "quote_sent")).toBeNull();
   });
-  it("signed / action needed = won", () => {
-    expect(plannedStatus("proposal_sent", "signed")).toBe("won");
-    expect(plannedStatus("new", "action_needed")).toBe("won");
+  it("signed / action needed never make a lead Won (only the order list or a person does): Quote out at most", () => {
+    expect(plannedStatus("proposal_sent", "signed")).toBeNull();
+    expect(plannedStatus("new", "action_needed")).toBe("proposal_sent");
+    expect(plannedStatus("consult_held", "signed")).toBe("proposal_sent");
     expect(plannedStatus("won", "signed")).toBeNull();
   });
   it("lost marks the lead lost; Goodshuffle never reopens a lost lead", () => {
@@ -114,5 +115,16 @@ describe("Goodshuffle event details", () => {
     const { parseIcs } = await import("@/lib/goodshuffle");
     const [e] = parseIcs("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nCREATED:20260115T143000Z\r\nDTSTART;VALUE=DATE:20270101\r\nEND:VEVENT\r\nEND:VCALENDAR");
     expect(e.created?.toISOString()).toBe("2026-01-15T14:30:00.000Z");
+  });
+});
+
+describe("date + name matching needs the lead's last name", () => {
+  it("a partner's first name or a venue word alone doesn't match", async () => {
+    const { matchEvent } = await import("@/lib/goodshuffle");
+    const lead = { id: "j", firstName: "Jessica", lastName: "Fernandes", partnerName: "Daniel", emailNormalized: null, phoneE164: null, eventDate: "2027-06-12" };
+    const ev = (client: string) => ({ uid: "u", summary: client, description: `Client: ${client}`, location: "", startDate: "2027-06-12" });
+    expect(matchEvent(ev("Daniel Costa"), [lead]).leadId).toBeNull();
+    expect(matchEvent(ev("Jessica Moretti"), [lead]).leadId).toBeNull();
+    expect(matchEvent(ev("Jessica & Daniel Fernandes"), [lead]).leadId).toBe("j");
   });
 });

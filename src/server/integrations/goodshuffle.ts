@@ -102,6 +102,8 @@ export interface GsChange {
   gsStatus: GsStatus;
   eventDate: string | null;
   title: string;
+  /** Goodshuffle project number, when the calendar entry carries one */
+  project?: string | null;
   leadId: string;
   recordId: string;
   leadName: string;
@@ -215,10 +217,11 @@ export async function runGoodshuffleSync(
 
   // Goodshuffle stage tag per lead: the most decisive project wins (a signed job beats an older lost quote)
   const TAG_RANK: Record<GsStatus, number> = { new: 0, lost: 1, quote_sent: 2, action_needed: 3, signed: 4 };
-  const tags = new Map<string, { status: GsStatus; project: string | null }>();
-  const tag = (leadId: string, st: GsStatus, project: string | null) => {
+  const tags = new Map<string, { status: GsStatus; project: string | null; weak: boolean }>();
+  // weak = matched on date and name only: tag the stage, but don't tie the project number to the lead
+  const tag = (leadId: string, st: GsStatus, project: string | null, weak = false) => {
     const prev = tags.get(leadId);
-    if (!prev || TAG_RANK[st] > TAG_RANK[prev.status]) tags.set(leadId, { status: st, project: project ?? prev?.project ?? null });
+    if (!prev || TAG_RANK[st] > TAG_RANK[prev.status]) tags.set(leadId, { status: st, project: weak ? prev?.project ?? null : project ?? prev?.project ?? null, weak });
   };
   const toCreate = new Map<string, { ev: IcsEvent; status: GsStatus }>(); // keyed by project number (or uid)
   const CREATABLE = new Set(["No lead with that event date", "No lead with a matching name on that date"]);
@@ -238,7 +241,7 @@ export async function runGoodshuffleSync(
         unmatched.push({ uid: ev.uid, gsStatus: status, eventDate: ev.startDate, title: ev.summary.slice(0, 120), reason: m.reason });
         continue;
       }
-      tag(m.leadId, status, projectNumber(ev));
+      tag(m.leadId, status, projectNumber(ev), m.how === "date_and_name");
       const prior = seenLead.get(m.leadId);
       if (prior && order.indexOf(prior) > order.indexOf(status)) continue;
       seenLead.set(m.leadId, status);
@@ -253,7 +256,7 @@ export async function runGoodshuffleSync(
       }
       inStep.delete(m.leadId);
       changes.push({
-        uid: ev.uid, gsStatus: status, eventDate: ev.startDate, title: ev.summary.slice(0, 120), leadId: lead.id, recordId: lead.recordId,
+        uid: ev.uid, gsStatus: status, eventDate: ev.startDate, title: ev.summary.slice(0, 120), project: projectNumber(ev), leadId: lead.id, recordId: lead.recordId,
         leadName: [lead.firstName, lead.lastName].filter(Boolean).join(" ") || "(no name)", from: lead.status, to, how: m.reason, applied: false,
       });
     }
@@ -312,16 +315,19 @@ export async function runGoodshuffleSync(
 
   if (mode === "apply") {
     for (const c of changes) {
+      const exact = c.how === "Same email or phone" || c.how === "Same Goodshuffle project";
       // onlyExact: apply phone/email matches; leave name-and-date matches for review
-      if (opts.onlyExact && c.how !== "Same email or phone" && c.how !== "Same Goodshuffle project") continue;
+      if (opts.onlyExact && !exact) continue;
       try {
         await withCtx(ctx, (tx) =>
           updateLead(
             tx,
             ctx,
             c.leadId,
-            c.to === "lost" ? { status: "lost", lostReason: "other", lostReasonDetail: "Marked lost in Goodshuffle Pro" } : { status: c.to },
-            { now, payload: { via: "goodshuffle", goodshuffleStatus: GS_LABELS[c.gsStatus], eventUid: c.uid, match: c.how } },
+            c.to === "lost"
+              ? { status: "lost", lostReason: "other", lostReasonDetail: "Marked lost in Goodshuffle Pro" }
+              : { status: c.to },
+            { now, payload: { via: "goodshuffle", goodshuffleStatus: GS_LABELS[c.gsStatus], eventUid: c.uid, match: c.how, project: c.project ?? null, title: c.title } },
           ),
         );
         c.applied = true;

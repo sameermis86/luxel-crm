@@ -8,7 +8,7 @@ const lead = (o: Partial<WonCandidate>): WonCandidate => ({
 const row = (o: Partial<OrderRowLike>): OrderRowLike => ({ id: o.id ?? "r", client: null, eventDate: "2027-06-12", venue: null, invoiceNumber: null, ...o });
 const plan = (r: OrderRowLike[], l: WonCandidate[]) => wonPlan(r, l, "2026-12-28");
 
-describe("Won: Goodshuffle Signed / Action Needed, the order list, or a person; never a Setmore meeting", () => {
+describe("Won: the order list file or a person; nothing else", () => {
   it("a booked row marks its lead Won; same date, different name doesn't", () => {
     const p = plan([row({ client: "Nina Okafor" })], [
       lead({ id: "a", firstName: "Nina", lastName: "Okafor", eventDate: "2027-06-12", status: "proposal_sent" }),
@@ -17,23 +17,22 @@ describe("Won: Goodshuffle Signed / Action Needed, the order list, or a person; 
     expect(p.win.map((w) => [w.leadId, w.from])).toEqual([["a", "proposal_sent"]]);
   });
 
-  it("a Setmore meeting made Won goes back, dated or not", () => {
+  it("sync-made Wons not on the list go back: Setmore at any date, Goodshuffle for upcoming events", () => {
     const p = plan([], [
       lead({ id: "m1", status: "won", wonBySetmore: true }),
-      lead({ id: "m2", status: "won", wonBySetmore: true, eventDate: "2027-05-01" }),
+      lead({ id: "m2", status: "won", wonBySetmore: true, eventDate: "2026-05-01" }),
+      lead({ id: "gs", status: "won", goodshuffleStatus: "signed", eventDate: "2027-05-01" }), // calendar Signed, not on the list
+      lead({ id: "old", status: "won", goodshuffleStatus: "signed", eventDate: "2026-05-01" }), // past: left alone
     ]);
-    expect(p.setmoreWins.map((x) => x.leadId)).toEqual(["m1", "m2"]);
+    expect(p.syncWins.map((x) => [x.leadId, x.bySetmore])).toEqual([["m1", true], ["m2", true], ["gs", false]]);
   });
 
-  it("keeps Goodshuffle contracts, a person's Won and booked clients, even if Setmore touched them", () => {
+  it("keeps a person's Won and booked clients", () => {
     const p = plan([row({ client: "Nina Okafor" })], [
-      lead({ id: "gs", status: "won", wonBySetmore: true, goodshuffleStatus: "signed" }),
-      lead({ id: "an", status: "won", wonBySetmore: true, goodshuffleStatus: "action_needed" }),
-      lead({ id: "pp", status: "won", wonBySetmore: true, wonByPerson: true }),
-      lead({ id: "ob", status: "won", wonBySetmore: true, firstName: "Nina", lastName: "Okafor", eventDate: "2027-06-12" }),
-      lead({ id: "g2", status: "won" }), // Goodshuffle-made Won: a won contract, never touched
+      lead({ id: "pp", status: "won", wonBySetmore: true, wonByPerson: true, eventDate: "2027-05-01" }),
+      lead({ id: "ob", status: "won", firstName: "Nina", lastName: "Okafor", eventDate: "2027-06-12" }),
     ]);
-    expect(p.setmoreWins).toEqual([]);
+    expect(p.syncWins).toEqual([]);
   });
 
   it("past booked rows are left out; two possible leads: no guess; Lost is left for a person", () => {
@@ -54,6 +53,7 @@ describe("why a lead is Won (lead header)", () => {
   const l = { goodshuffleStatus: null, sourceDetail: null, source: null };
   it("names the source", () => {
     expect(wonReason({ actorKind: "system", actorName: null, via: "goodshuffle", created: false }, { ...l, goodshuffleStatus: "action_needed" })).toBe("from Goodshuffle (Action Needed)");
+    expect(wonReason({ actorKind: "system", actorName: null, via: "goodshuffle", created: false, match: "Same event date and name", title: "Wedding - Smith" }, { ...l, goodshuffleStatus: "signed" })).toBe("from Goodshuffle (Signed) · “Wedding - Smith” · matched by event date and name only");
     expect(wonReason({ actorKind: "system", actorName: null, via: "order_list", created: false }, l)).toBe("from the order list");
     expect(wonReason({ actorKind: "user", actorName: "Mansi", via: null, created: false }, l)).toBe("set by Mansi");
     expect(wonReason({ actorKind: "import", actorName: null, via: null, created: true }, { ...l, source: "goodshuffle", goodshuffleStatus: "signed" })).toBe("created from Goodshuffle (Signed)");

@@ -10,7 +10,7 @@ import { dateInTz } from "@/lib/dates";
 export interface WonCheck {
   at: string;
   won: string[];
-  /** Wons a Setmore meeting made, moved back to the stage their meetings show */
+  /** Wons a sync made that aren't on the list, moved back */
   movedBack: { recordId: string; to: Status }[];
   lostOnList: string[];
   unmatched: number;
@@ -18,11 +18,11 @@ export interface WonCheck {
 }
 
 /**
- * Won comes from Goodshuffle Signed / Action Needed, the master order list, or a person; never a Setmore meeting.
- * Booked rows mark their lead Won; Wons the Setmore sync made (no person, no signed Goodshuffle contract, not on the
- * list) go back to the stage their meetings show. All through updateLead, on the timeline.
+ * Won comes from the order list file or a person. Booked rows mark their lead Won; Wons a sync made that the list
+ * doesn't show go back: Setmore meetings to the stage their meetings show, Goodshuffle ones to Proposal sent.
+ * A person's Won is never touched. All through updateLead, on the timeline.
  */
-export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new Date()): Promise<WonCheck> {
+export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new Date(), opts: { allDates?: boolean; includeLost?: boolean } = {}): Promise<WonCheck> {
   const settings = await getSettings(tx, ctx.orgId);
   const rows = await tx.select({ id: orderBook.id, client: orderBook.client, eventDate: orderBook.eventDate, venue: orderBook.venue, invoiceNumber: orderBook.invoiceNumber }).from(orderBook);
   const pool = await tx
@@ -65,22 +65,30 @@ export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new 
     return { ...l, wonByPerson, wonBySetmore, priorStatus: (w?.oldValue as Status | null) ?? null };
   });
 
-  const plan = wonPlan(rows, candidates, dateInTz(now));
+  const plan = wonPlan(rows, candidates, dateInTz(now), opts);
   const out: WonCheck = { at: now.toISOString(), won: [], movedBack: [], lostOnList: plan.lostOnList.map((x) => x.recordId), unmatched: plan.unmatched.length, errors: [] };
   for (const w of plan.win) {
     try {
-      await tx.transaction((sp) => updateLead(sp, ctx, w.leadId, { status: "won" }, { now, settings, payload: { via: "order_list", invoiceNumber: w.row.invoiceNumber, orderListEventDate: w.row.eventDate } }));
+      const payload = { via: "order_list", invoiceNumber: w.row.invoiceNumber, orderListEventDate: w.row.eventDate, ...(opts.allDates ? { cleanUp: true } : {}) };
+      await tx.transaction(async (sp) => {
+        // Lost can't go straight to Won: reopen to Proposal sent first (both steps on the timeline)
+        if (w.from === "lost") await updateLead(sp, ctx, w.leadId, { status: "proposal_sent" }, { now, settings, payload: { ...payload, reason: "On the order list: reopened to mark Won" } });
+        await updateLead(sp, ctx, w.leadId, { status: "won" }, { now, settings, payload });
+      });
       out.won.push(w.recordId);
     } catch (e) {
       out.errors.push({ recordId: w.recordId, error: (e as Error).message });
     }
   }
-  for (const m of plan.setmoreWins) {
+  for (const m of plan.syncWins) {
     try {
-      const list = await tx.select().from(appointments).where(eq(appointments.leadId, m.leadId));
-      const to: Status = statusForNewLead(list, now, settings.setmore) ?? "consult_held";
-      const target: Status = to === "proposal_sent" || to === "consult_held" || to === "consult_scheduled" ? to : "consult_held";
-      await tx.transaction((sp) => updateLead(sp, ctx, m.leadId, { status: target }, { now, settings, payload: { via: "won_check", reason: "A Setmore meeting isn't a win: Won comes from a signed Goodshuffle contract, the order list or a person" } }));
+      let target: Status = "proposal_sent";
+      if (m.bySetmore) {
+        const list = await tx.select().from(appointments).where(eq(appointments.leadId, m.leadId));
+        const to = statusForNewLead(list, now, settings.setmore) ?? "consult_held";
+        target = to === "proposal_sent" || to === "consult_held" || to === "consult_scheduled" ? to : "consult_held";
+      }
+      await tx.transaction((sp) => updateLead(sp, ctx, m.leadId, { status: target }, { now, settings, payload: { via: "won_check", reason: "Not on the order list (NEW_Luxel Orders 2026): Won comes from the order list or a person" } }));
       out.movedBack.push({ recordId: m.recordId, to: target });
     } catch (e) {
       out.errors.push({ recordId: m.recordId, error: (e as Error).message });
@@ -93,7 +101,7 @@ export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new 
 /** The latest move to Won for one lead (or its creation event when it was created as Won), for `wonReason`. */
 export async function lastWonEvent(tx: Tx, leadId: string) {
   const [e] = await tx
-    .select({ actorKind: leadEvents.actorKind, actorName: users.name, via: sql<string | null>`${leadEvents.payload}->>'via'` })
+    .select({ actorKind: leadEvents.actorKind, actorName: users.name, via: sql<string | null>`${leadEvents.payload}->>'via'`, match: sql<string | null>`${leadEvents.payload}->>'match'`, title: sql<string | null>`${leadEvents.payload}->>'title'` })
     .from(leadEvents)
     .leftJoin(users, eq(users.id, leadEvents.actorId))
     .where(and(eq(leadEvents.leadId, leadId), eq(leadEvents.field, "status"), eq(leadEvents.newValue, "won")))
