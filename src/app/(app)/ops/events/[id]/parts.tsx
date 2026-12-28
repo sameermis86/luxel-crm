@@ -47,7 +47,7 @@ function Tick({ label, by, onChange, disabled }: { label: string; by: string | n
     <label className="flex cursor-pointer items-center justify-center gap-1" title={on ? `${label}${by ? ` by ${by}` : ""}` : `Mark ${label.toLowerCase()}`}>
       <input
         type="checkbox"
-        className="h-4 w-4 accent-[#5F8568]"
+        className="h-4 w-4 accent-[var(--color-em)]"
         checked={on}
         disabled={disabled}
         aria-label={label}
@@ -176,7 +176,7 @@ function TaskTick({ done, onChange }: { done: boolean; onChange: (on: boolean) =
   return (
     <input
       type="checkbox"
-      className="mt-0.5 h-4 w-4 accent-[#5F8568]"
+      className="mt-0.5 h-4 w-4 accent-[var(--color-em)]"
       checked={on}
       onChange={async (e) => {
         const next = e.target.checked;

@@ -93,7 +93,7 @@ export function TrendChart({ data }: { data: ({ label: string; hrefs: Record<Cha
             name={o.label}
             stackId="s"
             fill={C[`ch_${o.key}`]}
-            stroke="#FFFFFF"
+            stroke="var(--color-surface)"
             strokeWidth={2}
             radius={i === series.length - 1 ? [4, 4, 0, 0] : 0}
             cursor="pointer"

@@ -13,7 +13,7 @@ export function LostReasonPicker({ leadId }: { leadId: string }) {
     <span className="inline-flex items-center gap-2">
       <select
         aria-label="Why was it lost?"
-        className="input h-8 w-auto py-0 text-[13px]"
+        className="input h-8 max-sm:h-11 w-auto py-0 text-[13px]"
         defaultValue=""
         disabled={pending}
         onChange={(e) => {

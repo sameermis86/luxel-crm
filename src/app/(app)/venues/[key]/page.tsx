@@ -26,7 +26,7 @@ export default async function VenuePage({ params }: { params: Promise<{ key: str
   const decided = v.leads.filter((l) => l.status === "won" || l.status === "lost").length;
   return (
     <div className="space-y-6">
-      <Link href="/venues" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Venues</Link>
+      <Link href="/venues" className="inline-flex items-center gap-1 text-sm text-muted max-sm:min-h-11 hover:text-ink"><ArrowLeft size={14} /> Venues</Link>
       <header>
         <p className="eyebrow">Venue</p>
         <h1 className="mt-1 text-[length:var(--text-figure)]">{v.name}</h1>

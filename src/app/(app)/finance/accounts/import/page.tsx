@@ -15,7 +15,7 @@ export default async function LedgerImportPage() {
   );
   return (
     <div className="space-y-5">
-      <Link href="/finance/accounts" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Profit &amp; cash</Link>
+      <Link href="/finance/accounts" className="inline-flex items-center gap-1 text-sm text-muted max-sm:min-h-11 hover:text-ink"><ArrowLeft size={14} /> Profit &amp; cash</Link>
       <PageHeader
         eyebrow="Finance"
         title="Upload transactions from Wave"

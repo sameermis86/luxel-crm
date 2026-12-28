@@ -31,7 +31,7 @@ export default async function AuditPage() {
   }), "users:manage");
   return (
     <div className="space-y-5">
-      <Link href="/settings" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Settings</Link>
+      <Link href="/settings" className="inline-flex items-center gap-1 text-sm text-muted max-sm:min-h-11 hover:text-ink"><ArrowLeft size={14} /> Settings</Link>
       <PageHeader eyebrow="Admin" title="Audit log" description="Sign-ins and access changes, newest first" />
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[720px]">

@@ -1,48 +1,54 @@
 @import "tailwindcss";
-@import "@fontsource/ibm-plex-sans/400.css";
-@import "@fontsource/ibm-plex-sans/600.css";
-@import "@fontsource/newsreader/400.css";
-@import "@fontsource/newsreader/500.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+
+/* dark mode: the .dark class on <html> (set before paint from the saved choice or the system setting) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Luxel CRM design system v2: "the studio order book", quieter.
- * Fewer words, clear hierarchy: one figure or name carries each row; the rest is small and grey or appears on hover.
- * Warm paper page, white for things you type into; near-black text, deep bordeaux as the only accent (primary
- * actions and selection), one warning colour for overdue only. Newsreader (serif) for page titles and headline
- * figures; IBM Plex Sans for everything else. Every colour, size and radius lives here; pages never hard-code values.
- *
- * Legacy token names (bloom, stem, sage, amber, paper, card, edge) are kept as aliases so every screen keeps
- * working; new code uses accent / warn / rule / surface.
+ * Luxel CRM design system v3 (Sameer, 2026-12-28): the AI-native CRM canvas look.
+ * Crisp zinc neutrals, 1px borders, high-contrast type (Inter). Accents carry meaning only:
+ * emerald = won/healthy, amber = at risk/overdue, indigo = AI suggestions and focus. The primary button is ink.
+ * Light and dark come from the same tokens: .dark redefines them; pages never hard-code colours.
  */
 @theme {
   /* text */
-  --color-ink: #18181a; /* 17.7:1 on white */
-  --color-ink-soft: #2e2e31;
-  --color-muted: #5c5c61; /* secondary text: 6.6:1 on white, 6.1:1 on surface-2 */
-  --color-faint: #737378; /* placeholders and decoration: 4.6:1 */
+  --color-ink: #09090b;
+  --color-ink-soft: #3f3f46;
+  --color-muted: #52525b; /* 7.7:1 on white */
+  --color-faint: #6b6b73; /* placeholders and decoration: 5.1:1 */
+  --color-on-ink: #ffffff; /* text on an ink (primary) button */
 
-  /* the one accent: deep bordeaux, for primary actions and selection only */
-  --color-accent: #7b1e36; /* 10.1:1 on white */
-  --color-accent-strong: #64182c;
-  --color-accent-soft: #f5ebee; /* selected row / active filter tint */
+  /* "accent" = primary actions and selection: ink, as in the canvas */
+  --color-accent: #09090b;
+  --color-accent-strong: #27272a;
+  --color-accent-soft: #f4f4f5;
 
-  /* the one warning: overdue follow-ups only */
-  --color-warn: #9a3f0c; /* 6.8:1 on white */
-  --color-warn-soft: #fbf0e9;
+  /* semantic accents */
+  --color-em: #047857; /* won / healthy */
+  --color-em-soft: #ecfdf5;
+  --color-warn: #b45309; /* at risk / overdue */
+  --color-warn-soft: #fffbeb;
+  --color-ai: #4338ca; /* AI suggestions, focus ring */
+  --color-ai-soft: #eef2ff;
+  --color-chart-2: #4f46e5;
+  --color-chart-3: #a1a1aa;
 
   /* surfaces and rules */
-  --color-surface: #ffffff; /* inputs, menus, dialogs */
-  --color-page: #faf8f4; /* warm paper: the page itself */
-  --color-surface-2: #f2efe9; /* hover, sunken strip, sidebar */
-  --color-surface-3: #e9e5dd; /* pressed, selected neutral */
-  --color-rule: #e6e1d8; /* hairlines */
-  --color-rule-strong: #cdc7bc; /* control borders */
+  --color-page: #fafafa;
+  --color-surface: #ffffff;
+  --color-surface-2: #f4f4f5;
+  --color-surface-3: #e4e4e7;
+  --color-rule: #e4e4e7;
+  --color-rule-strong: #d4d4d8;
 
   /* legacy aliases (do not use in new code) */
   --color-bloom: var(--color-accent);
   --color-bloom-strong: var(--color-accent-strong);
   --color-bloom-soft: var(--color-accent-soft);
-  --color-stem: var(--color-ink-soft);
+  --color-stem: var(--color-em);
   --color-stem-strong: var(--color-ink);
   --color-stem-soft: var(--color-surface-2);
   --color-sage: #a1a1a6;
@@ -55,39 +61,50 @@
   --color-edge: var(--color-rule);
   --color-edge-strong: var(--color-rule-strong);
 
-  /* type: one sans, two weights (400, 600). Scale: 12 meta · 13 table/secondary · 14 body · 16 section · 20 page · 28 figure */
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Newsreader", "Iowan Old Style", Georgia, serif; /* page titles and headline figures only */
+  /* type: Inter 400/500/600/700. Scale: 12 meta · 13 table/secondary · 14 body · 15 section · 24 page · 26 figure */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-sans);
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
   --text-meta: 12px;
   --text-table: 13px;
   --text-body: 14px;
   --text-section: 16px;
-  --text-page: 32px; /* serif */
-  --text-figure: 34px; /* serif */
+  --text-page: 24px;
+  --text-figure: 26px;
 
   /* elevation: only for things that float (menus, dialogs, drawers) */
   --shadow-2xs: 0 0 #0000;
   --shadow-xs: 0 0 #0000;
   --shadow-sm: 0 0 #0000;
-  --shadow-md: 0 4px 12px rgb(24 24 26 / 0.08);
-  --shadow-lg: 0 8px 28px rgb(24 24 26 / 0.14), 0 1px 3px rgb(24 24 26 / 0.08);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.05);
+  --shadow-lg: 0 8px 28px rgb(0 0 0 / 0.14), 0 1px 3px rgb(0 0 0 / 0.08);
 
-  /* shape: 4px everywhere. Tailwind's rounded-* scale is capped here so no screen can drift */
-  --radius-control: 4px;
-  --radius-card: 4px;
-  --radius-xs: 2px;
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
-  --radius-xl: 4px;
-  --radius-2xl: 4px;
-  --radius-3xl: 4px;
+  /* shape: 6 inputs · 8 buttons · 10 panels · pills. The rounded-* scale is capped so no screen drifts */
+  --radius-control: 8px;
+  --radius-input: 6px;
+  --radius-card: 10px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
 
   /* spacing: 4px grid (Tailwind's default scale); touch targets 44px on phones */
   --spacing-touch: 44px;
 
   --ease-out-soft: ease-out;
+}
+
+/* dark: the same names, dark values */
+.dark {
+  --color-ink: #fafafa; --color-ink-soft: #d4d4d8; --color-muted: #a1a1aa; --color-faint: #8b8b94; --color-on-ink: #09090b;
+  --color-accent: #fafafa; --color-accent-strong: #e4e4e7; --color-accent-soft: #27272a;
+  --color-em: #34d399; --color-em-soft: #06281c; --color-warn: #fbbf24; --color-warn-soft: #2a1c06; --color-ai: #a5b4fc; --color-ai-soft: #1c1a44; --color-chart-2: #818cf8; --color-chart-3: #52525b;
+  --color-page: #09090b; --color-surface: #111113; --color-surface-2: #18181b; --color-surface-3: #27272a; --color-rule: #27272a; --color-rule-strong: #3f3f46;
+  --color-sage: #71717a;
+  color-scheme: dark;
 }
 
 html {
@@ -105,26 +122,21 @@ body {
 h1, h2, h3 {
   font-family: var(--font-sans);
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
   line-height: 1.25;
 }
-/* the page title and headline figures: serif, regular weight, tight */
-h1, .font-display, .figure {
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
-}
-.figure { font-variant-numeric: lining-nums tabular-nums; }
+/* page titles and headline figures: tight, semibold */
+h1, .font-display, .figure { font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.figure { font-variant-numeric: tabular-nums; }
 ::selection { background: var(--color-accent-soft); }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-ai);
   outline-offset: 2px;
   border-radius: 2px;
 }
 
-input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-ink); }
 
 /* native select: our own chevron */
 select.input {
@@ -172,10 +184,14 @@ select.input-quiet:not(:hover):not(:focus) { background-image: none; }
 
 /* ---------- buttons: flat, 4px, no lift. 44px tall on phones ---------- */
 @utility btn {
-  @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 text-sm font-semibold whitespace-nowrap text-ink select-none transition-colors duration-100 hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-50 max-sm:h-11;
+  @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-rule bg-surface px-3 text-[13px] font-medium whitespace-nowrap text-ink select-none transition-colors duration-150 hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-50 max-sm:h-11;
 }
 @utility btn-primary {
-  @apply btn border-accent bg-accent text-white hover:border-accent-strong hover:bg-accent-strong;
+  @apply btn border-ink bg-ink font-semibold text-on-ink hover:border-accent-strong hover:bg-accent-strong;
+}
+/* an AI action (Copilot drafts and suggestions): indigo */
+@utility btn-ai {
+  @apply btn border-ai bg-ai-soft font-semibold text-ai hover:bg-ai-soft;
 }
 @utility btn-bloom {
   @apply btn-primary;
@@ -184,15 +200,15 @@ select.input-quiet:not(:hover):not(:focus) { background-image: none; }
   @apply btn border-transparent bg-transparent hover:bg-surface-2;
 }
 @utility btn-danger {
-  @apply btn text-accent hover:bg-accent-soft;
+  @apply btn text-warn hover:bg-warn-soft;
 }
 @utility btn-sm {
-  @apply h-8 gap-1 px-2.5 text-[13px] max-sm:h-11;
+  @apply h-7 gap-1 px-2.5 text-[12px] max-sm:h-11;
 }
 
 /* ---------- forms ---------- */
 @utility input {
-  @apply h-9 w-full rounded-[var(--radius-control)] border border-rule-strong bg-surface px-2.5 text-sm text-ink placeholder:text-faint hover:border-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:bg-surface-2 disabled:text-muted max-sm:h-11 max-sm:text-base;
+  @apply h-8 w-full rounded-[var(--radius-input)] border border-rule bg-surface px-2.5 text-[13px] text-ink placeholder:text-faint hover:border-rule-strong focus:border-ai focus:outline-none focus:ring-1 focus:ring-ai disabled:bg-surface-2 disabled:text-muted max-sm:h-11 max-sm:text-base;
 }
 @utility label {
   @apply mb-1 block text-[13px] font-semibold text-ink;
@@ -201,9 +217,9 @@ select.input-quiet:not(:hover):not(:focus) { background-image: none; }
   @apply mt-1 text-xs text-muted;
 }
 
-/* ---------- surfaces: a section is a rule and space, not a box ---------- */
+/* ---------- surfaces: a panel is a 1px border on white, 10px corners ---------- */
 @utility card {
-  @apply rounded-none border-t border-rule bg-transparent;
+  @apply rounded-[var(--radius-card)] border border-rule bg-surface px-4;
 }
 /* a box only for things that truly float or must stand apart (menus, dialogs, the print sheet) */
 @utility panel {
@@ -214,16 +230,16 @@ select.input-quiet:not(:hover):not(:focus) { background-image: none; }
 }
 /* a quiet text action (row actions, "see all"): no box until hovered */
 @utility link-action {
-  @apply inline-flex min-h-8 items-center rounded-[var(--radius-control)] px-2 text-[13px] font-semibold text-accent transition-colors duration-100 hover:bg-accent-soft max-sm:min-h-11;
+  @apply inline-flex min-h-8 items-center rounded-[var(--radius-control)] px-2 text-[13px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-2 max-sm:min-h-11;
 }
 
 /* ---------- data ---------- */
-/* a label is text, not a pill: per-screen border/background classes are neutralised here */
+/* a small label: a 20px pill on a tint (badge) */
 @utility chip {
-  @apply inline-flex items-center gap-1 border-0! bg-transparent! px-0! text-xs whitespace-nowrap;
+  @apply inline-flex h-5 items-center gap-1 rounded-full border-0! bg-surface-2 px-2 text-[11px] font-semibold whitespace-nowrap text-muted;
 }
 @utility th {
-  @apply px-3 py-2 text-left text-xs font-semibold whitespace-nowrap text-muted;
+  @apply px-3 py-2 text-left text-[11px] font-semibold whitespace-nowrap text-faint;
 }
 @utility td {
   @apply px-3 py-2.5 text-[13px];
@@ -234,7 +250,7 @@ select.input-quiet:not(:hover):not(:focus) { background-image: none; }
   @apply inline-flex items-center gap-4 border-b border-rule text-[13px];
 }
 @utility seg-item {
-  @apply -mb-px inline-flex min-w-11 justify-center border-b-2 border-transparent py-1.5 font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink max-sm:py-3;
+  @apply -mb-px inline-flex min-w-11 justify-center border-b-2 border-transparent py-1.5 font-medium whitespace-nowrap text-muted hover:text-ink aria-[current=page]:border-ink aria-[current=page]:text-ink max-sm:py-3;
 }
 
 @media print {
@@ -262,7 +278,7 @@ select.input-quiet:not(:hover):not(:focus) { background-image: none; }
 @media (max-width: 639px) { .check-chip { height: 2.75rem; } }
 .check-chip:hover { border-color: color-mix(in srgb, var(--color-ink) 30%, transparent); }
 .check-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.check-chip:has(input:checked) { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+.check-chip:has(input:checked) { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-ink); }
 .check-chip:has(input:checked)::before {
   content: "";
   width: 0.7rem; height: 0.4rem;
@@ -272,7 +288,7 @@ select.input-quiet:not(:hover):not(:focus) { background-image: none; }
 .check-chip:has(input:focus-visible) { outline: 2px solid var(--color-bloom); outline-offset: 2px; }
 
 /* ---------- file picker ---------- */
-input[type="file"].input { height: auto; padding: 0.375rem; color: var(--color-muted); }
+input[type="file"].input { height: auto; min-height: 44px; padding: 0.375rem; color: var(--color-muted); }
 input[type="file"]::file-selector-button {
   margin-right: 0.75rem;
   height: 1.75rem;

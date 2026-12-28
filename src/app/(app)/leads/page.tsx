@@ -108,7 +108,6 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         actions={
           <>
             <a className="link-action text-muted" href={`/api/leads/export?${query}`}>Export</a>
-            <Link className="btn-primary max-sm:hidden" href="/leads/new">New lead</Link>
           </>
         }
       />

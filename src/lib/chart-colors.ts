@@ -1,19 +1,15 @@
 /**
- * Chart colours for the "studio order book" system. Charts carry at most two series:
- * the series that matters in ink, plus either one highlight (a mid bordeaux) or one context grey.
- * Validated with the dataviz validator (light mode, surface #FFFFFF, 2026-12-26):
- *   highlight #A8425B alone: all checks pass (L 0.43-0.78 band, chroma, contrast >= 3:1).
- *   ink #18181A + highlight #A8425B: CVD worst ΔE 25.1 (protan), normal-vision ΔE 34.2, contrast pass.
- *   ink + context grey #8A8A8F: grey 3.5:1 on white; told apart by lightness (ink 17.7:1).
- *   Ink and grey are neutral on purpose, so the validator's band/chroma checks (meant for hued categorical
- *   slots) flag them; the checks that decide legibility (CVD, normal vision, contrast) pass.
- * #C9C9C6 is below 3:1: use it only as a track/background, never as a data series on its own.
- * Values are always also available as text (labels, totals, table view).
+ * Chart colours, v3 (zinc + semantic accents). Theme-aware: every value is a CSS variable from globals.css,
+ * so the same chart works in light and dark. At most two series: the one that matters in ink, plus one
+ * highlight (--color-chart-2, indigo 600 / 400 in dark) or one context grey (--color-chart-3). Won is emerald.
+ * Light: ink #09090B 19.8:1, indigo #4F46E5 6.3:1, emerald #047857 5.5:1, grey #A1A1AA 2.6:1 (context only, never
+ * the only series, always labelled) on white; ink vs indigo differ in lightness (L 4 vs 40), so they read apart
+ * without hue. Values are always also available as text (labels, totals, table view).
  */
-const INK = "#18181a", HIGHLIGHT = "#a8425b", CONTEXT = "#8a8a8f", TRACK = "#c9c9c6";
+const INK = "var(--color-ink)", HIGHLIGHT = "var(--color-chart-2)", CONTEXT = "var(--color-chart-3)", TRACK = "var(--color-surface-3)", WON = "var(--color-em)";
 export const C = {
   leads: INK,
-  won: INK,
+  won: WON,
   revenue: INK, // Finance: booked contract value (single series)
   prevYear: CONTEXT, // Finance year over year: last year as the context bar next to this year (ink)
   qualified: INK,
@@ -27,10 +23,10 @@ export const C = {
   ch_goodshuffle: CONTEXT,
   ch_other: TRACK,
   q_quote_sent: CONTEXT,
-  q_signed: INK,
+  q_signed: WON,
   q_lost: HIGHLIGHT,
   track: TRACK,
-  grid: "#e4e4e1",
-  axis: "#5c5c61",
+  grid: "var(--color-rule)",
+  axis: "var(--color-muted)",
   ink: INK,
 } as const;

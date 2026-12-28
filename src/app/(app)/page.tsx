@@ -83,7 +83,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
       <PageHeader
         title={now.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: tz })}
         description={headline ? undefined : "Nothing waiting on you."}
-        actions={canCreate ? <Link className="btn-primary max-sm:hidden" href="/leads/new">New lead</Link> : undefined}
       >
         {todo.length > 0 && (
           <nav aria-label="Waiting on you" className="mt-6 grid grid-cols-4 gap-x-3 sm:flex sm:gap-x-10">

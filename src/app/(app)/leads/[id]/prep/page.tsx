@@ -62,7 +62,7 @@ export default async function PrepPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="mx-auto max-w-3xl space-y-5 print:max-w-none">
       <div className="flex items-center justify-between gap-2 print:hidden">
-        <Link href={`/leads/${lead.id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Back to the lead</Link>
+        <Link href={`/leads/${lead.id}`} className="inline-flex items-center gap-1 text-sm text-muted max-sm:min-h-11 hover:text-ink"><ArrowLeft size={14} /> Back to the lead</Link>
         <PrintButton />
       </div>
       <header className="border-b border-edge pb-4">

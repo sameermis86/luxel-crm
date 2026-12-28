@@ -24,7 +24,7 @@ export default async function TeamPage() {
   const blank = { id: "", name: "", email: "", role: "staff" as const, active: true, acceptsLeads: false, explicit: {}, access: Object.fromEntries(MODULE_LIST.map((m) => [m, defaultLevel("staff", m)])) as Record<string, string>, authUserId: null };
   return (
     <div className="space-y-6">
-      <Link href="/settings" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Settings</Link>
+      <Link href="/settings" className="inline-flex items-center gap-1 text-sm text-muted max-sm:min-h-11 hover:text-ink"><ArrowLeft size={14} /> Settings</Link>
       <PageHeader
         eyebrow="Admin"
         title="Team & access"
@@ -74,7 +74,7 @@ export default async function TeamPage() {
                     <label key={mod} className="block rounded-[var(--radius-control)] border border-edge p-2">
                       <span className="block text-[13px] font-semibold">{MODULE_LABELS[mod]}</span>
                       <span className="mb-1.5 block text-xs text-muted">{MODULE_HINTS[mod]}</span>
-                      <select name={`access.${mod}`} defaultValue={m.role === "owner" ? "manage" : m.access[mod]} disabled={m.role === "owner"} className="input h-8 text-[13px]" aria-label={`${MODULE_LABELS[mod]} access`}>
+                      <select name={`access.${mod}`} defaultValue={m.role === "owner" ? "manage" : m.access[mod]} disabled={m.role === "owner"} className="input h-8 max-sm:h-11 text-[13px]" aria-label={`${MODULE_LABELS[mod]} access`}>
                         {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABELS[l]}{u && !u.explicit[mod] && l === defaultLevel(m.role, mod) ? " (default)" : ""}</option>)}
                       </select>
                     </label>
