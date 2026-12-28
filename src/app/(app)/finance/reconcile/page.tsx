@@ -25,8 +25,7 @@ export default async function ReconcilePage() {
         title="Reconcile"
         description={
           <>
-            Payments recorded in the master order list{last ? ` (${last.sourceFile})` : ""} against deposits in the bank from Wave
-            {bank.coverage ? `, ${day(bank.coverage.from)} to ${day(bank.coverage.to)}` : ""}. Read only; fix differences in the order list or in Wave.
+            Order-list payments against Wave bank deposits{bank.coverage ? `, ${day(bank.coverage.from)} – ${day(bank.coverage.to)}` : ""}
           </>
         }
       />
@@ -109,7 +108,7 @@ function Fig({ label, value, sub, warn }: { label: string; value: string; sub: s
   return (
     <div className="border-b border-rule py-3 pr-4">
       <dt className="text-[13px] text-muted">{label}</dt>
-      <dd className={`mt-0.5 text-[22px] leading-tight font-semibold tabular ${warn ? "text-ink" : ""}`}>{value}</dd>
+      <dd className={`mt-0.5 figure text-[26px] leading-tight ${warn ? "text-ink" : ""}`}>{value}</dd>
       <dd className="text-xs text-muted">{sub}</dd>
     </div>
   );

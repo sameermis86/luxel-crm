@@ -41,8 +41,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         title="Bookings"
         description={
           last ? (
-            <>From the master order list in OneDrive ({last.sourceFile}), synced {fmtWhen(last.createdAt).replace(/\.$/, "")}. Newest booking {last.latestBookedOn ? new Date(last.latestBookedOn + "T12:00:00Z").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "unknown"}. {last.rows} rows{last.skipped ? `, ${last.skipped} skipped (quotes or no event date)` : ""}.</>
-          ) : "Not synced yet. The daily sync reads the newest order list in OneDrive and shows it here."
+            <span title={`${last.sourceFile} · ${last.rows} rows${last.skipped ? `, ${last.skipped} skipped (quotes or no event date)` : ""}`}>Order list synced {fmtWhen(last.createdAt).replace(/\.$/, "")}</span>
+          ) : "Not synced yet"
         }
       />
 
@@ -54,12 +54,12 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           <section aria-labelledby="h-pace" className="mb-10">
             <h2 id="h-pace" className="sr-only">Key figures</h2>
             <dl className="grid grid-cols-2 border-t border-rule sm:grid-cols-3 lg:grid-cols-6">
-              <Fig label="Booked this year" value={money(pace.ytd.value)} sub={`${pace.ytd.count} bookings signed in ${today.slice(0, 4)}, all event years`} />
-              <Fig label="Monthly pace" value={money(pace.trailing3.value)} sub={`avg of last 3 full months, ${pace.trailing3.count} bookings a month`} />
-              <Fig label="Annual run rate" value={money(pace.runRate)} sub={`at that pace; last 12 months ${money(pace.last12)}`} />
-              <Fig label="Next 90 days" value={money(fwd[0].value)} sub={`${fwd[0].events} events, ${money(fwd[0].balance)} still to collect`} />
-              <Fig label="Typical booking" value={shape.medianValue != null ? money(shape.medianValue) : "–"} sub={shape.avgValue != null ? `average ${money(shape.avgValue)}, last 12 months` : "no bookings in 12 months"} />
-              <Fig label="Booked ahead" value={shape.medianLeadDays != null ? `${Math.round(shape.medianLeadDays / 30.4)} mo` : "–"} sub={`median lead time; ${pct(shape.over6Months)} book 6+ months out`} />
+              <Fig label="Booked this year" value={money(pace.ytd.value)} sub={`${pace.ytd.count} bookings`} />
+              <Fig label="Monthly pace" value={money(pace.trailing3.value)} sub={`last 3 months · ${pace.trailing3.count}/mo`} />
+              <Fig label="Annual run rate" value={money(pace.runRate)} sub={`last 12 months ${money(pace.last12)}`} />
+              <Fig label="Next 90 days" value={money(fwd[0].value)} sub={`${fwd[0].events} events · ${money(fwd[0].balance)} to collect`} />
+              <Fig label="Typical booking" value={shape.medianValue != null ? money(shape.medianValue) : "–"} sub={shape.avgValue != null ? `average ${money(shape.avgValue)}` : "–"} />
+              <Fig label="Booked ahead" value={shape.medianLeadDays != null ? `${Math.round(shape.medianLeadDays / 30.4)} mo` : "–"} sub={`${pct(shape.over6Months)} book 6+ months out`} />
             </dl>
           </section>
 
@@ -180,7 +180,7 @@ function Fig({ label, value, sub }: { label: string; value: string; sub: string 
   return (
     <div className="border-b border-rule py-3 pr-4">
       <dt className="text-[13px] text-muted">{label}</dt>
-      <dd className="mt-0.5 text-[22px] leading-tight font-semibold tabular">{value}</dd>
+      <dd className="mt-0.5 figure text-[26px] leading-tight">{value}</dd>
       <dd className="text-xs text-muted">{sub}</dd>
     </div>
   );

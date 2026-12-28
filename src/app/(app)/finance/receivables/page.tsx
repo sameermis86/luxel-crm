@@ -33,7 +33,7 @@ export default async function ReceivablesPage() {
       <PageHeader
         eyebrow="Finance"
         title="Receivables"
-        description={`What clients still owe. ${useWave ? "Wave invoices by due date, and " : ""}Goodshuffle balances, due ${dueRule}. Amounts are as of the last Wave sync and Goodshuffle import.`}
+        description={`What clients still owe. Goodshuffle balances are due ${dueRule}.`}
       />
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Totals">
@@ -123,7 +123,7 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub: string 
   return (
     <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
+      <p className="mt-1 figure text-[length:var(--text-figure)] leading-none">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );

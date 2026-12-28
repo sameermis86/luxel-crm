@@ -33,7 +33,7 @@ export default async function SettingsPage() {
       <PageHeader
         eyebrow="Owners only"
         title="Settings"
-        description="Business hours, follow-ups, reminders, planners and how new leads are assigned. People and access are under Team & access."
+        description="Hours, follow-ups, reminders and assignment"
         actions={<ActionButton action={resetSettingsAction} label="Reset to defaults" confirmText="Reset follow-up and business-hours settings to the defaults?" className="btn-ghost" />}
       />
 

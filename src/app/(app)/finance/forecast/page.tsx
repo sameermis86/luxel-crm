@@ -30,7 +30,7 @@ export default async function ForecastPage() {
       <PageHeader
         eyebrow="Finance"
         title="Forecast"
-        description={`The next 12 months by event month. Revenue = signed contracts + open quotes × ${Math.round(f.win.rate * 100)}% (the chance a quote is won), before ${Math.round(f.taxRate * 100)}% sales tax. A planning guide, not a promise.`}
+        description={`Signed + open quotes × ${Math.round(f.win.rate * 100)}% win rate, before tax`}
       />
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi label="Expected revenue, 12 months" value={cad(tot("revenue"))} sub={`${f.months.reduce((s, m) => s + m.signedCount, 0)} signed events + ${f.months.reduce((s, m) => s + m.pipelineCount, 0)} open quotes`} />
@@ -52,8 +52,8 @@ export default async function ForecastPage() {
             const s = m.signed / tax, q = (m.pipeline * f.win.rate) / tax;
             return (
               <div key={m.month} className="group relative flex h-full flex-1 flex-col justify-end" tabIndex={0} aria-label={`${label(m.month)}: signed ${cad(s)}, weighted quotes ${cad(q)}`}>
-                {q > 0 && <div className="mx-auto w-[min(70%,36px)] rounded-t-[4px]" style={{ height: `${(q / max) * 100}%`, background: C.quote_out, marginBottom: s > 0 ? 2 : 0 }} />}
-                {s > 0 && <div className={`mx-auto w-[min(70%,36px)] ${q > 0 ? "" : "rounded-t-[4px]"}`} style={{ height: `${Math.max(1, (s / max) * 100)}%`, background: C.revenue }} />}
+                {q > 0 && <div className="mx-auto w-[min(40%,14px)] rounded-t-[4px]" style={{ height: `${(q / max) * 100}%`, background: C.quote_out, marginBottom: s > 0 ? 2 : 0 }} />}
+                {s > 0 && <div className={`mx-auto w-[min(40%,14px)] ${q > 0 ? "" : "rounded-t-[4px]"}`} style={{ height: `${Math.max(1, (s / max) * 100)}%`, background: C.revenue }} />}
                 <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-md border border-edge bg-card px-2 py-1 text-xs whitespace-nowrap shadow-lg group-hover:block group-focus:block">
                   <strong className="font-semibold">{label(m.month)}</strong> · signed {cad(s)} · quotes {cad(q)}
                 </span>
@@ -99,7 +99,7 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub: string 
   return (
     <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
+      <p className="mt-1 figure text-[length:var(--text-figure)] leading-none">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );

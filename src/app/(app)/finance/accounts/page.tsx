@@ -40,7 +40,7 @@ export default async function ProfitCashPage({ searchParams }: { searchParams: P
       <PageHeader
         eyebrow="Finance"
         title="Profit & cash"
-        description="Profit and loss and cash flow from transactions exported from Wave; balances live from Wave. Amounts are Wave's, before any adjustments your accountant makes."
+        description="From Wave, before your accountant's adjustments"
         actions={
           <>
             {years.length > 0 && (
@@ -97,10 +97,10 @@ function Report({ r, year }: { r: NonNullable<Awaited<ReturnType<typeof ledgerRe
           {t.net.map((v, i) => (
             <div key={i} className="group relative flex h-full flex-1 flex-col" tabIndex={shown[i] ? 0 : -1} aria-label={`${MONTHS[i]} ${year}: ${shown[i] ? cad(v) : "no data"}`}>
               <div className="flex h-1/2 flex-col justify-end border-b border-edge">
-                {shown[i] && v > 0 && <div className="mx-auto w-[min(70%,36px)] rounded-t-[4px]" style={{ height: `${Math.max(2, (v / max) * 100)}%`, background: C.won }} />}
+                {shown[i] && v > 0 && <div className="mx-auto w-[min(40%,14px)] rounded-t-[4px]" style={{ height: `${Math.max(2, (v / max) * 100)}%`, background: C.won }} />}
               </div>
               <div className="flex h-1/2 flex-col justify-start">
-                {shown[i] && v < 0 && <div className="mx-auto w-[min(70%,36px)] rounded-b-[4px]" style={{ height: `${Math.max(2, (-v / max) * 100)}%`, background: C.lost }} />}
+                {shown[i] && v < 0 && <div className="mx-auto w-[min(40%,14px)] rounded-b-[4px]" style={{ height: `${Math.max(2, (-v / max) * 100)}%`, background: C.lost }} />}
               </div>
               {shown[i] && (
                 <span className="pointer-events-none absolute top-0 left-1/2 z-10 hidden -translate-x-1/2 rounded-md border border-edge bg-card px-2 py-1 text-xs whitespace-nowrap shadow-lg group-hover:block group-focus:block">
@@ -217,7 +217,7 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub: string 
   return (
     <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
+      <p className="mt-1 figure text-[length:var(--text-figure)] leading-none">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );

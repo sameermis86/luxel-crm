@@ -24,7 +24,7 @@ export default async function VenuesPage({ searchParams }: { searchParams: Promi
       <PageHeader
         eyebrow="Sales"
         title="Venues & partners"
-        description="Where our events happen and who sends us work. Venue history and notes also show on each lead at that venue."
+        description="Where we work and who refers us"
         actions={
           <nav className="seg" aria-label="View">
             <Link href="/venues" aria-current={tab === "venues" ? "page" : undefined} className="seg-item">Venues</Link>

@@ -39,7 +39,7 @@ export default async function ImportsPage() {
       <PageHeader
         eyebrow="Sales & CRM"
         title="Import & sync"
-        description="Leads arrive from Wix and Goodshuffle on their own; upload a CSV for anything else. Re-importing the same file creates nothing new."
+        description="Wix and Goodshuffle arrive on their own; CSV for the rest"
       />
 
       <WixSyncPanel

@@ -26,7 +26,7 @@ export default async function FloralHome() {
     <div>
       <PageHeader
         title="Floral orders"
-        description="Florist sheets and stem orders per week, read every morning from the invoices folder in OneDrive (002 Quotes Sales and Proposals / 05. Invoices) with Luxel's recipes. The team adjusts colours and flowers; their edits are never overwritten."
+        description="From the client invoices, every morning"
       />
       {d.weeks.length === 0 ? (
         <p className="border-t border-rule py-6 text-sm text-muted">No fresh flowers on the books yet. They appear after the morning sync reads the invoices folder in OneDrive.</p>

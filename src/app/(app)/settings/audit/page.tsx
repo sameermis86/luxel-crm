@@ -32,7 +32,7 @@ export default async function AuditPage() {
   return (
     <div className="space-y-5">
       <Link href="/settings" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Settings</Link>
-      <PageHeader eyebrow="Admin" title="Audit log" description="Sign-ins, password and 2-step changes, and changes to people and their access. Newest first; entries can't be edited or deleted." />
+      <PageHeader eyebrow="Admin" title="Audit log" description="Sign-ins and access changes, newest first" />
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[720px]">
           <thead className="bg-card-2"><tr><th className="th">When</th><th className="th">Who</th><th className="th">What</th><th className="th">Details</th></tr></thead>

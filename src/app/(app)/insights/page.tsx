@@ -28,7 +28,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
       <PageHeader
         eyebrow="Sales"
         title="Win/loss insights"
-        description="Leads that inquired in the period and are now Won or Lost. Small groups swing a lot: read them as hints, not facts."
+        description="Won and lost, by when they inquired. Small groups are hints."
         actions={
           <nav className="seg" aria-label="Period">
             {(Object.keys(RANGES) as (keyof typeof RANGES)[]).map((k) => <Link key={k} href={`/insights?range=${k}`} aria-current={k === range ? "page" : undefined} className="seg-item">{RANGES[k].label}</Link>)}
@@ -103,7 +103,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub: string
   return (
     <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
+      <p className="mt-1 figure text-[length:var(--text-figure)] leading-none">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );

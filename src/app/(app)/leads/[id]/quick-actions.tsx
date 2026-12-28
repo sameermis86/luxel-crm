@@ -49,7 +49,7 @@ export function QuickActions(props: {
       key={k}
       type="button"
       onClick={() => { setPanel(panel === k ? null : k); setPrompt(null); }}
-      className={`btn ${panel === k ? "border-accent bg-accent-soft" : ""} ${everyday.has(k) || more || panel === k ? "" : "max-sm:hidden"}`}
+      className={`link-action ${panel === k ? "bg-accent-soft" : "text-ink-soft hover:text-accent"} ${everyday.has(k) || more || panel === k ? "" : "max-sm:hidden"}`}
       aria-expanded={panel === k}
     >
       {label}
@@ -58,9 +58,9 @@ export function QuickActions(props: {
 
   return (
     <div className="mt-5">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="-ml-2 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-rule pb-2">
         {log.map((b, i) => btn(b, i === 0))}
-        <span className="mx-1 hidden h-6 w-px bg-rule sm:block" aria-hidden />
+        <span className="mx-2 hidden h-4 w-px bg-rule sm:block" aria-hidden />
         {manage.map((b) => btn(b))}
         <button type="button" className="btn-ghost sm:hidden" aria-expanded={more} onClick={() => setMore((m) => !m)}>{more ? "Fewer" : "More"}</button>
       </div>

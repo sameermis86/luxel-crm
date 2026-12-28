@@ -19,7 +19,7 @@ export default async function LedgerImportPage() {
       <PageHeader
         eyebrow="Finance"
         title="Upload transactions from Wave"
-        description="Wave doesn't let other apps read transactions, so they come in as a CSV export. Each upload replaces what was uploaded before for the same dates."
+        description="A Wave CSV export replaces the same dates"
       />
       <section className="card py-3 text-sm">
         <h2 className="text-[length:var(--text-section)]">Export it from Wave</h2>

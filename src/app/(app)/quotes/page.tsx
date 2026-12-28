@@ -30,7 +30,7 @@ export default async function QuotesPage() {
       <PageHeader
         eyebrow="Sales"
         title="Quotes"
-        description={`Every open quote and its follow-up: day ${QUOTE_STEPS.join(", ")} after it goes out. Each follow-up opens a drafted email or text; nothing is sent until you press send.`}
+        description={`Follow up on day ${QUOTE_STEPS.join(", ")}`}
       />
       <section className="grid gap-3 sm:grid-cols-3">
         <Tile label="Open quotes" value={String(list.length)} sub={value ? `${fmtMoney(value)} quoted` : "—"} />
@@ -121,7 +121,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub: string
   return (
     <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
+      <p className="mt-1 figure text-[length:var(--text-figure)] leading-none">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );

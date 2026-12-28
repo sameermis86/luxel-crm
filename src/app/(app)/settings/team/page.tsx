@@ -28,7 +28,7 @@ export default async function TeamPage() {
       <PageHeader
         eyebrow="Admin"
         title="Team & access"
-        description="Who can sign in, and what they can open. Each module is No access, View, Edit or Manage. Owners always have everything. Changes apply on the person's next click and are recorded in the audit log."
+        description="Who can sign in and what they can open"
       />
       <div className="card overflow-x-auto p-4 text-sm">
         <table className="w-full min-w-[640px]">

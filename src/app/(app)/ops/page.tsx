@@ -28,7 +28,7 @@ export default async function OpsBoard({ searchParams }: { searchParams: SP }) {
       <PageHeader
         eyebrow="Fulfillment & Ops"
         title="Event board"
-        description="Every signed Goodshuffle contract, with its pull sheet, setup and teardown."
+        description="Signed contracts, pull sheets, setup and teardown"
         actions={
           <>
             <nav aria-label="Events shown" className="seg">

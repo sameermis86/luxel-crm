@@ -12,7 +12,7 @@ export default async function FinanceImportPage() {
   return (
     <div className="space-y-5">
       <Link href="/finance" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Finance</Link>
-      <PageHeader eyebrow="Finance" title="Import contracts from Goodshuffle" description="Upload a Goodshuffle report exported as CSV. Each project is matched to its lead by project number." />
+      <PageHeader eyebrow="Finance" title="Import contracts from Goodshuffle" description="A Goodshuffle CSV, matched to leads by project number" />
       <FinanceImportForm />
     </div>
   );

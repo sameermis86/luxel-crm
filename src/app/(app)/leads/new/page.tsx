@@ -10,7 +10,7 @@ export default async function NewLeadPage() {
   if (!can(session, "leads:write")) redirect(homeFor(session));
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader eyebrow="Sales & CRM" title="New lead" description="For inquiries that don't come through the website: phone calls, Instagram DMs, walk-ins, wedding shows and referrals." />
+      <PageHeader eyebrow="Sales & CRM" title="New lead" description="Calls, DMs, walk-ins, shows and referrals" />
       <NewLeadForm />
     </div>
   );

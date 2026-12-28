@@ -23,7 +23,7 @@ export default async function RecipesPage() {
 
   return (
     <div>
-      <PageHeader title="Recipes & flowers" description="Starting recipes come from Luxel's 2026 florist sheets (ivory and greenery). Changing a recipe affects new drafts only; event lines keep their own copy." />
+      <PageHeader title="Recipes & flowers" description="From the 2026 florist sheets. Edits apply to new lines only." />
       {cats.map((c) => (
         <section key={c} aria-labelledby={`h-${c}`} className="mb-8">
           <h2 id={`h-${c}`} className="mb-1 text-[length:var(--text-section)]">{CATEGORY[c]}</h2>

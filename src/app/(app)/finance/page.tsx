@@ -57,7 +57,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <PageHeader
         eyebrow="Finance"
         title="Contracts & revenue"
-        description="Revenue from signed Goodshuffle contracts, by event date. Amounts are contract totals as Goodshuffle reports them (including tax). Accounting lives in Wave."
+        description="Signed Goodshuffle contracts by event date, tax included"
         actions={
           <>
             <nav className="seg" aria-label="Year">
@@ -80,7 +80,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </div>
       ) : (
         <>
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label={`${year} figures`}>
+          <section className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4" aria-label={`${year} figures`}>
             <Kpi label={`Revenue, ${year} events`} value={cad(kpis.total)} sub={`${kpis.contracts} signed contract${kpis.contracts === 1 ? "" : "s"}`} />
             <Kpi label="Average booking" value={cad(avg)} sub={`${year} events`} />
             {waveOn ? (
@@ -96,7 +96,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             <div className="mt-4 flex h-48 items-end gap-[2px] border-b border-edge" role="img" aria-label={`Revenue by month in ${year}; the table view has the numbers`}>
               {months.map((m) => (
                 <div key={m.key} className="group relative flex h-full flex-1 flex-col justify-end" tabIndex={0} aria-label={`${m.label} ${year}: ${cad(m.total)}, ${m.contracts} contracts`}>
-                  {m.total > 0 && <div className="mx-auto w-[min(70%,36px)] rounded-t-[4px]" style={{ height: `${Math.max(2, (m.total / max) * 100)}%`, background: C.revenue }} />}
+                  {m.total > 0 && <div className="mx-auto w-[min(40%,14px)] rounded-t-[4px]" style={{ height: `${Math.max(2, (m.total / max) * 100)}%`, background: C.revenue }} />}
                   <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-md border border-edge bg-card px-2 py-1 text-xs whitespace-nowrap shadow-lg group-hover:block group-focus:block">
                     <strong className="font-semibold">{m.label} {year}</strong> · {cad(m.total)} · {m.contracts} contract{m.contracts === 1 ? "" : "s"}
                   </span>
@@ -211,7 +211,7 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub: string 
   return (
     <div className="card py-3">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 text-[length:var(--text-figure)] font-semibold leading-none tabular">{value}</p>
+      <p className="mt-1 figure text-[26px] sm:text-[length:var(--text-figure)] leading-none">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{sub}</p>
     </div>
   );
@@ -254,20 +254,14 @@ function Health({ h, today, waveState, canImport }: { h: Awaited<ReturnType<type
   ];
   const dot = { ok: "bg-stem", warn: "bg-amber", off: "bg-edge-strong" } as const;
   return (
-    <section className="card grid divide-edge sm:grid-cols-2 sm:divide-x lg:grid-cols-4" aria-label="Data health">
+    <section className="flex flex-wrap gap-x-8 gap-y-2 border-y border-rule py-3 text-[13px]" aria-label="Data health">
       {items.map((i) => (
-        <div key={i.label} className="border-b border-edge p-4 last:border-b-0 sm:border-b-0">
-          <p className="flex items-center gap-2 text-[13px] text-muted"><span className={`size-2 rounded-full ${dot[i.tone]}`} aria-hidden />{i.label}<span className="sr-only">: {i.tone === "ok" ? "up to date" : i.tone === "warn" ? "needs attention" : "not set up"}</span></p>
-          <p className="mt-1 text-[15px] font-semibold">{i.value}</p>
-          <p className="mt-0.5 text-xs text-muted">{i.hint}</p>
+        <div key={i.label} className="min-w-0" title={typeof i.hint === "string" ? i.hint : undefined}>
+          <p className="flex items-center gap-2"><span className={`size-1.5 rounded-full ${dot[i.tone]}`} aria-hidden /><span className="text-muted">{i.label}</span> <span className="font-semibold">{i.value}</span><span className="sr-only">: {i.tone === "ok" ? "up to date" : i.tone === "warn" ? "needs attention" : "not set up"}</span></p>
+          {i.tone !== "ok" && typeof i.hint !== "string" && <p className="pl-3.5 text-xs text-muted">{i.hint}</p>}
         </div>
       ))}
-      {h.undatedContracts + h.unlinkedContracts > 0 && (
-        <p className="col-span-full border-t border-edge px-4 py-2 text-xs text-muted">
-          {h.undatedContracts > 0 && `${h.undatedContracts} contract${h.undatedContracts === 1 ? " has" : "s have"} no event date. `}
-          {h.unlinkedContracts > 0 && `${h.unlinkedContracts} contract${h.unlinkedContracts === 1 ? " isn't" : "s aren't"} matched to a lead (no lead has that Goodshuffle project number).`}
-        </p>
-      )}
+      {h.unlinkedContracts > 0 && <p className="text-muted">{h.unlinkedContracts} contract{h.unlinkedContracts === 1 ? "" : "s"} without a lead{h.undatedContracts > 0 ? ` · ${h.undatedContracts} without a date` : ""}</p>}
     </section>
   );
 }
@@ -281,15 +275,15 @@ function YearOverYear({ y }: { y: Awaited<ReturnType<typeof financeYearOverYear>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-[length:var(--text-section)]">{y.year} against {y.year - 1}</h2>
         <p className="text-sm text-muted">
-          {y.soFar ? <>So far this year: <span className="font-semibold text-ink tabular">{cad(y.soFar.total)}</span> vs {cad(y.soFar.prevTotal)} by this date last year ({diff(y.soFar.total, y.soFar.prevTotal)}). </> : null}
-          Full year: <span className="font-semibold text-ink tabular">{cad(y.total)}</span> vs {cad(y.prevTotal)} ({diff(y.total, y.prevTotal)})
+          {y.soFar ? <span title={`${cad(y.soFar.total)} vs ${cad(y.soFar.prevTotal)} by this date last year`}><span className="font-semibold text-ink tabular">{diff(y.soFar.total, y.soFar.prevTotal)}</span> so far · </span> : null}
+          <span title={`${cad(y.total)} vs ${cad(y.prevTotal)}`}><span className="font-semibold text-ink tabular">{diff(y.total, y.prevTotal)}</span> full year</span>
         </p>
       </div>
       <div className="mt-4 flex h-40 items-end gap-[2px] border-b border-edge" role="img" aria-label={`Revenue by event month, ${y.year} next to ${y.year - 1}; the table view has the numbers`}>
         {y.months.map((m) => (
           <div key={m.month} className="flex h-full flex-1 items-end justify-center gap-[2px]">
-            <div className="w-[min(32%,14px)] rounded-t-[3px]" style={{ height: `${(m.prevTotal / max) * 100}%`, background: C.prevYear }} title={`${MONTHS[m.month - 1]} ${y.year - 1}: ${cad(m.prevTotal)}`} />
-            <div className="w-[min(32%,14px)] rounded-t-[3px]" style={{ height: `${(m.total / max) * 100}%`, background: C.revenue }} title={`${MONTHS[m.month - 1]} ${y.year}: ${cad(m.total)}`} />
+            <div className="w-[min(22%,7px)] rounded-t-[3px]" style={{ height: `${(m.prevTotal / max) * 100}%`, background: C.prevYear }} title={`${MONTHS[m.month - 1]} ${y.year - 1}: ${cad(m.prevTotal)}`} />
+            <div className="w-[min(22%,7px)] rounded-t-[3px]" style={{ height: `${(m.total / max) * 100}%`, background: C.revenue }} title={`${MONTHS[m.month - 1]} ${y.year}: ${cad(m.total)}`} />
           </div>
         ))}
       </div>

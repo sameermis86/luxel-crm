@@ -126,8 +126,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           {!readOnly && step.urgency !== "none" ? (
             <section aria-labelledby="h-next" className="border-b border-rule py-3 max-lg:order-first lg:order-last lg:border-b-0 lg:pl-5">
               <h2 id="h-next" className="text-[13px] font-semibold text-muted">Next step</h2>
-              <p className={`mt-0.5 text-[15px] font-semibold ${step.urgency === "now" ? "text-ink" : ""}`}>{step.title}</p>
-              <p className="text-[13px] text-muted">{step.why}</p>
+              <p className={`mt-0.5 font-display text-[22px] leading-tight ${step.urgency === "now" ? "text-ink" : ""}`} title={step.why}>{step.title}</p>
               <div className="mt-2.5 max-sm:hidden">
                 {step.href === "prep" ? (
                   <Link href={`/leads/${lead.id}/prep`} className="btn">Open prep sheet</Link>
@@ -147,9 +146,9 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               <div className="flex gap-2"><dt className="sr-only">Email</dt><dd className="min-w-0 truncate">{lead.email ? <a href={`mailto:${lead.email}`} className="hover:text-accent hover:underline">{lead.email}</a> : <span className="text-muted">No email</span>}{lead.emailOptOutAt && <span className="ml-2 text-muted">· unsubscribed</span>}</dd></div>
               <div className="text-muted">{lead.lastContactedAt ? `Last contact ${fmtRelative(lead.lastContactedAt, page.now)}` : "Never contacted"}</div>
             </dl>
-            <div className="mt-2.5 flex flex-wrap gap-2 max-sm:hidden">
-              {lead.phoneE164 && <a href={`tel:${lead.phoneE164}`} className="btn btn-sm">Call</a>}
-              {canMessage && <a href={`/leads/${lead.id}?remind=1#reminder`} className="btn btn-sm">Message</a>}
+            <div className="mt-1.5 flex flex-wrap gap-1 max-sm:hidden">
+              {lead.phoneE164 && <a href={`tel:${lead.phoneE164}`} className="link-action -ml-2">Call</a>}
+              {canMessage && <a href={`/leads/${lead.id}?remind=1#reminder`} className="link-action">Message</a>}
             </div>
           </section>
         </div>
@@ -323,7 +322,7 @@ function EventFacts({ lead, today, check, venueHref }: {
     <section aria-labelledby="h-event" className="border-b border-rule py-3 lg:border-b-0 lg:pr-5">
       <h2 id="h-event" className="text-[13px] font-semibold text-muted">{lead.eventType ? titleCase(lead.eventType) : "Event"}</h2>
       {lead.eventDate ? (
-        <p className="mt-0.5 tabular"><span className="text-[22px] leading-tight font-semibold">{new Date(lead.eventDate + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span> <span className="text-[13px] text-muted">{when}</span></p>
+        <p className="mt-0.5 tabular"><span className="figure text-[26px] leading-tight">{new Date(lead.eventDate + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span> <span className="text-[13px] text-muted">{when}</span></p>
       ) : <p className="mt-0.5 text-[15px] text-muted">No date yet</p>}
       <p className="mt-1 text-[13px] max-sm:flex max-sm:min-h-11 max-sm:items-center">
         {lead.venueName ? (venueHref ? <Link href={venueHref} className="hover:text-accent hover:underline max-sm:inline-block max-sm:py-3" title="Venue history">{lead.venueName}</Link> : lead.venueName) : <span className="text-muted">Venue not set</span>}
