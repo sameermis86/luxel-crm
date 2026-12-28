@@ -10,7 +10,7 @@ export const TRANSITIONS: Record<Status, Status[]> = {
   consult_held: ["consult_scheduled", "proposal_sent", "won", "lost", "unqualified", "on_hold"],
   proposal_sent: ["consult_held", "won", "lost", "on_hold"],
   on_hold: ["new", "contacted", "consult_scheduled", "consult_held", "proposal_sent", "won", "lost", "unqualified", "not_reachable"],
-  won: ["lost", "proposal_sent", "consult_held"], // cancellation; undoing a mistaken win is owners only (UNDO_WIN)
+  won: ["lost", "proposal_sent", "consult_held", "consult_scheduled", "contacted"], // cancellation; undoing a mistaken win (back to where it was) is owners only (UNDO_WIN)
   lost: ["new", "contacted", "consult_scheduled", "proposal_sent"], // reopen
   unqualified: ["new", "contacted"], // reopen
   not_reachable: ["new", "contacted", "consult_scheduled", "consult_held", "proposal_sent", "won", "lost"], // they got back in touch

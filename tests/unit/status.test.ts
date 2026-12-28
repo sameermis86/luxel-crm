@@ -10,7 +10,8 @@ describe("status transitions", () => {
   });
   it("allows skipping ahead (phone call books a consult directly)", () => expect(canTransition("new", "consult_scheduled")).toBe(true));
   it("closed leads can only be reopened in defined ways", () => {
-    expect(canTransition("won", "contacted")).toBe(false);
+    expect(canTransition("won", "new")).toBe(false);
+    expect(canTransition("won", "consult_scheduled")).toBe(true); // owners undoing a mistaken win, back to where it was
     expect(canTransition("won", "lost")).toBe(true); // cancellation
     expect(canTransition("lost", "contacted")).toBe(true); // reopen
     expect(canTransition("unqualified", "new")).toBe(true);

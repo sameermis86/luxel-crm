@@ -22,3 +22,18 @@
 - A payment matches one deposit of the same amount (±$1) inside its window: deposit −14 to +45 days around the booked date; final payment −75 to +21 days around the event. A client name in the bank description wins ties, then the closer date; each deposit is used once. Cash is counted but never expected in the bank. Only payments whose window overlaps the uploaded bank period are judged.
 - Also lists orders whose own numbers don't add up (deposit + final + balance ≠ total, ±$1).
 - Read only: fixes happen in the OneDrive order list or in Wave.
+
+
+## Won comes from this list
+
+Owner rule (2026-12-28): a lead is Won only when its client is on this list, or a person marks it Won. After each sync,
+`reconcileWon` (`src/server/won.ts`):
+
+- matches each booked row to one lead: same event date and name (Goodshuffle's matcher, exact date); two possible leads
+  or none = no match, counted as "booked rows with no matching lead";
+- marks the matched lead Won through `updateLead` (timeline: via order_list, with the invoice number);
+- leaves a matched lead that a person marked Lost alone and lists it;
+- lists Wons made by a sync (not a person, not the team's tracker import) whose client isn't on the list, for events on
+  or after the list's first event date. Bookings → Won check shows them; an owner moves them back to the stage they were
+  at before (or Proposal sent / Contacted). Nothing is un-won automatically: "Orders 2026" holds bookings made in 2026,
+  so a client booked in 2025 can be real and missing from it.

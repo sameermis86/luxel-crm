@@ -118,8 +118,8 @@ const has = (name: string | null, list: string[]) => !!name && list.some((x) => 
 /**
  * Status for a lead created from Setmore bookings (someone not in the CRM yet): the furthest stage
  * any confirmed booking shows. "Existing booking" and quote-review services → Proposal sent,
- * consultations → Consult held (ended) or Consult scheduled (ahead). Never Won: only a signed
- * Goodshuffle contract makes a lead Won. Null when nothing is confirmed.
+ * consultations → Consult held (ended) or Consult scheduled (ahead). Never Won: only the master order list
+ * (confirmed booked clients) or a person makes a lead Won. Null when nothing is confirmed.
  */
 export function statusForNewLead(bookings: BookingLike[], now: Date, rules: BookingTypeRules): Status | null {
   let best: Status | null = null;

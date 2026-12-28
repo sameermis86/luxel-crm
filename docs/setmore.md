@@ -21,7 +21,7 @@ the next booked time, and `/leads?consult=upcoming` lists every lead with a book
   2. Otherwise a lead is created (source Other, "Setmore booking", dated at the first booking), with the
      furthest stage its confirmed bookings show: services containing `setmore.proposalServices`
      ("existing booking", "quote review") → Proposal sent, other consultations → Consult held /
-     Consult scheduled. **Bookings never make a lead Won**: only a signed Goodshuffle contract (or a person) does. People with only cancelled bookings aren't added.
+     Consult scheduled. **Bookings never make a lead Won**: only the master order list of confirmed booked clients (or a person) does. People with only cancelled bookings aren't added.
   3. Linked leads move forward (below).
   4. An open lead with a consultation ahead isn't "awaiting follow-up": its overdue follow-ups are closed
      ("consultation booked in Setmore") and the next follow-up is set for the meeting. A follow-up someone

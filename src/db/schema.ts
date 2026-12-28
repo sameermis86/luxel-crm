@@ -729,6 +729,8 @@ export const orderBookSyncs = pgTable("order_book_syncs", {
   latestBookedOn: date("latest_booked_on"),
   rows: integer("rows").notNull(),
   skipped: integer("skipped").notNull().default(0),
+  /** what the Won check did after this sync (src/server/won.ts): counts and record ids */
+  wonCheck: jsonb("won_check"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 

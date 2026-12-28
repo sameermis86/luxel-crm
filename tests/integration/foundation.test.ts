@@ -92,7 +92,7 @@ describe("updateLead", () => {
     const ev = await withCtx(env.sys, (tx) => tx.select().from(leadEvents).where(eq(leadEvents.leadId, lead.id)));
     expect(ev.some((e) => e.type === "status_changed" && e.oldValue === "new" && e.newValue === "won")).toBe(true);
     expect(ev.some((e) => e.type === "converted")).toBe(true);
-    await expect(withCtx(env.sys, (tx) => updateLead(tx, env.sys, lead.id, { status: "contacted" }))).rejects.toThrow(LeadError);
+    await expect(withCtx(env.sys, (tx) => updateLead(tx, env.sys, lead.id, { status: "new" }))).rejects.toThrow(LeadError);
   });
 
   it("logging outbound contact moves new → contacted; an inbound reply is recorded", async () => {

@@ -30,12 +30,16 @@ export const GS_ENV: Record<GsStatus, string> = {
   lost: "GOODSHUFFLE_ICAL_LOST",
 };
 
-/** Goodshuffle status → CRM status. New = quote still being built: no change. */
+/**
+ * Goodshuffle status → CRM status. New = quote still being built: no change.
+ * Signed and Action Needed never make a lead Won: Won comes only from the master order list (the confirmed list
+ * of booked clients) or a person (src/lib/won.ts). Goodshuffle's stage stays visible as the lead's Goodshuffle tag.
+ */
 export const GS_TO_CRM: Record<GsStatus, Status | null> = {
   new: null,
   quote_sent: "proposal_sent",
-  action_needed: "won", // a signed contract that was edited and needs re-signing
-  signed: "won",
+  action_needed: "proposal_sent",
+  signed: "proposal_sent",
   lost: "lost",
 };
 
@@ -188,7 +192,7 @@ export function matchEvent(ev: IcsEvent, leads: CandidateLead[]): GsMatch {
 
 /**
  * Forward-only: returns the CRM status to move to, or null to leave it.
- * Never touches merged/unqualified leads, never un-wins a lead except for an explicit Goodshuffle "Lost".
+ * Never touches merged/unqualified leads, never sets Won, never un-wins a lead except for an explicit Goodshuffle "Lost".
  */
 export function plannedStatus(current: Status, gs: GsStatus): Status | null {
   const target = GS_TO_CRM[gs];
@@ -196,7 +200,6 @@ export function plannedStatus(current: Status, gs: GsStatus): Status | null {
   if (current === "unqualified") return null;
   if (target === "lost") return current === "lost" ? null : "lost";
   if (current === "lost") return null; // reopening a lost lead is a human decision
-  if (target === "won") return current === "won" ? null : "won";
   // proposal_sent: only if the lead hasn't got that far yet
   return FUNNEL_RANK[current] < FUNNEL_RANK.proposal_sent && current !== "won" ? "proposal_sent" : null;
 }
