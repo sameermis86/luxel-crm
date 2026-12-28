@@ -22,11 +22,12 @@ Luxel Decor & Flowers (Vaughan, ON) operations app, organised by module: **Sales
 - Dates: business days and "today" are America/Toronto. Use `src/lib/dates.ts`.
 - **OneDrive is the source of truth for files and is read only.** The master order list (bookings) comes from its newest "Luxel Orders" workbook, raw rows only; `order_book` is a mirror replaced on each sync, never edited in the app.
 
-## Design system ("the studio order book")
+## Design system ("the studio order book", v2 quieter)
 
-Calm, dense, quick to scan. Structure comes from alignment, spacing and thin rules, not boxes. Tokens live in `src/app/globals.css` (`@theme`); pages never hard-code colours, sizes or radii.
+Calm, quick to scan, few words. One thing carries each row (a name or a figure); the rest is small grey text or appears on hover. No explanatory sentences under headings: the number and a two-word label say it. Structure comes from alignment, spacing and thin rules, not boxes. Tokens live in `src/app/globals.css` (`@theme`); pages never hard-code colours, sizes or radii.
+- v2 (Sameer, 2026-12-28: "too much text and tacky"): warm paper page (`page` #FAF8F4, sidebar `surface-2`), white only for inputs and floating things; Newsreader serif for page titles (h1) and headline figures (`.figure`, `font-display`); `link-action` for quiet row actions; `input-quiet` for filter and inline menus that look like text until hovered. One "New lead" button per screen.
 - Colour: white/grey surfaces (`surface`, `surface-2`, `surface-3`), near-black `ink` #18181A, `muted` #5C5C61 (6.6:1), `faint` for placeholders only. One accent, bordeaux `accent` #7B1E36, for primary actions and selection only. One warning colour, `warn` #9A3F0C, for overdue follow-ups only. Lines: `rule`, `rule-strong`. Old names (bloom, stem, amber, paper, card, edge) are aliases; don't use them in new code.
-- Type: IBM Plex Sans only, weights 400 and 600; no serif in the interface (client-facing quotes may use one). Scale: 12 meta, 13 table/secondary, 14 body, 16 section (`--text-section`), 20 page (`--text-page`), 28 figure (`--text-figure`). Money and dates use tabular figures (`.tabular`, `<time>`). No all-caps labels.
+- Type: IBM Plex Sans 400/600 for everything except page titles and headline figures, which use Newsreader 400 (serif). Scale: 12 meta, 13 table/secondary, 14 body, 15 list titles, 32 page (`--text-page`, serif), 34 figure (`--text-figure`, serif). Money and dates use tabular figures (`.tabular`, `<time>`). No all-caps labels.
 - Shape: 4px corners everywhere (the radius scale is capped). Shadows only on things that float: the `panel` utility (menus, dialogs, popovers). `card` is a top rule, not a box.
 - Status is text with a small mark (`StatusPill` / `StatusMark` in `src/components/badges.tsx`): dot for open, square for won, ring for closed. `chip` is plain text. No icons beside labels; icon-only buttons need an `aria-label`.
 - Buttons: `btn-primary` (bordeaux, one per screen), `btn`, `btn-ghost`, `btn-danger`, `btn-sm`; 44px tall on phones. Rows use `btn btn-sm`, never primary.

@@ -40,14 +40,12 @@ export interface Row {
 export type DateLoad = Record<string, { booked: number; quotes: number; busy: boolean }>;
 
 const COLS: { key: string; label: string; sort?: string; cls?: string }[] = [
-  { key: "event_date", label: "Event date", sort: "event_date" },
+  { key: "event_date", label: "Date", sort: "event_date" },
   { key: "name", label: "Client", sort: "name" },
-  { key: "venue", label: "Venue", sort: "venue", cls: "max-lg:hidden" },
   { key: "value", label: "Value", cls: "text-right" },
   { key: "status", label: "Stage", sort: "status" },
   { key: "next_follow_up", label: "Next step", sort: "next_follow_up" },
-  { key: "last", label: "Last contact", cls: "text-right max-xl:hidden" },
-  { key: "owner", label: "Owner", cls: "max-xl:hidden" },
+  { key: "owner", label: "", cls: "max-xl:hidden" },
 ];
 
 const CLOSED: Status[] = ["won", "lost", "unqualified", "not_reachable"];
@@ -64,10 +62,6 @@ export function leadValue(r: Row): { text: string; kind: "quote" | "estimate" | 
   return { text: "No budget", kind: "none" };
 }
 
-function daysSince(iso: string | null | undefined, now: Date) {
-  if (!iso) return null;
-  return Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000));
-}
 
 function nextStepText(r: Row, now: Date): { text: string; overdue: boolean } {
   if (r.nextConsultAt) return { text: `Consult ${new Date(r.nextConsultAt).toLocaleString("en-CA", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`, overdue: false };
@@ -75,6 +69,8 @@ function nextStepText(r: Row, now: Date): { text: string; overdue: boolean } {
   const overdue = new Date(r.nextFollowUpAt) < now && !CLOSED.includes(r.status);
   return { text: overdue ? `Overdue ${fmtRelative(r.nextFollowUpAt, now).replace(/ ago$/, "")}` : `Follow up ${fmtRelative(r.nextFollowUpAt, now)}`, overdue };
 }
+
+const initials = (n: string | null) => (n ? n.split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase() : "–");
 
 const parts = (d: string) => {
   const dt = new Date(d + "T12:00:00Z");
@@ -172,7 +168,7 @@ export function LeadsTable(props: {
           const v = leadValue(r);
           return (
             <li key={r.id}>
-              {newMonth && <p className="border-b border-rule bg-surface-2 px-4 py-1.5 text-xs font-semibold text-muted">{p!.month}</p>}
+              {newMonth && <p className="border-b border-rule px-4 pt-6 pb-2 font-display text-[19px]">{p!.month}</p>}
               <div className="flex items-stretch border-b border-rule">
                 <Link href={`/leads/${r.id}`} className="flex min-w-0 flex-1 gap-3 py-3 pl-4 pr-2 active:bg-surface-2">
                   <span className="w-11 shrink-0 text-center leading-tight tabular">
@@ -211,11 +207,11 @@ export function LeadsTable(props: {
       {/* desktop: the order book. Event date carries the most weight. */}
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse">
-          <thead className="sticky top-0 z-10 bg-surface">
-            <tr className="border-y border-rule">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="group/h border-b border-rule">
               {props.canBulk && (
                 <th className="th w-8 pr-0">
-                  <input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={() => setSelected(allOnPage ? new Set() : new Set(rows.map((r) => r.id)))} />
+                  <input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={() => setSelected(allOnPage ? new Set() : new Set(rows.map((r) => r.id)))} className={selected.size || allMatching ? "" : "opacity-0 group-hover/h:opacity-100 focus:opacity-100"} />
                 </th>
               )}
               {COLS.map((c) => (
@@ -238,49 +234,40 @@ export function LeadsTable(props: {
               const sameDayAsPrev = byDate && !!r.eventDate && prevDate === r.eventDate;
               const step = nextStepText(r, now);
               const v = leadValue(r);
-              const since = daysSince(r.lastContactedAt, now);
               const sel = allMatching || selected.has(r.id);
               return (
                 <Fragment key={r.id}>
                   {newMonth && (
-                    <tr><td colSpan={cols} className="border-b border-rule bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted">{p!.month}</td></tr>
+                    <tr><td colSpan={cols} className="px-3 pt-8 pb-2 font-display text-[20px] text-ink">{p!.month}</td></tr>
                   )}
-                  <tr className={`border-b border-rule align-top ${sel ? "bg-accent-soft" : "hover:bg-surface-2"}`}>
+                  <tr className={`group border-b border-rule align-middle ${sel ? "bg-accent-soft" : "hover:bg-surface-2/70"}`}>
                     {props.canBulk && (
                       <td className="td pr-0">
-                        <input type="checkbox" aria-label={`Select ${r.recordId}`} checked={sel} onChange={() => toggle(r.id)} />
+                        <input type="checkbox" aria-label={`Select ${r.recordId}`} checked={sel} onChange={() => toggle(r.id)} className={sel || selected.size ? "" : "opacity-0 group-hover:opacity-100 focus:opacity-100"} />
                       </td>
                     )}
-                    <td className="td w-[150px] whitespace-nowrap tabular">
+                    <td className="td w-[112px] py-3.5 whitespace-nowrap tabular">
                       {p ? (
                         <>
-                          <span className={`text-[15px] font-semibold ${sameDayAsPrev ? "text-muted" : ""}`}>
-                            <span className="inline-block w-9 font-normal text-muted">{p.wd}</span>{p.mon} {p.day}
-                          </span>
-                          {p.year !== now.getFullYear() && !byDate && <span className="ml-1 text-xs text-muted">{p.year}</span>}
+                          <span className={`font-semibold ${sameDayAsPrev ? "text-muted" : ""}`} title={p.wd}>{p.mon} {p.day}</span>
+                          {!byDate && p.year !== now.getFullYear() && <span className="ml-1.5 text-xs text-muted">{p.year}</span>}
                           <LoadLine load={load[r.eventDate!]} self={r.status} />
                         </>
-                      ) : <span className="text-muted">No date yet</span>}
+                      ) : <span className="text-muted">No date</span>}
                     </td>
-                    <td className="td min-w-[170px]">
-                      <Link href={`/leads/${r.id}`} className="font-semibold hover:text-accent hover:underline">{name(r)}</Link>
+                    <td className="td min-w-[200px] py-3.5" title={`${r.recordId} · ${titleCase(r.eventType)}`}>
+                      <Link href={`/leads/${r.id}`} className="font-semibold hover:text-accent">{name(r)}</Link>
                       {r.partnerName && <span className="text-muted"> &amp; {r.partnerName}</span>}
-                      <span className="block text-xs text-muted">{titleCase(r.eventType)} · <span className="font-mono">{r.recordId}</span></span>
+                      <span className="block max-w-[340px] truncate text-xs text-muted">{r.venueName ? [r.venueName, r.venueCity].filter(Boolean).join(", ") : titleCase(r.eventType)}</span>
                     </td>
-                    <td className="td max-w-[220px] max-lg:hidden">
-                      {r.venueName ? <span className="block truncate" title={r.venueName}>{r.venueName}</span> : <span className="text-muted">Not set</span>}
-                      {r.venueCity && <span className="block truncate text-xs text-muted">{r.venueCity}</span>}
+                    <td className="td py-3.5 text-right whitespace-nowrap tabular" title={v.kind === "none" ? undefined : v.kind === "quote" ? "Quote sent" : v.kind === "estimate" ? "Website estimate" : "Their budget"}>
+                      <span className={v.kind === "none" ? "text-faint" : v.kind === "quote" ? "font-semibold" : "text-muted"}>{v.kind === "none" ? "—" : v.text}</span>
                     </td>
-                    <td className="td text-right whitespace-nowrap tabular">
-                      <span className={v.kind === "none" ? "text-muted" : v.kind === "quote" ? "font-semibold" : ""}>{v.text}</span>
-                      {v.kind !== "none" && <span className="block text-xs text-muted">{v.kind}</span>}
+                    <td className="td py-3.5"><StatusCell leadId={r.id} recordId={r.recordId} status={r.status} readOnly={!!r.duplicateOfId} canUndoWin={props.canUndoWin} /></td>
+                    <td className={`td py-3.5 whitespace-nowrap tabular ${step.overdue ? "font-semibold text-warn" : step.text === "No next step set" || step.text === "—" ? "text-faint" : "text-muted"}`}>{step.text === "No next step set" ? "—" : step.text}</td>
+                    <td className="td py-3.5 text-right whitespace-nowrap max-xl:hidden" title={r.ownerName ?? "Unassigned"}>
+                      <span className="inline-grid h-6 w-6 place-items-center rounded-full bg-surface-3 text-[11px] font-semibold text-ink-soft">{initials(r.ownerName)}</span>
                     </td>
-                    <td className="td"><StatusCell leadId={r.id} recordId={r.recordId} status={r.status} readOnly={!!r.duplicateOfId} canUndoWin={props.canUndoWin} /></td>
-                    <td className={`td whitespace-nowrap tabular ${step.overdue ? "font-semibold text-warn" : step.text === "No next step set" || step.text === "—" ? "text-muted" : ""}`}>{step.text}</td>
-                    <td className="td text-right whitespace-nowrap tabular max-xl:hidden">
-                      {since == null ? <span className="text-muted">Never</span> : since === 0 ? "Today" : <>{since}<span className="text-muted"> d</span></>}
-                    </td>
-                    <td className="td whitespace-nowrap max-xl:hidden">{r.ownerName?.split(" ")[0] ?? <span className="text-muted">Nobody</span>}</td>
                   </tr>
                 </Fragment>
               );

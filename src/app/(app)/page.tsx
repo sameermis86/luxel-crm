@@ -82,25 +82,31 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
     <div>
       <PageHeader
         title={now.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: tz })}
-        description={headline || "Nothing waiting on you right now."}
+        description={headline ? undefined : "Nothing waiting on you."}
         actions={canCreate ? <Link className="btn-primary max-sm:hidden" href="/leads/new">New lead</Link> : undefined}
-      />
+      >
+        {todo.length > 0 && (
+          <nav aria-label="Waiting on you" className="mt-6 grid grid-cols-4 gap-x-3 sm:flex sm:gap-x-10">
+            {todo.map((a) => (
+              <Link key={a.key} href={`#a-${a.key}`} className="group">
+                <span className={`figure block text-[28px] sm:text-[length:var(--text-figure)] ${a.key === "overdue" ? "text-warn" : ""}`}>{a.count}</span>
+                <span className="block text-xs leading-snug text-muted group-hover:text-ink sm:text-[13px]">{SHORT[a.key] ?? a.title}</span>
+              </Link>
+            ))}
+          </nav>
+        )}
+      </PageHeader>
 
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_300px]">
         {/* the worklist: who needs a reply, then follow-ups, then loose ends */}
-        <div className="space-y-8">
+        <div className="space-y-10">
           {groups.length === 0 && (
             <p className="border-t border-rule pt-4 text-sm text-muted">No replies or follow-ups waiting. New inquiries land here first.</p>
           )}
-          {groups.map((grp) => (
-            <section key={grp.key} aria-labelledby={`h-${grp.key}`}>
-              <h2 id={`h-${grp.key}`} className="mb-1 text-[length:var(--text-section)]">{grp.title}</h2>
-              {grp.items.map((a) => <ActionGroup key={a.key} a={a} now={now} tz={tz} />)}
-            </section>
-          ))}
+          {groups.flatMap((grp) => grp.items).map((a) => <ActionGroup key={a.key} a={a} now={now} tz={tz} />)}
           {quiet.map((a) => (
-            <Link key={a.key} href={a.href} className="flex min-h-11 items-center justify-between gap-3 border-t border-rule text-[13px] hover:text-accent">
-              <span><span className="font-semibold">{a.title}</span> <span className="text-muted">· {a.hint}</span></span>
+            <Link key={a.key} href={a.href} className="flex min-h-11 items-center justify-between gap-3 border-t border-rule text-[13px] text-muted hover:text-ink">
+              <span>{SHORT[a.key] ?? a.title}</span>
               <span className="tabular">{a.count}</span>
             </Link>
           ))}
@@ -109,21 +115,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
         <div className="space-y-10">
           <section aria-labelledby="h-upcoming">
             <div className="mb-1 flex items-baseline justify-between">
-              <h2 id="h-upcoming" className="text-[length:var(--text-section)]">Upcoming events</h2>
-              <span className="text-[13px] text-muted">next 3 weeks</span>
+              <h2 id="h-upcoming" className="text-[15px]">Coming up</h2>
+              <span className="text-xs text-muted">3 weeks</span>
             </div>
             {soon.length === 0 ? (
-              <p className="border-t border-rule py-3 text-[13px] text-muted">No booked events in the next 3 weeks.</p>
+              <p className="border-t border-rule py-3 text-[13px] text-muted">Nothing booked.</p>
             ) : (
               <ul className="border-t border-rule">
                 {soon.map((x) => (
-                  <li key={x.date} className="flex gap-3 border-b border-rule py-2.5">
+                  <li key={x.date} className="flex gap-3 border-b border-rule py-3 last:border-b-0">
                     <DateCell date={x.date} />
                     <ul className="min-w-0 flex-1 space-y-1 text-[13px]">
                       {x.items.filter((i) => i.kind === "booked").map((i, k) => (
                         <li key={k} className="min-w-0">
                           {i.leadId ? <Link href={`/leads/${i.leadId}`} className="block truncate font-semibold hover:text-accent">{i.label}</Link> : <span className="block truncate font-semibold">{i.label}</span>}
-                          <span className="block truncate text-muted">{i.venue ?? "Venue not set"}</span>
+                          <span className="block truncate text-xs text-muted">{i.venue ?? "Venue not set"}</span>
                         </li>
                       ))}
                     </ul>
@@ -131,37 +137,33 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
                 ))}
               </ul>
             )}
-            <Link href="/ops" className="mt-2 inline-flex min-h-11 items-center text-[13px] text-muted hover:text-ink sm:min-h-0">Event board</Link>
+            <Link href="/ops" className="link-action -ml-2 mt-1">Event board</Link>
           </section>
 
           <section aria-labelledby="h-filling">
             <div className="mb-1 flex items-baseline justify-between">
-              <h2 id="h-filling" className="text-[length:var(--text-section)]">Dates filling up</h2>
-              <span className="text-[13px] text-muted">next 6 months</span>
+              <h2 id="h-filling" className="text-[15px]">Dates filling up</h2>
+              <span className="text-xs text-muted">6 months</span>
             </div>
             {filling.length === 0 ? (
-              <p className="border-t border-rule py-3 text-[13px] text-muted">No date has two or more bookings or quotes yet.</p>
+              <p className="border-t border-rule py-3 text-[13px] text-muted">No busy dates yet.</p>
             ) : (
-              <table className="w-full border-t border-rule text-[13px]">
-                <caption className="sr-only">Dates with two or more bookings or open quotes</caption>
-                <thead><tr className="border-b border-rule"><th className="th pl-0">Date</th><th className="th text-right">Booked</th><th className="th text-right">Quoted</th><th className="th pr-0" /></tr></thead>
-                <tbody>
-                  {filling.map((x) => (
-                    <tr key={x.date} className="border-b border-rule">
-                      <td className="td pl-0 font-semibold whitespace-nowrap tabular"><Link href={`/leads?event_from=${x.date}&event_to=${x.date}&sort=event_date`} className="hover:text-accent">{fmtDayShort(x.date)}</Link></td>
-                      <td className="td text-right tabular">{x.booked}</td>
-                      <td className="td text-right tabular text-muted">{x.quotes}</td>
-                      <td className="td pr-0 text-right">{x.full ? <span className="font-semibold">Full</span> : null}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ul className="border-t border-rule text-[13px]">
+                {filling.map((x) => (
+                  <li key={x.date}>
+                    <Link href={`/leads?event_from=${x.date}&event_to=${x.date}&sort=event_date`} className="flex min-h-10 items-center justify-between gap-3 border-b border-rule hover:text-accent max-sm:min-h-11">
+                      <span className="font-semibold tabular">{fmtDayShort(x.date)}</span>
+                      <span className="text-muted tabular">{x.full ? <span className="font-semibold text-ink">Full</span> : `${x.booked} booked${x.quotes ? ` · ${x.quotes} quoted` : ""}`}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
 
           <section aria-labelledby="h-pipe">
             <div className="mb-1 flex items-baseline justify-between">
-              <h2 id="h-pipe" className="text-[length:var(--text-section)]">Open pipeline</h2>
+              <h2 id="h-pipe" className="text-[15px]">Pipeline</h2>
               <Link href="/pipeline" className="text-[13px] text-muted hover:text-ink max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">By stage</Link>
             </div>
             <ul className="border-t border-rule text-[13px]">
@@ -178,11 +180,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
       </div>
 
       {/* numbers for the period: every figure opens the list that makes it up */}
-      <section aria-labelledby="h-numbers" className="mt-14">
+      <section aria-labelledby="h-numbers" className="mt-20">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="h-numbers" className="text-[length:var(--text-section)]">Numbers</h2>
-            <p className="text-[13px] text-muted">Leads that came in {rangeLabel.toLowerCase()}, by where they stand now</p>
+            <h2 id="h-numbers" className="font-display text-[24px] font-normal">Numbers</h2>
+            <p className="text-[13px] text-muted">Leads from {rangeLabel.toLowerCase()}, as they stand now</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <nav aria-label="Date range" className="seg">
@@ -247,10 +249,10 @@ function DateCell({ date }: { date: string }) {
 
 function Kpi({ c, sub, alert, strong, delta }: { c: Dashboard["leadNums"][number]; sub: string; alert?: boolean; strong?: boolean; delta?: { pct: number | null; label: string; title: string; href?: string } }) {
   return (
-    <Link href={c.href} title={c.definition} data-metric={c.key} data-value={c.numerator ? c.numerator.value : c.value} className="block border-b border-rule py-3 pr-4 hover:text-accent">
+    <Link href={c.href} title={c.definition} data-metric={c.key} data-value={c.numerator ? c.numerator.value : c.value} className="block border-b border-rule py-4 pr-4 hover:text-accent">
       <span className="block text-[13px] text-muted">{c.label}</span>
       <span className="mt-0.5 flex items-baseline gap-2">
-        <span className={`leading-tight font-semibold tabular ${strong ? "text-[length:var(--text-figure)]" : "text-[22px]"} ${alert && c.value > 0 ? "text-warn" : ""}`}>{c.display}</span>
+        <span className={`figure ${strong ? "text-[length:var(--text-figure)]" : "text-[26px]"} ${alert && c.value > 0 ? "text-warn" : ""}`}>{c.display}</span>
         {delta && delta.pct != null && delta.pct !== 0 && <span title={delta.title} className="text-xs text-muted tabular">{delta.label}</span>}
       </span>
       <span className="block truncate text-xs text-muted">{sub}</span>
@@ -258,42 +260,43 @@ function Kpi({ c, sub, alert, strong, delta }: { c: Dashboard["leadNums"][number
   );
 }
 
-const PHRASE: Record<string, string> = { reply_new: "new inquiries waiting for a reply", stale_new: "old inquiries never answered", overdue: "overdue follow-ups", due_today: "follow-ups due today", chase_quotes: "quotes to chase", no_next_step: "open leads with no next step" };
+/** Short names for the lists: the number says the rest. */
+const SHORT: Record<string, string> = { reply_new: "New inquiries", stale_new: "Never answered", overdue: "Overdue", due_today: "Due today", chase_quotes: "Quotes to chase", no_next_step: "No next step" };
 const DRAFT: Record<string, string> = { reply_new: "first_reply", stale_new: "first_reply", overdue: "reminder", due_today: "reminder", chase_quotes: "quote_follow_up" };
 
 function ActionGroup({ a, now, tz }: { a: Action; now: Date; tz: string }) {
   const draft = DRAFT[a.key];
   const warn = a.key === "overdue";
+  const verb = draft === "first_reply" ? "Reply" : draft === "quote_follow_up" ? "Chase" : "Check in";
   return (
-    <div className="border-t border-rule pt-2.5 pb-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-[13px] font-semibold">
-          <span className={`tabular ${warn ? "text-warn" : ""}`}>{a.count}</span> {PHRASE[a.key] ?? a.title.toLowerCase()}
-          <span className="ml-2 font-normal text-muted max-sm:hidden">{a.hint}</span>
-        </h3>
-        <Link href={a.href} className="shrink-0 text-[13px] text-muted hover:text-ink max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-end">{a.count > a.leads.length ? `All ${a.count}` : "Open list"}</Link>
+    <section id={`a-${a.key}`} aria-labelledby={`h-${a.key}`} className="scroll-mt-8">
+      <div className="mb-1 flex items-baseline justify-between gap-3">
+        <h2 id={`h-${a.key}`} className="text-[15px]">
+          {SHORT[a.key] ?? a.title} <span className={`ml-1 font-normal tabular ${warn ? "text-warn" : "text-muted"}`}>{a.count}</span>
+        </h2>
+        {a.count > a.leads.length && <Link href={a.href} className="link-action -mr-2">See all</Link>}
       </div>
-      <ul>
+      <ul className="border-t border-rule">
         {a.leads.map((l) => (
-          <li key={l.id} className="flex items-center gap-3 border-b border-rule last:border-b-0">
-            <Link href={`/leads/${l.id}`} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 hover:text-accent">
-              <span className="w-[92px] shrink-0 text-[13px] tabular max-sm:w-16">
-                {l.eventDate ? <span className="font-semibold">{fmtDayShort(l.eventDate).replace(/^\w+,? /, "")}</span> : <span className="text-muted">No date</span>}
-                {l.eventDate && <span className="block text-xs text-muted">{new Date(l.eventDate + "T12:00:00Z").getUTCFullYear()}</span>}
-              </span>
+          <li key={l.id} className="group flex items-center gap-2 border-b border-rule">
+            <Link href={`/leads/${l.id}`} className="flex min-h-14 min-w-0 flex-1 items-center gap-4 py-2.5 hover:text-accent">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{[l.firstName, l.lastName].filter(Boolean).join(" ") || "No name given"}{l.partnerName && <span className="font-normal text-muted"> &amp; {l.partnerName}</span>}</span>
-                <span className="block truncate text-xs text-muted">{titleCase(l.eventType)} · {l.ownerName?.split(" ")[0] ?? "Nobody assigned"}</span>
+                <span className="block truncate text-xs text-muted">
+                  {l.eventDate ? fmtLong(l.eventDate) : "No date"} · {titleCase(l.eventType)} · {l.ownerName?.split(" ")[0] ?? "Unassigned"}
+                </span>
               </span>
               <span className={`shrink-0 text-[13px] tabular ${warn ? "font-semibold text-warn" : "text-muted"}`}>{why(a.why, l, now, tz)}</span>
             </Link>
-            {draft && <Link href={`/leads/${l.id}?msg=${draft}#reminder`} className="btn-sm btn shrink-0 max-sm:hidden">{draft === "first_reply" ? "Reply" : draft === "quote_follow_up" ? "Chase" : "Check in"}</Link>}
+            {draft && <Link href={`/leads/${l.id}?msg=${draft}#reminder`} className="link-action shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-sm:!hidden">{verb}</Link>}
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
+
+const fmtLong = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 function why(kind: Action["why"], l: Action["leads"][number], now: Date, tz: string) {
   const days = (d: Date | string | null) => (d ? Math.floor((now.getTime() - new Date(d).getTime()) / 86_400_000) : null);
@@ -308,14 +311,14 @@ function why(kind: Action["why"], l: Action["leads"][number], now: Date, tz: str
   };
   switch (kind) {
     case "created":
-      return `waiting ${ago(l.createdAt)}`;
+      return ago(l.createdAt);
     case "follow_up":
       if (!l.nextFollowUpAt) return "";
       return new Date(l.nextFollowUpAt) < now
-        ? `${ago(l.nextFollowUpAt)} overdue`
+        ? `${ago(l.nextFollowUpAt)} late`
         : `due ${new Date(l.nextFollowUpAt).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit", timeZone: tz })}`;
     case "quoted":
-      return l.proposalSentAt ? `quoted ${ago(l.proposalSentAt)} ago` : "";
+      return l.proposalSentAt ? `${ago(l.proposalSentAt)}` : "";
     case "event": {
       if (!l.eventDate) return "no event date";
       const n = Math.round((new Date(l.eventDate + "T12:00:00Z").getTime() - now.getTime()) / 86_400_000);

@@ -107,7 +107,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         }
         actions={
           <>
-            <a className="btn-ghost" href={`/api/leads/export?${query}`}>Export CSV</a>
+            <a className="link-action text-muted" href={`/api/leads/export?${query}`}>Export</a>
             <Link className="btn-primary max-sm:hidden" href="/leads/new">New lead</Link>
           </>
         }
@@ -115,7 +115,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
 
       {/* today's work, as sentences that are also filters (same lists and counts as Home) */}
       {focus.length > 0 && (
-        <nav aria-label="Today's work" className="-mx-4 mb-4 flex gap-x-5 overflow-x-auto px-4 text-[13px] md:mx-0 md:flex-wrap md:px-0">
+        <nav aria-label="Today's work" className="-mx-4 mb-6 flex gap-x-6 overflow-x-auto border-b border-rule px-4 text-[13px] md:mx-0 md:flex-wrap md:px-0">
           {focus.map((f) => {
             const on = f.query === query;
             return (
@@ -123,7 +123,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
                 key={f.key}
                 href={on ? "/leads" : f.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 md:min-h-9 ${on ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
+                className={`-mb-px flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 md:min-h-10 ${on ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
               >
                 <span className={`font-semibold tabular ${f.key === "overdue" ? "text-warn" : "text-ink"}`}>{f.count}</span>
                 {FOCUS_LABEL[f.key] ?? f.label}
@@ -143,7 +143,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         <label className="relative min-w-[220px] flex-[2_1_260px]">
           <span className="sr-only">Search</span>
           <Search size={15} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint" aria-hidden />
-          <input id="q" name="q" defaultValue={filter.q ?? ""} placeholder="Name, email, phone or LX-…" className="input pl-8" />
+          <input id="q" name="q" defaultValue={filter.q ?? ""} placeholder="Search leads" className="input pl-8" />
         </label>
         <Select name="status" label="Stage" value={single(filter.status)} multi={multi(filter.status)} options={STATUSES.map((s) => [s, STATUS_LABELS[s]])} />
         <Select name="owner" label="Owner" value={single(filter.owner)} multi={multi(filter.owner)} options={[["me", "Me"], ["unassigned", "Unassigned"], ...users.map((u) => [u.id, u.name] as [string, string])]} />
@@ -169,7 +169,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         </details>
         <div className="ml-auto flex items-center gap-1">
           {activeFilters > 0 && <Link href="/leads" className="btn-ghost">Clear</Link>}
-          <button className="btn">Apply</button>
+          <button className="btn-ghost text-accent">Apply</button>
         </div>
       </form>
       </FiltersToggle>
@@ -228,7 +228,7 @@ function Select({ name, label, value, multi, options }: { name: string; label: s
   return (
     <label className="flex-[1_1_128px]">
       <span className="sr-only">{label}</span>
-      <select id={name} name={name} defaultValue={value} className={`input ${value ? "border-accent font-semibold text-ink" : "text-muted"}`}>
+      <select id={name} name={name} defaultValue={value} className={`input ${value ? "border-accent font-semibold text-ink" : "input-quiet text-muted"}`}>
         <option value="">{label}: all</option>
         {options.map(([v, l]) => (
           <option key={v} value={v}>{l}</option>

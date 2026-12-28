@@ -14,6 +14,9 @@ importers:
       '@fontsource/ibm-plex-sans':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/newsreader':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@supabase/ssr':
         specifier: ^0.12.7
         version: 0.12.7(@supabase/supabase-js@2.119.2(@opentelemetry/api@1.10.0))
@@ -602,6 +605,9 @@ packages:
 
   '@fontsource/ibm-plex-sans@5.3.1':
     resolution: {integrity: sha512-hoPG0UApEs3Ih291ylTaf0nRsX8XJOC6xixDJrjyycEUtsNaEG7u4d2YSljBtxfeMtyBJYITGZXq2ssa1J4nQA==}
+
+  '@fontsource/newsreader@6.0.1':
+    resolution: {integrity: sha512-aW5ALT2fLUME1KoiXQx4g1MN8/Hwk51wB6FpXwnIUOwmgNpoDuPFN1PFHzwlnz73wR7T62/x/vQ5Obbw+ITY1A==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -3293,6 +3299,8 @@ snapshots:
   '@fontsource-variable/fraunces@5.3.0': {}
 
   '@fontsource/ibm-plex-sans@5.3.1': {}
+
+  '@fontsource/newsreader@6.0.1': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:

@@ -1,13 +1,15 @@
 @import "tailwindcss";
 @import "@fontsource/ibm-plex-sans/400.css";
 @import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/newsreader/400.css";
+@import "@fontsource/newsreader/500.css";
 
 /*
- * Luxel CRM design system: "the studio order book".
- * Calm, dense, quick to scan. Structure comes from alignment, spacing and thin rules, not boxes.
- * Neutral white and grey surfaces, near-black text, deep bordeaux as the only accent (primary actions and
- * selection), and one warning colour used only for overdue follow-ups. One sans (IBM Plex Sans), two weights.
- * Every colour, size and radius lives here; pages never hard-code values.
+ * Luxel CRM design system v2: "the studio order book", quieter.
+ * Fewer words, clear hierarchy: one figure or name carries each row; the rest is small and grey or appears on hover.
+ * Warm paper page, white for things you type into; near-black text, deep bordeaux as the only accent (primary
+ * actions and selection), one warning colour for overdue only. Newsreader (serif) for page titles and headline
+ * figures; IBM Plex Sans for everything else. Every colour, size and radius lives here; pages never hard-code values.
  *
  * Legacy token names (bloom, stem, sage, amber, paper, card, edge) are kept as aliases so every screen keeps
  * working; new code uses accent / warn / rule / surface.
@@ -29,11 +31,12 @@
   --color-warn-soft: #fbf0e9;
 
   /* surfaces and rules */
-  --color-surface: #ffffff;
-  --color-surface-2: #f6f6f4; /* table header, sunken strip, hover */
-  --color-surface-3: #ececea; /* pressed, selected neutral */
-  --color-rule: #e4e4e1; /* hairlines */
-  --color-rule-strong: #cfcfcb; /* control borders */
+  --color-surface: #ffffff; /* inputs, menus, dialogs */
+  --color-page: #faf8f4; /* warm paper: the page itself */
+  --color-surface-2: #f2efe9; /* hover, sunken strip, sidebar */
+  --color-surface-3: #e9e5dd; /* pressed, selected neutral */
+  --color-rule: #e6e1d8; /* hairlines */
+  --color-rule-strong: #cdc7bc; /* control borders */
 
   /* legacy aliases (do not use in new code) */
   --color-bloom: var(--color-accent);
@@ -54,14 +57,14 @@
 
   /* type: one sans, two weights (400, 600). Scale: 12 meta · 13 table/secondary · 14 body · 16 section · 20 page · 28 figure */
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-sans); /* no serif in the interface (kept for client-facing quotes only) */
+  --font-display: "Newsreader", "Iowan Old Style", Georgia, serif; /* page titles and headline figures only */
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
   --text-meta: 12px;
   --text-table: 13px;
   --text-body: 14px;
   --text-section: 16px;
-  --text-page: 20px;
-  --text-figure: 28px;
+  --text-page: 32px; /* serif */
+  --text-figure: 34px; /* serif */
 
   /* elevation: only for things that float (menus, dialogs, drawers) */
   --shadow-2xs: 0 0 #0000;
@@ -88,7 +91,7 @@
 }
 
 html {
-  background: var(--color-surface);
+  background: var(--color-page);
   color: var(--color-ink);
   -webkit-text-size-adjust: 100%;
 }
@@ -99,12 +102,20 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
-h1, h2, h3, .font-display {
+h1, h2, h3 {
   font-family: var(--font-sans);
   font-weight: 600;
   letter-spacing: -0.005em;
   line-height: 1.25;
 }
+/* the page title and headline figures: serif, regular weight, tight */
+h1, .font-display, .figure {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+.figure { font-variant-numeric: lining-nums tabular-nums; }
 ::selection { background: var(--color-accent-soft); }
 
 :focus-visible {
@@ -124,6 +135,10 @@ select.input {
   background-position: right 0.55rem center;
 }
 textarea.input { height: auto; padding-top: 0.5rem; padding-bottom: 0.5rem; }
+/* quiet controls: read as text until hovered or focused (filter bars, inline stage menus) */
+.input-quiet { border-color: transparent !important; background-color: transparent !important; }
+.input-quiet:hover, .input-quiet:focus { border-color: var(--color-rule-strong) !important; background-color: var(--color-surface) !important; }
+select.input-quiet:not(:hover):not(:focus) { background-image: none; }
 
 @media (prefers-reduced-motion: reduce) {
   html *, html *::before, html *::after { transition: none !important; animation: none !important; }
@@ -196,6 +211,10 @@ textarea.input { height: auto; padding-top: 0.5rem; padding-bottom: 0.5rem; }
 }
 @utility eyebrow {
   @apply text-[13px] font-semibold text-muted;
+}
+/* a quiet text action (row actions, "see all"): no box until hovered */
+@utility link-action {
+  @apply inline-flex min-h-8 items-center rounded-[var(--radius-control)] px-2 text-[13px] font-semibold text-accent transition-colors duration-100 hover:bg-accent-soft max-sm:min-h-11;
 }
 
 /* ---------- data ---------- */
