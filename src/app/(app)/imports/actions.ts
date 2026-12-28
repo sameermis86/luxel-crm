@@ -17,7 +17,9 @@ const payloadSchema = z.object({
   presetId: z.string().nullable(),
   defaultSource: z.enum(SOURCES).nullable(),
   onDuplicate: z.enum(["skip", "merge_blanks"]),
+  decisions: z.record(z.string().regex(/^\d{1,6}$/), z.enum(["skip", "merge", "new"])).optional(),
 });
+const decisionsOf = (d: ImportPayload["decisions"]) => (d ? Object.fromEntries(Object.entries(d).map(([k, v]) => [Number(k), v])) : undefined);
 export type ImportPayload = z.infer<typeof payloadSchema>;
 
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -46,7 +48,7 @@ export async function previewImportAction(payload: ImportPayload): Promise<R<Pre
     const p = payloadSchema.parse(payload);
     const ctx = ctxFor(session);
     return withCtx(ctx, (tx) =>
-      previewImport(tx, ctx, p.rows, { fileName: p.fileName, mapping: p.mapping, preset: p.presetId ? PRESETS[p.presetId] : undefined, defaultSource: p.defaultSource, onDuplicate: p.onDuplicate }),
+      previewImport(tx, ctx, p.rows, { fileName: p.fileName, mapping: p.mapping, preset: p.presetId ? PRESETS[p.presetId] : undefined, defaultSource: p.defaultSource, onDuplicate: p.onDuplicate, decisions: decisionsOf(p.decisions) }),
     );
   });
 }
@@ -58,7 +60,7 @@ export async function commitImportAction(payload: ImportPayload): Promise<R<Comm
     const p = payloadSchema.parse(payload);
     const ctx = ctxFor(session);
     return withCtx(ctx, (tx) =>
-      commitImport(tx, ctx, p.rows, { fileName: p.fileName, mapping: p.mapping, preset: p.presetId ? PRESETS[p.presetId] : undefined, defaultSource: p.defaultSource, onDuplicate: p.onDuplicate }),
+      commitImport(tx, ctx, p.rows, { fileName: p.fileName, mapping: p.mapping, preset: p.presetId ? PRESETS[p.presetId] : undefined, defaultSource: p.defaultSource, onDuplicate: p.onDuplicate, decisions: decisionsOf(p.decisions) }),
     );
   });
   revalidatePath("/imports");

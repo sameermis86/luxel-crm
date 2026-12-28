@@ -94,6 +94,10 @@ CSV import ─────────────────────┘   
 
 - **Merging never rewrites history.** Events stay on the merged record; the survivor's timeline reads them in place. Follow-ups (mutable) are moved.
 - **Undo import archives, never deletes.** Undo is blocked once anyone has touched a lead from the batch (user/webhook activity after the import).
+- **Import review:** File → Columns → Review → Done (`/imports`). The review shows New / Duplicates / Errors as filters; each
+  duplicate row gets its own choice (Skip, Merge = fill blanks on the existing lead, or Import as new, which is recorded on
+  the `imported` event as `importedDespiteMatch`). `decisionFor()` in `src/lib/import-decisions.ts` decides for both the
+  review counts and `commitImport`, so the button's numbers are what happens. Errors and rows imported before are always left out.
 - **Imports don't auto-assign or auto-create follow-ups** (historical data). Open imported leads show up under "Awaiting follow-up: no follow-up set". Bulk-assign them from the list.
 - **Business hours default to Mon–Fri 9–5 Toronto** for the "2 business hours" first follow-up. Change in Settings if Saturdays count.
 - **Contact forms use a Wix Automation** (token in the URL), because Velo documents no Wix Forms backend event for Editor sites and Automations document no custom headers.

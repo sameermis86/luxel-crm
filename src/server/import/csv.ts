@@ -7,6 +7,7 @@ import { getSettings } from "../settings";
 import { findDuplicates, type DuplicateMatch } from "../leads/duplicates";
 import { prepareFields, blanksOnly } from "../leads/intake";
 import { createLead, updateLead, writeEvents, LeadError } from "../leads/service";
+import { decisionFor, type RowDecision } from "@/lib/import-decisions";
 
 export interface ImportOptions {
   fileName: string;
@@ -14,13 +15,19 @@ export interface ImportOptions {
   preset?: Preset;
   defaultSource?: Source | null;
   onDuplicate: "skip" | "merge_blanks";
+  /** per-row choices from the review table (row number -> decision); rows without one follow `onDuplicate` */
+  decisions?: Record<number, RowDecision>;
 }
+
+export type { RowDecision } from "@/lib/import-decisions";
 
 export interface PreviewRow {
   rowNumber: number;
   name: string;
   status: "new" | "duplicate" | "already_imported" | "error";
   reasons: string[];
+  email?: string | null;
+  eventDate?: string | null;
   match?: { id: string; recordId: string; name: string; eventDate: string | null; confidence: string; reasons: string[] };
 }
 
@@ -114,6 +121,8 @@ export async function previewImport(tx: Tx, ctx: Ctx, raws: Record<string, strin
     rows: c.map((x) => ({
       rowNumber: x.row.rowNumber,
       name: nameOf(x.row),
+      email: (x.row.input.email as string | undefined) ?? null,
+      eventDate: (x.row.input.eventDate as string | undefined) ?? null,
       status: x.kind,
       reasons: x.reasons,
       match: x.match
@@ -159,7 +168,8 @@ export async function commitImport(tx: Tx, ctx: Ctx, raws: Record<string, string
       errors.push({ row: r.rowNumber, reason: c.reasons.join("; ") });
       continue;
     }
-    if (c.kind === "already_imported" || (c.kind === "duplicate" && (opts.onDuplicate === "skip" || !c.match))) {
+    const decision = decisionFor(c.kind, !!c.match, opts.decisions?.[r.rowNumber], opts.onDuplicate);
+    if (decision === "skip") {
       skipped++;
       continue;
     }
@@ -168,7 +178,7 @@ export async function commitImport(tx: Tx, ctx: Ctx, raws: Record<string, string
     try {
       await tx.transaction(async (sp) => {
         const { fields } = await prepareFields(sp, importCtx, { ...(r.input as any), explicitSource: r.explicitSource }, {}, settings);
-        if (c.kind === "duplicate" && c.match) {
+        if (decision === "merge" && c.match) {
           // merge: fill blanks only, on the surviving record
           let targetId = c.match.lead.id;
           const [target] = await sp.select().from(leads).where(eq(leads.id, targetId));
@@ -183,7 +193,7 @@ export async function commitImport(tx: Tx, ctx: Ctx, raws: Record<string, string
         const plan = LEAD_IMPORT_STATUSES(r.stage);
         const lead = await createLead(sp, importCtx, { ...fields, status: plan.create }, {
           eventType: "imported",
-          payload: basePayload,
+          payload: c.kind === "duplicate" ? { ...basePayload, importedDespiteMatch: c.match?.lead.id ?? "same file" } : basePayload,
           importBatchId: batch.id,
           createdAt: at,
           now: at,
