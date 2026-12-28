@@ -61,3 +61,18 @@ describe("why a lead is Won (lead header)", () => {
     expect(wonReason({ actorKind: "system", actorName: null, via: null, created: true }, { ...l, sourceDetail: "Setmore booking" })).toMatch(/Setmore/);
   });
 });
+
+import { matchOrderRow } from "@/lib/won";
+describe("order list rows to leads", () => {
+  const L = (id: string, firstName: string, lastName: string | null, partnerName: string | null = null) => ({ id, firstName, lastName, partnerName, emailNormalized: null, phoneE164: null, eventDate: "2027-06-12" });
+  const r = (client: string) => ({ id: "r", client, eventDate: "2027-06-12", venue: null, invoiceNumber: null });
+  it("a first name alone matches when it's the only lead that day with it", () => {
+    expect(matchOrderRow(r("Jessica"), [L("a", "Jessica", "Fernandes"), L("b", "Maria", "Costa")]).leadId).toBe("a");
+    expect(matchOrderRow(r("Daniel"), [L("a", "Jessica", "Fernandes", "Daniel")]).leadId).toBe("a"); // the partner
+  });
+  it("the last name anywhere in the row matches; two fits or none = no guess", () => {
+    expect(matchOrderRow(r("Nina & Tom Okafor"), [L("a", "Nina", "Okafor")]).leadId).toBe("a");
+    expect(matchOrderRow(r("Jessica"), [L("a", "Jessica", "Fernandes"), L("b", "Jessica", "Lee")]).leadId).toBeNull();
+    expect(matchOrderRow(r("Jessica Moretti"), [L("a", "Jessica", "Fernandes")]).leadId).toBeNull();
+  });
+});

@@ -1,5 +1,5 @@
 import type { Status } from "@/db/schema";
-import { matchEvent, type CandidateLead } from "./goodshuffle";
+import type { CandidateLead } from "./goodshuffle";
 
 /**
  * Won comes from the order list file (NEW_Luxel Orders 2026, the confirmed contracts) or a person. Nothing else:
@@ -22,6 +22,30 @@ export interface WonCandidate extends CandidateLead {
   priorStatus: Status | null;
 }
 
+const words = (s: string | null | undefined) => (s ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z\s'-]/g, " ").split(/[\s'-]+/).filter((t) => t.length >= 2 && t !== "and");
+
+/**
+ * Match an order list row to one lead on the same event date. The row's Name is often a first name only (85 of 289
+ * rows), so a lead fits when the row contains its last name, or the row is one word equal to its (or the partner's)
+ * first name. More than one fitting lead that day = no match; nobody = no match.
+ */
+export function matchOrderRow(row: OrderRowLike, sameDay: CandidateLead[]): { leadId: string | null; reason: string } {
+  const rw = words(row.client);
+  if (!rw.length) return { leadId: null, reason: "No client name" };
+  if (!sameDay.length) return { leadId: null, reason: "No lead with that event date" };
+  const fits = sameDay.filter((l) => {
+    const last = words(l.lastName);
+    if (last.length && last.some((t) => rw.includes(t))) return true;
+    if (rw.length === 1) {
+      const firsts = [...words(l.firstName).slice(0, 1), ...words(l.partnerName).slice(0, 1)];
+      return firsts.includes(rw[0]);
+    }
+    return false;
+  });
+  if (fits.length === 1) return { leadId: fits[0].id, reason: "Same event date and name" };
+  return { leadId: null, reason: fits.length ? "More than one lead could match" : "No lead with a matching name on that date" };
+}
+
 export interface WonPlan {
   win: { leadId: string; recordId: string; from: Status; row: OrderRowLike }[];
   /** made Won by a sync (Goodshuffle or Setmore), not by a person, and not on the list: moved back */
@@ -42,7 +66,7 @@ export function wonPlan(allRows: OrderRowLike[], leads: WonCandidate[], today: s
     if (!row.client?.trim()) { plan.unmatched.push({ row, reason: "No client name" }); continue; }
     // exact event date only: the order list is the booked date, not a calendar entry
     const sameDay = pool.filter((l) => l.eventDate === row.eventDate);
-    const m = matchEvent({ uid: row.id, summary: row.client, description: `Client: ${row.client}`, location: row.venue ?? "", startDate: row.eventDate }, sameDay);
+    const m = matchOrderRow(row, sameDay);
     if (!m.leadId) { plan.unmatched.push({ row, reason: m.reason }); continue; }
     const l = sameDay.find((x) => x.id === m.leadId)!;
     if (onList.has(l.id)) continue;

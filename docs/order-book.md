@@ -31,7 +31,8 @@ aren't a way to check contracts (Signed / Action Needed set Proposal sent at mos
 After each sync, `reconcileWon` (`src/server/won.ts`):
 
 - matches each upcoming booked row (event today or later) to one lead: same event date, and the lead's last name in
-  the row's name (Goodshuffle's matcher, exact date); two possible leads or none = no match;
+  the row's name, or the row is just its (or the partner's) first name (85 of 289 rows are); `matchOrderRow` in
+  `src/lib/won.ts`; two possible leads or none = no match;
 - marks the matched lead Won through `updateLead` (timeline: via order_list, with the invoice number); a matched lead a
   person marked Lost stays Lost and is listed;
 - moves back every Won a sync made that the list doesn't show, unless a person set it: Goodshuffle-made (upcoming
