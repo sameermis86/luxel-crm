@@ -80,10 +80,9 @@ describe("plannedStatus (forward only)", () => {
     expect(plannedStatus("proposal_sent", "quote_sent")).toBeNull();
     expect(plannedStatus("won", "quote_sent")).toBeNull();
   });
-  it("signed / action needed never make a lead Won (only the order list or a person does): Quote out at most", () => {
-    expect(plannedStatus("proposal_sent", "signed")).toBeNull();
-    expect(plannedStatus("new", "action_needed")).toBe("proposal_sent");
-    expect(plannedStatus("consult_held", "signed")).toBe("proposal_sent");
+  it("signed / action needed = won", () => {
+    expect(plannedStatus("proposal_sent", "signed")).toBe("won");
+    expect(plannedStatus("new", "action_needed")).toBe("won");
     expect(plannedStatus("won", "signed")).toBeNull();
   });
   it("lost marks the lead lost; Goodshuffle never reopens a lost lead", () => {

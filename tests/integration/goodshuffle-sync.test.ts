@@ -37,9 +37,8 @@ describe("Goodshuffle sync", () => {
     await setGsCreateLeads(env.orgId, true);
     const s = await runGoodshuffleSync(env.orgId, { calendars, fetcher, now: NOW });
     expect(s.mode).toBe("preview");
-    // Rossi is in both calendars: the furthest status (Signed) counts; Signed moves to Quote out, never Won
-    // (Won comes only from the master order list or a person)
-    expect(s.changes!.map((c) => [c.leadId, c.to, c.applied]).sort()).toEqual([[nguyen, "proposal_sent", false], [rossi, "proposal_sent", false]].sort());
+    // Rossi is in both calendars: the furthest status (Signed) wins
+    expect(s.changes!.map((c) => [c.leadId, c.to, c.applied]).sort()).toEqual([[nguyen, "won", false], [rossi, "won", false]].sort());
     // a Goodshuffle project with no lead becomes one (source Goodshuffle), at its stage, even in preview
     // …but only for upcoming events: the past project stays in the review list
     expect(s.unmatched!.map((u) => u.uid)).toEqual(["s3"]);
@@ -65,8 +64,7 @@ describe("Goodshuffle sync", () => {
     expect(s.mode).toBe("apply");
     expect(s.changes!.every((c) => c.applied)).toBe(true);
     const [l] = await withCtx(env.sys, (tx) => tx.select().from(leads).where(eq(leads.id, rossi)));
-    expect(l.status).toBe("proposal_sent"); // Signed in Goodshuffle, not Won until it's on the order list
-    expect(l.goodshuffleStatus).toBe("signed");
+    expect(l.status).toBe("won");
     const [e] = await withCtx(env.sys, (tx) => tx.select().from(leadEvents).where(and(eq(leadEvents.leadId, rossi), eq(leadEvents.type, "status_changed"))));
     expect((e.payload as any).via).toBe("goodshuffle");
     expect(e.actorKind).toBe("system");

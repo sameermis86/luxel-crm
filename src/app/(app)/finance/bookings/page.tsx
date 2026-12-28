@@ -5,9 +5,6 @@ import { bookingPace, bookingShape, bookingsByMonth, bookingsByYear, busyDates, 
 import { dateInTz } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import type { WonCheck } from "@/server/won";
-import { and, eq, inArray } from "drizzle-orm";
-import { leads } from "@/db/schema";
-import { can } from "@/server/auth";
 import { WonCheckPanel } from "./won-check";
 import { C } from "@/lib/chart-colors";
 
@@ -20,15 +17,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** Confirmed bookings from the master order list in OneDrive (read-only mirror, refreshed by the daily sync). */
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const sp = await searchParams;
-  const { rows, last, today, won } = await withPage(async (tx, p) => {
-    const d = await orderBookData(tx);
-    const check = (d.last?.wonCheck as WonCheck | null) ?? null;
-    // Wons not on the list that are still Won (moved ones drop off)
-    const ids = check?.notOnList.map((n) => n.leadId) ?? [];
-    const still = ids.length ? await tx.select({ id: leads.id, recordId: leads.recordId, firstName: leads.firstName, lastName: leads.lastName, eventDate: leads.eventDate }).from(leads).where(and(inArray(leads.id, ids), eq(leads.status, "won"))) : [];
-    const pending = check ? check.notOnList.flatMap((n) => { const l = still.find((x) => x.id === n.leadId); return l ? [{ ...n, name: [l.firstName, l.lastName].filter(Boolean).join(" ") || "No name given", eventDate: l.eventDate }] : []; }) : [];
-    return { ...d, today: dateInTz(p.now), won: check ? { check, pending, canMove: p.session.role === "owner" && can(p.session, "leads:write") } : null };
-  }, "finance:view");
+  const { rows, last, today } = await withPage(async (tx, p) => ({ ...(await orderBookData(tx)), today: dateInTz(p.now) }), "finance:view");
+  const won = (last?.wonCheck as WonCheck | null) ?? null;
   const years = bookingsByYear(rows);
   const thisYear = Number(today.slice(0, 4));
   const ahead = years.filter((y) => y.year > thisYear);
@@ -58,7 +48,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           ) : "Not synced yet"
         }
       />
-      {won && <WonCheckPanel check={won.check} pending={won.pending} canMove={won.canMove} />}
+      {won?.movedBack && <WonCheckPanel check={won} />}
 
       {rows.length === 0 ? (
         <p className="border-t border-rule py-6 text-sm text-muted">No bookings yet. They appear after the first sync from OneDrive.</p>

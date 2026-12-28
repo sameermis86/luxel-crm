@@ -5,9 +5,6 @@ import { z } from "zod";
 import { requireSession, ctxFor, authorize, ForbiddenError } from "@/server/auth";
 import { FINANCE_FIELDS, mapFinanceRow, type FinanceField, type FinanceRow } from "@/lib/finance";
 import { importContracts } from "@/server/finance";
-import { withCtx } from "@/db/client";
-import { moveBackFromWon } from "@/server/won";
-import { LeadError } from "@/server/leads/service";
 
 type R = { ok: true; message: string; data: { created: number; updated: number; skipped: number; linked: number; replaced: number; errors: string[] } } | { ok: false; error: string };
 
@@ -51,22 +48,3 @@ export async function importFinanceAction(input: z.input<typeof schema>): Promis
   }
 }
 
-/** Owners: move Wons that aren't on the master order list back to their earlier stage (Bookings → Won check). */
-export async function moveBackFromWonAction(leadIds: string[]): Promise<{ ok: true; moved: number } | { ok: false; error: string }> {
-  const session = await requireSession();
-  try {
-    authorize(session, "leads:write");
-    if (session.role !== "owner") return { ok: false, error: "Only an owner can move a won lead back" };
-    const ids = z.array(z.string().uuid()).min(1).max(500).parse(leadIds);
-    const ctx = ctxFor(session);
-    const moved = await withCtx(ctx, (tx) => moveBackFromWon(tx, ctx, ids));
-    revalidatePath("/finance/bookings");
-    revalidatePath("/leads");
-    return { ok: true, moved };
-  } catch (e) {
-    if (e instanceof ForbiddenError || e instanceof LeadError) return { ok: false, error: e.message };
-    if (e instanceof z.ZodError) return { ok: false, error: "Invalid request" };
-    console.error(e);
-    return { ok: false, error: "Couldn't move them back" };
-  }
-}

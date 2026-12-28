@@ -24,16 +24,16 @@
 - Read only: fixes happen in the OneDrive order list or in Wave.
 
 
-## Won comes from this list
+## Won check (after each sync)
 
-Owner rule (2026-12-28): a lead is Won only when its client is on this list, or a person marks it Won. After each sync,
-`reconcileWon` (`src/server/won.ts`):
+Owner rule (2026-12-28): Won = a Goodshuffle Signed / Action Needed contract (the Goodshuffle sync sets it), a booked
+row on this list, or a person. A Setmore meeting is never a win. After each sync, `reconcileWon` (`src/server/won.ts`):
 
-- matches each booked row to one lead: same event date and name (Goodshuffle's matcher, exact date); two possible leads
-  or none = no match, counted as "booked rows with no matching lead";
-- marks the matched lead Won through `updateLead` (timeline: via order_list, with the invoice number);
-- leaves a matched lead that a person marked Lost alone and lists it;
-- only looks at events from today on (owner: past 2025/2026 events don't matter); past events are never marked or listed;
-- lists Wons made by a sync (not a person, not the team's tracker import) whose client isn't on the list. Bookings → Won check shows them; an owner moves them back to the stage they were
-  at before (or Proposal sent / Contacted). Nothing is un-won automatically: "Orders 2026" holds bookings made in 2026,
-  so a client booked in 2025 can be real and missing from it.
+- matches each upcoming booked row (event today or later; past 2025/2026 events don't matter) to one lead: same event
+  date and name (Goodshuffle's matcher, exact date); two possible leads or none = no match;
+- marks the matched lead Won through `updateLead` (timeline: via order_list, with the invoice number); a matched lead a
+  person marked Lost stays Lost and is listed;
+- moves back every Won the Setmore sync made (created as Won from a booking, or moved to Won via setmore) unless a
+  person set it, Goodshuffle shows Signed / Action Needed, or it's on the list: to the stage its meetings show
+  (Consult scheduled / held, or Proposal sent for quote-review services). Timeline: via won_check.
+- Bookings shows what the last check did.

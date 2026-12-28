@@ -51,7 +51,7 @@ export const opsSchema = z.object({
 export const setmoreSchema = z.object({
   /**
    * A lead created from a booking of one of these services (case-insensitive "contains") is at
-   * Proposal sent. Bookings never make a lead Won: only the master order list (confirmed booked clients) or a person does.
+   * Proposal sent. Bookings never make a lead Won: only a signed Goodshuffle contract (Signed / Action Needed), the master order list or a person does.
    */
   proposalServices: z.array(z.string()).default([]),
   /**

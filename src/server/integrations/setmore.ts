@@ -463,7 +463,7 @@ export async function undoBookingWins(ctx: Ctx, now = new Date()) {
       await withCtx(ctx, async (tx) => {
         const list = await tx.select().from(appointments).where(eq(appointments.leadId, c.id));
         const to = statusForNewLead(list, now, settings.setmore) ?? "consult_held";
-        await updateLead(tx, ctx, c.id, { status: to }, { now, payload: { via: "setmore", reason: "Bookings don't make a lead Won; only the master order list (confirmed booked clients) or a person does" } });
+        await updateLead(tx, ctx, c.id, { status: to }, { now, payload: { via: "setmore", reason: "Bookings don't make a lead Won; only a signed Goodshuffle contract (Signed / Action Needed), the master order list or a person does" } });
         moved.push({ recordId: c.recordId, to });
       });
     } catch (e) {

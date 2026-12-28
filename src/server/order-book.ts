@@ -20,7 +20,7 @@ export async function replaceOrderBook(tx: Tx, ctx: Ctx, p: OrderBookSync) {
   await audit(tx, ctx, "finance.order_book_sync", p.sourceFile, { rows: p.rows.length, skipped: p.skipped, latestBookedOn: latest });
   // Won follows the confirmed booked list: mark matched leads Won, undo Wons a sync made for clients not on it
   const won = await reconcileWon(tx, ctx, sync.id);
-  return { syncId: sync.id, rows: p.rows.length, latestBookedOn: latest, won: { marked: won.won.length, notOnList: won.notOnList.length, lostOnList: won.lostOnList.length, unmatched: won.unmatched, errors: won.errors.length } };
+  return { syncId: sync.id, rows: p.rows.length, latestBookedOn: latest, won: { marked: won.won.length, movedBack: won.movedBack.length, lostOnList: won.lostOnList.length, unmatched: won.unmatched, errors: won.errors.length } };
 }
 
 export async function orderBookData(tx: Tx) {

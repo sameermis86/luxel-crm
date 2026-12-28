@@ -39,7 +39,7 @@ export function GoodshufflePanel({ data, isOwner }: { data: GsPanelData; isOwner
         <div>
           <h2 className="text-[length:var(--text-section)]">Goodshuffle Pro</h2>
           <p className="text-sm text-muted">
-            Reads Goodshuffle&apos;s Google Calendar sync and moves matching leads forward: Quote Sent, Signed and Action Needed → Proposal sent (the Goodshuffle stage shows on the lead), Lost → Lost. It never sets Won: Won comes from the master order list. It never moves a lead backwards.
+            Reads Goodshuffle&apos;s Google Calendar sync and moves matching leads forward: Quote Sent → Proposal sent, Signed / Action Needed → Won, Lost → Lost. It never moves a lead backwards.
           </p>
         </div>
         {data.configured.length > 0 && (
