@@ -4,7 +4,7 @@ import { appointments, leadEvents, leads, orderBook, orderBookSyncs, users, type
 import { statusForNewLead } from "@/lib/setmore";
 import { updateLead } from "@/server/leads/service";
 import { getSettings } from "@/server/settings";
-import { wonPlan, type WonCandidate } from "@/lib/won";
+import { likelyRow, wonPlan, type WonCandidate } from "@/lib/won";
 import { dateInTz } from "@/lib/dates";
 
 export interface WonCheck {
@@ -136,5 +136,5 @@ export async function movedBackForReview(tx: Tx) {
     const t = Date.parse(d + "T12:00:00Z");
     return book.filter((b) => Math.abs(Date.parse(b.eventDate + "T12:00:00Z") - t) <= 86_400_000).map((b) => b.client).filter((c): c is string => !!c);
   };
-  return rows.map((r) => ({ ...r, nearby: near(r.eventDate) }));
+  return rows.map((r) => ({ ...r, nearby: near(r.eventDate), likely: likelyRow(r, book) }));
 }

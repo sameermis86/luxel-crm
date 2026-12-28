@@ -76,3 +76,24 @@ describe("order list rows to leads", () => {
     expect(matchOrderRow(r("Jessica Moretti"), [L("a", "Jessica", "Fernandes")]).leadId).toBeNull();
   });
 });
+
+import { likelyRow, wordAlike } from "@/lib/won";
+describe("likely spelling matches (person confirms)", () => {
+  it("word likeness: nicknames and typos", () => {
+    expect(wordAlike("jess", "jessica")).toBe(0.85);
+    expect(wordAlike("feijo", "feio")).toBe(0.85);
+    expect(wordAlike("fernandes", "fernandez")).toBe(0.85);
+    expect(wordAlike("ana", "anna")).toBe(0); // too short to call a typo
+    expect(wordAlike("costa", "smith")).toBe(0);
+  });
+  const lead = { firstName: "Jessica", lastName: "Fernandes", partnerName: "Daniel", eventDate: "2027-06-12" };
+  it("finds a close spelling within 2 days; ignores a far date or a different name", () => {
+    expect(likelyRow(lead, [{ client: "Jessica Fernandez", eventDate: "2027-06-13" }])?.client).toBe("Jessica Fernandez");
+    expect(likelyRow(lead, [{ client: "Jess", eventDate: "2027-06-12" }])?.client).toBe("Jess");
+    expect(likelyRow(lead, [{ client: "Jessica Fernandez", eventDate: "2027-06-20" }])).toBeNull();
+    expect(likelyRow(lead, [{ client: "Maria Costa", eventDate: "2027-06-12" }])).toBeNull();
+  });
+  it("two equally likely rows: no guess", () => {
+    expect(likelyRow(lead, [{ client: "Jess", eventDate: "2027-06-12" }, { client: "Jessi", eventDate: "2027-06-12" }])).toBeNull();
+  });
+});

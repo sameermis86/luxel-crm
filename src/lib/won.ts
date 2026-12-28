@@ -103,3 +103,57 @@ export function wonReason(
   if (e.actorKind === "import") return e.created ? "imported as Won (CSV)" : "from an import";
   return e.created ? `created as Won (${e.actorKind})` : `by the ${e.actorKind} sync${gs ? `; Goodshuffle ${gs}` : ""}`;
 }
+
+function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** How alike two name words are: same 1, nickname/short form (Jess, Jessica) .85, one typo .85, two typos in a long word .75. */
+export function wordAlike(a: string, b: string): number {
+  if (a === b) return 1;
+  if (a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a))) return 0.85;
+  const d = editDistance(a, b, 2);
+  if (d === 1 && Math.min(a.length, b.length) >= 4) return 0.85;
+  if (d === 2 && Math.min(a.length, b.length) >= 7) return 0.75;
+  return 0;
+}
+
+/**
+ * A likely spelling match for a lead the order list didn't match exactly: rows within 2 days of its event whose name
+ * is close to the lead's last name (or, for a one-word row, its or the partner's first name). Returns the best row
+ * when it clearly beats the next one; a person confirms it.
+ */
+export function likelyRow(
+  l: { firstName: string | null; lastName: string | null; partnerName: string | null; eventDate: string | null },
+  rows: { client: string | null; eventDate: string }[],
+): { client: string; eventDate: string; score: number } | null {
+  if (!l.eventDate) return null;
+  const at = Date.parse(l.eventDate + "T12:00:00Z");
+  const last = words(l.lastName), firsts = [...words(l.firstName).slice(0, 1), ...words(l.partnerName).slice(0, 1)];
+  const scored = rows
+    .map((r) => {
+      const days = Math.round(Math.abs(Date.parse(r.eventDate + "T12:00:00Z") - at) / 86_400_000);
+      if (days > 2) return null;
+      const rw = words(r.client);
+      if (!rw.length) return null;
+      let s = 0;
+      for (const a of last) for (const b of rw) s = Math.max(s, wordAlike(a, b));
+      // a first name (the lead's or partner's) close to a word in the row; a full row with the first name too is stronger
+      let f = 0;
+      for (const a of firsts) for (const b of rw) f = Math.max(f, wordAlike(a, b));
+      const score = (s && f ? Math.min(1, s * 0.7 + f * 0.3 + 0.1) : s || (rw.length === 1 ? f * 0.9 : f * 0.6)) - days * 0.05;
+      return score >= 0.7 ? { client: r.client!, eventDate: r.eventDate, score } : null;
+    })
+    .filter((x): x is { client: string; eventDate: string; score: number } => !!x)
+    .sort((a, b) => b.score - a.score);
+  if (!scored.length) return null;
+  if (scored[1] && scored[1].score >= scored[0].score - 0.05 && scored[1].client !== scored[0].client) return null; // two close: no guess
+  return scored[0];
+}

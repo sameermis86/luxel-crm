@@ -41,3 +41,8 @@ After each sync, `reconcileWon` (`src/server/won.ts`):
 
 One-time full clean-up: `POST /api/finance/order-book?won=all` (same sync key) does the same for every date, and marks
 Lost leads on the list Won too (reopened to Proposal sent, then Won). Run once on 2026-12-28; audit `leads.won_cleanup`.
+
+Bookings → "Moved back from Won, not found on the order list" also suggests a **likely** row for each lead: a close
+spelling within 2 days of its event (nickname/short form like Jess/Jessica, one typo, two in a long name; the last name,
+or the first/partner name for a one-word row; `likelyRow` in `src/lib/won.ts`). A person checks it and clicks Mark Won.
+Two equally likely rows = no suggestion.

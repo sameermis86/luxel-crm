@@ -4,7 +4,7 @@ import type { Ctx } from "@/db/client";
 import { orderBook, orderBookSyncs } from "@/db/schema";
 import { audit } from "@/server/audit";
 import type { OrderBookSync } from "@/lib/order-book";
-import { reconcileWon } from "@/server/won";
+import { movedBackForReview, reconcileWon } from "@/server/won";
 
 /** Replace the mirror with the newest master file's rows (one transaction: the old set is gone only if the new one lands). */
 export async function replaceOrderBook(tx: Tx, ctx: Ctx, p: OrderBookSync, wonOpts: { allDates?: boolean; includeLost?: boolean } = {}) {
@@ -20,7 +20,8 @@ export async function replaceOrderBook(tx: Tx, ctx: Ctx, p: OrderBookSync, wonOp
   await audit(tx, ctx, "finance.order_book_sync", p.sourceFile, { rows: p.rows.length, skipped: p.skipped, latestBookedOn: latest });
   // Won follows the confirmed booked list: mark matched leads Won, undo Wons a sync made for clients not on it
   const won = await reconcileWon(tx, ctx, sync.id, new Date(), wonOpts);
-  return { syncId: sync.id, rows: p.rows.length, latestBookedOn: latest, won: { marked: won.won.length, movedBack: won.movedBack.length, lostOnList: won.lostOnList.length, unmatched: won.unmatched, errors: won.errors.length } };
+  const review = await movedBackForReview(tx);
+  return { syncId: sync.id, rows: p.rows.length, latestBookedOn: latest, review: { toCheck: review.length, likelySpelling: review.filter((r) => r.likely).length }, won: { marked: won.won.length, movedBack: won.movedBack.length, lostOnList: won.lostOnList.length, unmatched: won.unmatched, errors: won.errors.length } };
 }
 
 export async function orderBookData(tx: Tx) {

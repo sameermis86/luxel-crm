@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { withPage } from "@/server/page";
+import { can } from "@/server/auth";
 import { orderBookData } from "@/server/order-book";
 import { bookingPace, bookingShape, bookingsByMonth, bookingsByYear, busyDates, cashDue, forwardBook, topVenues } from "@/lib/order-book";
 import { dateInTz } from "@/lib/dates";
@@ -18,7 +19,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** Confirmed bookings from the master order list in OneDrive (read-only mirror, refreshed by the daily sync). */
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const sp = await searchParams;
-  const { rows, last, today, review } = await withPage(async (tx, p) => ({ ...(await orderBookData(tx)), today: dateInTz(p.now), review: await movedBackForReview(tx) }), "finance:view");
+  const { rows, last, today, review, canWin } = await withPage(async (tx, p) => ({ ...(await orderBookData(tx)), today: dateInTz(p.now), review: await movedBackForReview(tx), canWin: can(p.session, "leads:write") }), "finance:view");
   const won = (last?.wonCheck as WonCheck | null) ?? null;
   const years = bookingsByYear(rows);
   const thisYear = Number(today.slice(0, 4));
@@ -50,7 +51,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         }
       />
       {won?.movedBack && <WonCheckPanel check={won} />}
-      {review.length > 0 && <MovedBackReview leads={review} />}
+      {review.length > 0 && <MovedBackReview leads={review} canWin={canWin} />}
 
       {rows.length === 0 ? (
         <p className="border-t border-rule py-6 text-sm text-muted">No bookings yet. They appear after the first sync from OneDrive.</p>

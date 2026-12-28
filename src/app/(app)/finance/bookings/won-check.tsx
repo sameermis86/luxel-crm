@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { STATUS_LABELS } from "@/lib/status";
 import type { WonCheck } from "@/server/won";
+import { MarkWonButton } from "./mark-won";
 
 /** What the last Won check did after the order list sync (src/server/won.ts). */
 export function WonCheckPanel({ check }: { check: WonCheck }) {
@@ -24,13 +25,15 @@ export function WonCheckPanel({ check }: { check: WonCheck }) {
   );
 }
 
-type Review = { id: string; recordId: string; firstName: string | null; lastName: string | null; partnerName: string | null; eventDate: string | null; status: string; nearby: string[] };
+type Review = { id: string; recordId: string; firstName: string | null; lastName: string | null; partnerName: string | null; eventDate: string | null; status: string; nearby: string[]; likely: { client: string; eventDate: string } | null };
 
 /** Leads the Won check moved back (not found on the order list). If one is a booked client written differently on the sheet, open it and mark it Won. */
-export function MovedBackReview({ leads }: { leads: Review[] }) {
+export function MovedBackReview({ leads: all, canWin }: { leads: Review[]; canWin: boolean }) {
+  const leads = [...all.filter((l) => l.likely), ...all.filter((l) => !l.likely)];
+  const likely = all.filter((l) => l.likely).length;
   return (
     <details className="-mt-3 mb-5 text-[13px]">
-      <summary className="cursor-pointer text-muted">Moved back from Won, not found on the order list: <span className="font-semibold text-ink tabular">{leads.length}</span> to check</summary>
+      <summary className="cursor-pointer text-muted">Moved back from Won, not found on the order list: <span className="font-semibold text-ink tabular">{leads.length}</span> to check{likely ? <> · <span className="font-semibold text-ink tabular">{likely}</span> look like a booked client spelled differently</> : null}</summary>
       <ul className="mt-2 divide-y divide-rule border-y border-rule">
         {leads.map((l) => (
           <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5">
@@ -38,11 +41,18 @@ export function MovedBackReview({ leads }: { leads: Review[] }) {
               <span className="font-medium">{[l.firstName, l.lastName].filter(Boolean).join(" ") || "No name given"}{l.partnerName ? ` & ${l.partnerName}` : ""}</span>
               <span className="ml-2 text-xs text-muted tabular">{l.recordId}{l.eventDate ? ` · ${l.eventDate}` : " · no date"} · now {STATUS_LABELS[l.status as keyof typeof STATUS_LABELS] ?? l.status}</span>
             </Link>
-            <span className="text-xs text-muted">{l.nearby.length ? `On the list within a day: ${l.nearby.slice(0, 4).join(", ")}${l.nearby.length > 4 ? "…" : ""}` : "Nothing on the list that day"}</span>
+            {l.likely ? (
+              <span className="flex items-center gap-2 text-xs">
+                <span>Likely <span className="font-semibold text-ink">“{l.likely.client}”</span> <span className="text-muted tabular">{l.likely.eventDate}</span></span>
+                {canWin && <MarkWonButton leadId={l.id} />}
+              </span>
+            ) : (
+              <span className="text-xs text-muted">{l.nearby.length ? `On the list within a day: ${l.nearby.slice(0, 4).join(", ")}${l.nearby.length > 4 ? "…" : ""}` : "Nothing on the list that day"}</span>
+            )}
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-xs text-muted">A booked client written differently on the sheet: open the lead and mark it Won (owners).</p>
+      <p className="mt-1 text-xs text-muted">“Likely” is a close spelling on the list within 2 days. Check it, then Mark Won; nothing changes without a click.</p>
     </details>
   );
 }
