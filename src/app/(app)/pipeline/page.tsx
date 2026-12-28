@@ -6,6 +6,9 @@ import { listLeads } from "@/server/leads/queries";
 import { leadWhere, leadsHref, type LeadFilter } from "@/lib/lead-filters";
 import { PIPELINE } from "@/lib/metrics";
 import { PageHeader } from "@/components/page-header";
+import { can } from "@/server/auth";
+import { checklistsFor } from "@/server/checklist";
+import { StageChecklist } from "@/components/stage-checklist";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +18,8 @@ const day = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA"
 
 /** Open leads by stage: count and value per column; cards carry name, date and value only. Soonest event first. */
 export default async function PipelinePage() {
-  const { cols } = await withPage(async (tx, p) => ({
-    cols: await Promise.all(
+  const { cols, checks, canWrite } = await withPage(async (tx, p) => {
+    const cols = await Promise.all(
       PIPELINE.map(async (st) => {
         const f: LeadFilter = { status: st.statuses };
         const [{ rows, total }, [sum]] = await Promise.all([
@@ -25,8 +28,10 @@ export default async function PipelinePage() {
         ]);
         return { ...st, total, value: Number(sum.v), priced: sum.priced, href: leadsHref(f, { sort: "event_date", dir: "asc" }), rows };
       }),
-    ),
-  }), "sales:view");
+    );
+    const checks = await checklistsFor(tx, p.settings.playbook.stageChecklist, cols.flatMap((c) => c.rows.map((r) => ({ id: r.id, status: r.status }))));
+    return { cols, checks, canWrite: can(p.session, "leads:write") };
+  }, "sales:view");
   const open = cols.reduce((s, c) => s + c.total, 0);
   const value = cols.reduce((s, c) => s + c.value, 0);
 
@@ -51,13 +56,14 @@ export default async function PipelinePage() {
                   const v = r.quoteValue ?? r.estimateTotal;
                   return (
                     <li key={r.id} className="border-b border-rule">
-                      <Link href={`/leads/${r.id}`} className="block min-h-11 py-2 hover:text-accent">
+                      <Link href={`/leads/${r.id}`} className="block min-h-11 pt-2 pb-1.5 hover:text-accent">
                         <span className="block truncate text-[13px] font-semibold">{[r.firstName, r.lastName].filter(Boolean).join(" ") || "No name given"}</span>
                         <span className="flex justify-between text-xs tabular">
                           <span className={r.eventDate ? "" : "text-muted"}>{r.eventDate ? day(r.eventDate) : "No date"}</span>
                           <span className={v ? "" : "text-muted"}>{v ? money(v) : "—"}</span>
                         </span>
                       </Link>
+                      {checks.get(r.id) && <StageChecklist leadId={r.id} state={checks.get(r.id)!} canWrite={canWrite} compact />}
                     </li>
                   );
                 })}

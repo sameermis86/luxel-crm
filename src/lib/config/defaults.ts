@@ -121,6 +121,13 @@ function DEFAULT_PLAYBOOK() {
   return {
     reviewUrl: "",
     maxEventsPerDay: 3,
+    stageChecklist: {
+      new: ["Replied to the inquiry", "Date, venue and guest count noted"],
+      contacted: ["Budget range discussed", "Consultation offered"],
+      consult_scheduled: ["Consultation booked", "Inspiration photos requested"],
+      consult_held: ["Design direction agreed", "Quote built in Goodshuffle"],
+      proposal_sent: ["Quote walked through with the client", "Deposit and payment terms explained"],
+    },
     email: {
       first_reply: [
         { label: "Wedding", subject: "Your wedding{event_date} with Luxel Decor", body: "Hi {first_name},\n\nThank you for reaching out, and congratulations! We'd love to help with the decor and florals for your wedding{event_date}{venue}.\n\nThe best next step is a short consultation (call or a visit to our Vaughan studio) so we can hear your vision and show you ideas. Would one of these work: a weekday evening this week, or Saturday morning?\n\nIf you have a Pinterest board or a few photos you love, feel free to send them over." },
@@ -162,6 +169,20 @@ export const playbookSchema = z.object({
   reviewUrl: z.string().trim().max(500).default(""),
   /** "Can we take this date?": warn when this many events are already booked that day */
   maxEventsPerDay: z.number().int().min(1).max(50).default(3),
+  /** What should be true before a lead leaves each open stage (one line each; ticked per lead on Pipeline and in Copilot) */
+  stageChecklist: z.object({
+    new: z.array(z.string().trim().min(1).max(120)).max(8),
+    contacted: z.array(z.string().trim().min(1).max(120)).max(8),
+    consult_scheduled: z.array(z.string().trim().min(1).max(120)).max(8),
+    consult_held: z.array(z.string().trim().min(1).max(120)).max(8),
+    proposal_sent: z.array(z.string().trim().min(1).max(120)).max(8),
+  }).default({
+    new: ["Replied to the inquiry", "Date, venue and guest count noted"],
+    contacted: ["Budget range discussed", "Consultation offered"],
+    consult_scheduled: ["Consultation booked", "Inspiration photos requested"],
+    consult_held: ["Design direction agreed", "Quote built in Goodshuffle"],
+    proposal_sent: ["Quote walked through with the client", "Deposit and payment terms explained"],
+  }),
   email: purposeTemplates(emailTemplateSchema),
   sms: purposeTemplates(smsTemplateSchema),
 });

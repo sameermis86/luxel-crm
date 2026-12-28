@@ -99,3 +99,16 @@ It is rules only, built from what the record already says (`src/lib/copilot.ts`)
   settings), close as Lost: no response (after the three quote follow-ups and three weeks). It never sets Won.
 - **Risk flags**: no contact for `followUps.staleContactDays` (Settings, default 14), follow-up late, their date already
   full, they wrote and haven't heard back, opted out of texts and email.
+
+
+## Stage exit checklists
+
+Settings → Sales playbook → "Before a lead leaves each stage": a few items per open stage (New, Contacted, Consult booked,
+Consult held, Quote out), one per line. Starter items were written as an example; change them to Luxel's real process.
+
+- Ticked per lead (`stage_checks`, Sales access; edit to tick) on each Pipeline card (the n/m chip opens the list) and in
+  the lead's Copilot drawer. Only items in Settings for the lead's current stage can be ticked; each tick is in the timeline.
+- Moving a lead **forward** (to a later stage or Won) from the leads list or the lead page with items open asks first:
+  "Move anyway" goes ahead and the status change in the timeline lists the open items. Lost, on hold and backward moves are
+  never gated, and neither are the Goodshuffle and Setmore syncs (`checklistGate` in `src/server/checklist.ts`).
+- Ticks belong to a stage: when the lead moves on, the next stage's list starts empty.

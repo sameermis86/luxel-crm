@@ -47,7 +47,7 @@ function fmtVal(field: string | null, v: string | null, users: Record<string, st
 
 const ICON: Record<string, string> = {
   created: "✦", imported: "⇣", call_logged: "☏", email_logged: "✉", meeting_logged: "◷", text_logged: "✆", note_added: "✎", follow_up_set: "⏲", follow_up_done: "✓",
-  status_changed: "→", assigned: "◉", scored: "#", qualified: "◆", field_changed: "·", merged: "⇄", converted: "★", returning_inquiry: "↺", archived: "▢",
+  status_changed: "→", checklist_ticked: "☑", assigned: "◉", scored: "#", qualified: "◆", field_changed: "·", merged: "⇄", converted: "★", returning_inquiry: "↺", archived: "▢",
 };
 
 function title(e: TimelineEvent, users: Record<string, string>) {
@@ -70,7 +70,8 @@ function title(e: TimelineEvent, users: Record<string, string>) {
     case "converted": return `Converted · ${fmtMoney(p.contractValue)} in ${p.daysToConvert} days`;
     case "returning_inquiry": return `Submitted again${p.form ? ` via ${p.form === "quote_builder" ? "Quote Builder" : "Contact Us"}` : ""}`;
     case "merged": return e.field === "duplicateOfId" ? "Merged into another record" : `Merged ${p.mergedRecordId ?? "a record"} into this lead`;
-    case "status_changed": return `${FIELD_LABELS.status ?? "Status"}${p.via === "setmore" ? " · from a Setmore booking" : p.via === "goodshuffle" ? " · from Goodshuffle" : ""}`;
+    case "status_changed": return `${FIELD_LABELS.status ?? "Status"}${p.via === "setmore" ? " · from a Setmore booking" : p.via === "goodshuffle" ? " · from Goodshuffle" : ""}${Array.isArray(p.checklistOverride) && p.checklistOverride.length ? ` · moved with ${p.checklistOverride.length} exit item${p.checklistOverride.length === 1 ? "" : "s"} open (${p.checklistOverride.join(", ")})` : ""}`;
+    case "checklist_ticked": return `${e.newValue === "done" ? "Ticked" : "Unticked"}: ${p.item ?? "exit item"}`;
     case "assigned": return e.newValue ? `Assigned to ${users[e.newValue] ?? "someone"}${p.ruleName ? ` (rule: ${p.ruleName})` : p.how === "manual" ? " manually" : ""}` : "Unassigned";
     default: return FIELD_LABELS[e.field ?? ""] ?? human(e.type);
   }

@@ -21,6 +21,7 @@ import { nextStep, venueKey, ACTION_LABELS } from "@/lib/playbook";
 import { dateInTz } from "@/lib/dates";
 import { copilot } from "@/lib/copilot";
 import { CopilotDrawer } from "@/components/copilot-drawer";
+import { checklistsFor } from "@/server/checklist";
 
 export const dynamic = "force-dynamic";
 
@@ -31,19 +32,20 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const tl = (["all", "activities", "changes"].includes(sp.tl ?? "") ? sp.tl : "all") as TimelineFilter;
   const data = await withPage(async (tx, p) => {
     const detail = await getLeadDetail(tx, id);
-    if (!detail) return { detail: null, timeline: [], users: [], lastText: null, facts: null, inbound: null, check: null };
-    const [timeline, users, texts, facts, inbound, check] = await Promise.all([
+    if (!detail) return { detail: null, timeline: [], users: [], lastText: null, facts: null, inbound: null, check: null, checklist: null };
+    const [timeline, users, texts, facts, inbound, check, checklists] = await Promise.all([
       getTimeline(tx, id, tl),
       listUsers(tx),
       lastReminders(tx, [id]),
       contactFacts(tx, [id], p.now),
       lastInboundEmail(tx, id),
       detail.lead.eventDate ? dateCheck(tx, detail.lead.eventDate, id, p.settings.playbook.maxEventsPerDay) : Promise.resolve(null),
+      checklistsFor(tx, p.settings.playbook.stageChecklist, [{ id, status: detail.lead.status }]),
     ]);
-    return { detail, timeline, users, lastText: texts.get(id) ?? null, facts: facts.get(id)!, inbound, check };
+    return { detail, timeline, users, lastText: texts.get(id) ?? null, facts: facts.get(id)!, inbound, check, checklist: checklists.get(id) ?? null };
   }, "sales:view");
   if (!data.detail) notFound();
-  const { detail, timeline, users, lastText, page, facts, inbound, check } = data;
+  const { detail, timeline, users, lastText, page, facts, inbound, check, checklist } = data;
   const { lead, owner, mergedInto, mergedChildren, followUps, duplicates } = detail;
   const readOnly = !!lead.duplicateOfId || !!lead.archivedAt;
   const openFollowUps = followUps.filter((f) => !f.f.doneAt);
@@ -121,7 +123,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           </div>
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-1">
-              {cp && <CopilotDrawer leadId={lead.id} data={cp} canWrite={canWrite} />}
+              {cp && <CopilotDrawer leadId={lead.id} data={cp} canWrite={canWrite} checklist={checklist} />}
               <Link href={`/leads/${lead.id}/prep`} className="btn-ghost max-sm:hidden">Prep sheet</Link>
               {isOwner && lead.email && <span className="max-sm:hidden"><PlannerButton leadId={lead.id} email={lead.email} /></span>}
             </div>

@@ -267,6 +267,13 @@
       "when": 1798433028156,
       "tag": "0037_floral_prices_from_supplier_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798482256789,
+      "tag": "0038_stage_checks",
+      "breakpoints": true
     }
   ]
 }

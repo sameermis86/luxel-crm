@@ -182,6 +182,7 @@ function StatusForm(props: { leadId: string; allowed: { value: Status; label: st
   const [to, setTo] = useState<Status>(props.allowed[0]?.value ?? "contacted");
   const { state, run, pending } = useFormAction(changeStatusAction.bind(null, props.leadId), props.onDone);
   const closing = ["won", "lost", "unqualified", "not_reachable"].includes(to);
+  const openItems: string[] | undefined = state && !state.ok ? (state as { data?: { openChecklist?: string[] } }).data?.openChecklist : undefined;
   return (
     <form action={run} className="mt-3 grid gap-3 rounded-xl border border-edge bg-card-2 p-4 sm:grid-cols-4">
       <label className="block">
@@ -235,6 +236,11 @@ function StatusForm(props: { leadId: string; allowed: { value: Status; label: st
             <input type="checkbox" name="setFollowUp" value="1" defaultChecked /> Set the default next follow-up
           </label>
         )}
+        {openItems?.length ? (
+          <label className="flex items-center gap-2 text-sm font-semibold text-warn">
+            <input type="checkbox" name="confirmChecklist" value="1" /> Move anyway (the open items are noted in the timeline)
+          </label>
+        ) : null}
         <button className="btn-primary" disabled={pending}>Change status</button>
         <Msg state={state} />
       </div>

@@ -56,6 +56,8 @@ export async function saveSettingsAction(_: R | null, fd: FormData): Promise<R> 
       } else if (k.startsWith("emailReminders.templates.")) {
         const [, , i, field] = k.split(".");
         emailTemplates[Number(i)] = { ...(emailTemplates[Number(i)] ?? { label: "", subject: "", body: "" }), [field]: raw.trim() };
+      } else if (k.startsWith("playbook.stageChecklist.")) {
+        next.playbook.stageChecklist[k.split(".")[2]] = raw.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 8);
       } else if (k === "playbook.reviewUrl") {
         const u = raw.trim();
         if (u && !/^https:\/\/\S+$/.test(u)) throw new z.ZodError([{ code: "custom", path: ["playbook", "reviewUrl"], message: "The review link must start with https://" }]);

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Sparkles, X } from "lucide-react";
 import type { Copilot } from "@/lib/copilot";
+import type { ChecklistState } from "@/lib/checklist";
+import { StageChecklist } from "@/components/stage-checklist";
 import { applyCopilotAction } from "@/app/(app)/leads/actions";
 
 const KEY = "luxel-copilot";
@@ -12,13 +14,13 @@ const KEY = "luxel-copilot";
  * The Copilot drawer on a lead: the drafted next message (a person sends it), one-click record updates, and risk
  * flags. Docks right and pushes the page at ≥1280px; overlays below that. Esc closes and returns focus.
  */
-export function CopilotDrawer({ leadId, data, canWrite }: { leadId: string; data: Copilot; canWrite: boolean }) {
+export function CopilotDrawer({ leadId, data, canWrite, checklist }: { leadId: string; data: Copilot; canWrite: boolean; checklist?: ChecklistState | null }) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const trigger = useRef<HTMLButtonElement>(null);
-  const count = data.suggestions.filter((s) => !done[s.id]).length + data.risks.length + (data.draft ? 1 : 0);
+  const count = data.suggestions.filter((s) => !done[s.id]).length + data.risks.length + (data.draft ? 1 : 0) + (checklist?.open.length ? 1 : 0);
 
   useEffect(() => {
     let v: string | null = null;
@@ -64,6 +66,13 @@ export function CopilotDrawer({ leadId, data, canWrite }: { leadId: string; data
                 {canWrite && <Link href={`/leads/${leadId}?msg=${data.draft.purpose}#reminder`} className="btn-ai btn-sm">{data.draft.cta}</Link>}
                 <p className="mt-2 text-[11px] text-faint">Opens the draft. Nothing is sent until you send it.</p>
               </div>
+            </section>
+          )}
+
+          {checklist && (
+            <section aria-labelledby="cp-check">
+              <h2 id="cp-check" className="mb-2 text-xs font-semibold text-faint">Exit checklist</h2>
+              <div className="rounded-[var(--radius-card)] border border-rule p-3"><StageChecklist leadId={leadId} state={checklist} canWrite={canWrite} /></div>
             </section>
           )}
 

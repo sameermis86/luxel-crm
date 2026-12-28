@@ -1,3 +1,4 @@
+import { CHECKLIST_STAGE_LABELS } from "@/lib/checklist";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { asc } from "drizzle-orm";
@@ -104,6 +105,17 @@ export default async function SettingsPage() {
             <label className="block"><span className="label">Google review link (used by {"{review_link}"})</span><input name="playbook.reviewUrl" defaultValue={s.playbook.reviewUrl} placeholder="https://g.page/r/…/review" className="input w-96 max-w-full" /></label>
             <N name="playbook.maxEventsPerDay" value={s.playbook.maxEventsPerDay} label="Busy day: events per day" w="w-28" />
           </div>
+          <fieldset className="mt-5">
+            <legend className="label">Before a lead leaves each stage (one item per line)</legend>
+            <div className="mt-1 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {(Object.keys(s.playbook.stageChecklist) as (keyof typeof s.playbook.stageChecklist)[]).map((st) => (
+                <label key={st} className="block">
+                  <span className="text-xs text-muted">{CHECKLIST_STAGE_LABELS[st]}</span>
+                  <textarea name={`playbook.stageChecklist.${st}`} rows={3} defaultValue={s.playbook.stageChecklist[st].join("\n")} className="input mt-1 text-[13px]" />
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </section>
 
         {/* Finance */}

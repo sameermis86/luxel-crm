@@ -74,6 +74,7 @@ export const EVENT_KINDS = [
   "converted",
   "returning_inquiry",
   "archived",
+  "checklist_ticked", // a stage exit item ticked or unticked (Pipeline / Copilot)
 ] as const;
 export const LOST_REASONS = ["price", "date_unavailable", "went_with_competitor", "no_response", "out_of_scope", "other"] as const;
 export const DUP_STATUS = ["open", "merged", "dismissed"] as const;
@@ -902,4 +903,19 @@ export const funnelEvents = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.tool, t.session, t.event, t.step] }), index("funnel_events_created_idx").on(t.orgId, t.tool, t.createdAt)],
+);
+
+/** Stage exit checklist: which items the team has ticked for a lead at a stage (items come from Settings). */
+export const stageChecks = pgTable(
+  "stage_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id").notNull().references(() => orgs.id),
+    leadId: uuid("lead_id").notNull().references(() => leads.id),
+    stage: text("stage").notNull(),
+    item: text("item").notNull(),
+    checkedBy: uuid("checked_by").references(() => users.id),
+    checkedAt: ts("checked_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("stage_checks_uq").on(t.leadId, t.stage, t.item), index("stage_checks_lead").on(t.leadId)],
 );

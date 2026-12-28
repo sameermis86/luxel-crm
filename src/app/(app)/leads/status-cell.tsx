@@ -17,11 +17,13 @@ export function StatusCell({ leadId, recordId, status: initial, readOnly, canUnd
   const [pendingTo, setPendingTo] = useState<Status | null>(null); // lost / unqualified waiting for a reason
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ to: Status; open: string[] } | null>(null); // forward move with exit items open
   const [saving, start] = useTransition();
 
-  const save = (to: Status, extras: { lostReason?: string; unqualifiedReason?: string } = {}) =>
+  const save = (to: Status, extras: { lostReason?: string; unqualifiedReason?: string; confirmChecklist?: boolean } = {}) =>
     start(async () => {
       setError(null);
+      setConfirm(null);
       const prev = status;
       setStatus(to); // optimistic
       const r = await changeStatusInlineAction(leadId, { status: to, ...extras });
@@ -29,6 +31,9 @@ export function StatusCell({ leadId, recordId, status: initial, readOnly, canUnd
         setPendingTo(null);
         setReason("");
         router.refresh();
+      } else if (r.data?.openChecklist) {
+        setStatus(prev);
+        setConfirm({ to, open: r.data.openChecklist });
       } else {
         setStatus(prev);
         setError(r.error);
@@ -97,6 +102,16 @@ export function StatusCell({ leadId, recordId, status: initial, readOnly, canUnd
             Save
           </button>
           <button type="button" className="btn-ghost px-1.5 py-0.5 text-xs" onClick={() => setPendingTo(null)}>Cancel</button>
+        </div>
+      )}
+      {confirm && !saving && (
+        <div className="panel mt-1.5 w-64 p-2.5 text-xs" role="alert">
+          <p className="font-semibold">Not done yet:</p>
+          <ul className="mt-1 list-disc pl-4 text-muted">{confirm.open.map((i) => <li key={i}>{i}</li>)}</ul>
+          <div className="mt-2 flex gap-1.5">
+            <button type="button" className="btn btn-sm" onClick={() => save(confirm.to, { confirmChecklist: true })}>Move anyway</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirm(null)}>Cancel</button>
+          </div>
         </div>
       )}
       {error && <p className="mt-1 max-w-[220px] text-xs font-semibold text-ink" role="alert">{error}</p>}

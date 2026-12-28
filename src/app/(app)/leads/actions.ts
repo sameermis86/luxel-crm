@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { applyCopilot } from "@/server/copilot";
+import { checklistGate, setCheck } from "@/server/checklist";
 import { and, eq, inArray } from "drizzle-orm";
 import { withCtx } from "@/db/client";
 import { appointments, leads, notifications, savedViews, LOST_REASONS, STATUSES, EVENT_TYPES, SOURCES, TIERS } from "@/db/schema";
@@ -29,7 +30,7 @@ import { suggestNextFollowUp } from "@/lib/business-hours";
 import { fromZonedTime } from "date-fns-tz";
 import { TZ } from "@/lib/dates";
 
-export type ActionResult = { ok: true; message?: string; data?: any } | { ok: false; error: string };
+export type ActionResult = { ok: true; message?: string; data?: any } | { ok: false; error: string; data?: any };
 
 async function run(fn: () => Promise<ActionResult | void>): Promise<ActionResult> {
   try {
@@ -168,8 +169,10 @@ export async function changeStatusAction(leadId: string, _: ActionResult | null,
     if (status === "unqualified") patch.unqualifiedReason = nullable(fd, "unqualifiedReason") ?? null;
     if (status === "proposal_sent" && fd.has("quoteValue")) patch.quoteValue = num(fd, "quoteValue");
     const consultAt = localDate(str(fd, "consultAt"));
+    const open = await withCtx(ctx, (tx) => checklistGate(tx, ctx, leadId, status));
+    if (open.length && fd.get("confirmChecklist") !== "1") return { ok: false, error: `${open.length} exit item${open.length === 1 ? "" : "s"} not done: ${open.join(", ")}. Tick them, or move anyway.`, data: { openChecklist: open } };
     await withCtx(ctx, async (tx) => {
-      const { lead } = await updateLead(tx, ctx, leadId, patch as any);
+      const { lead } = await updateLead(tx, ctx, leadId, patch as any, open.length ? { payload: { checklistOverride: open } } : {});
       if (status === "consult_scheduled" && consultAt) {
         await logActivity(tx, ctx, leadId, { kind: "meeting", summary: `Consult booked for ${str(fd, "consultAt")?.replace("T", " ")}`, occurredAt: new Date() });
       }
@@ -190,18 +193,20 @@ export async function changeStatusAction(leadId: string, _: ActionResult | null,
  */
 export async function changeStatusInlineAction(
   leadId: string,
-  input: { status: string; lostReason?: string | null; unqualifiedReason?: string | null },
+  input: { status: string; lostReason?: string | null; unqualifiedReason?: string | null; confirmChecklist?: boolean },
 ): Promise<ActionResult> {
   const session = await requireSession();
   const ctx = ctxFor(session);
   const res = await run(async () => {
     authorize(session, "leads:write");
     const status = z.enum(STATUSES).parse(input.status);
+    const open = await withCtx(ctx, (tx) => checklistGate(tx, ctx, z.string().uuid().parse(leadId), status));
+    if (open.length && !input.confirmChecklist) return { ok: false, error: `${open.length} exit item${open.length === 1 ? "" : "s"} not done: ${open.join(", ")}`, data: { openChecklist: open } };
     const patch: Record<string, unknown> = { status };
     if (status === "lost") patch.lostReason = z.enum(LOST_REASONS).parse(input.lostReason);
     if (status === "unqualified") patch.unqualifiedReason = z.string().trim().min(1, "Give a reason").max(500).parse(input.unqualifiedReason ?? "");
     const lead = await withCtx(ctx, async (tx) => {
-      const { lead } = await updateLead(tx, ctx, z.string().uuid().parse(leadId), patch as any);
+      const { lead } = await updateLead(tx, ctx, z.string().uuid().parse(leadId), patch as any, open.length ? { payload: { checklistOverride: open } } : {});
       if (!["won", "lost", "unqualified", "not_reachable"].includes(lead.status) && !lead.nextFollowUpAt) {
         const s = await getSettings(tx, ctx.orgId);
         await setFollowUp(tx, ctx, lead.id, { dueAt: suggestNextFollowUp(status, new Date(), s.followUps), note: `After status → ${status.replace(/_/g, " ")}` });
@@ -610,5 +615,20 @@ export async function applyCopilotAction(leadId: string, suggestionId: string): 
   });
   revalidatePath(`/leads/${leadId}`);
   revalidatePath("/leads");
+  return res;
+}
+
+
+/** Tick or untick a stage exit item on a lead (Pipeline card, Copilot). */
+export async function setStageCheckAction(leadId: string, item: string, done: boolean): Promise<ActionResult> {
+  const session = await requireSession();
+  const ctx = ctxFor(session);
+  const res = await run(async () => {
+    authorize(session, "leads:write");
+    const c = await withCtx(ctx, (tx) => setCheck(tx, ctx, z.string().uuid().parse(leadId), z.string().trim().min(1).max(120).parse(item), z.boolean().parse(done)));
+    return { ok: true, message: done ? "Ticked" : "Unticked", data: { open: c.open.length, total: c.items.length } };
+  });
+  revalidatePath("/pipeline");
+  revalidatePath(`/leads/${leadId}`);
   return res;
 }
