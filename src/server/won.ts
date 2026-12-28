@@ -116,3 +116,25 @@ export async function lastWonEvent(tx: Tx, leadId: string) {
     .limit(1);
   return c ? { ...c, created: true } : null;
 }
+
+/**
+ * Leads the Won check moved back that are still not Won, with the order list names booked within a day of their event,
+ * so a person can spot a client written differently on the sheet (and mark them Won from the lead).
+ */
+export async function movedBackForReview(tx: Tx) {
+  const rows = await tx
+    .select({ id: leads.id, recordId: leads.recordId, firstName: leads.firstName, lastName: leads.lastName, partnerName: leads.partnerName, eventDate: leads.eventDate, status: leads.status })
+    .from(leads)
+    .where(and(
+      isNull(leads.duplicateOfId), isNull(leads.archivedAt), sql`${leads.status} <> 'won'`,
+      sql`exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.field = 'status' and e.payload->>'via' = 'won_check')`,
+    ))
+    .orderBy(leads.eventDate);
+  const book = await tx.select({ client: orderBook.client, eventDate: orderBook.eventDate }).from(orderBook);
+  const near = (d: string | null) => {
+    if (!d) return [];
+    const t = Date.parse(d + "T12:00:00Z");
+    return book.filter((b) => Math.abs(Date.parse(b.eventDate + "T12:00:00Z") - t) <= 86_400_000).map((b) => b.client).filter((c): c is string => !!c);
+  };
+  return rows.map((r) => ({ ...r, nearby: near(r.eventDate) }));
+}

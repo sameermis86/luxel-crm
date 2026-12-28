@@ -5,7 +5,8 @@ import { bookingPace, bookingShape, bookingsByMonth, bookingsByYear, busyDates, 
 import { dateInTz } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import type { WonCheck } from "@/server/won";
-import { WonCheckPanel } from "./won-check";
+import { MovedBackReview, WonCheckPanel } from "./won-check";
+import { movedBackForReview } from "@/server/won";
 import { C } from "@/lib/chart-colors";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** Confirmed bookings from the master order list in OneDrive (read-only mirror, refreshed by the daily sync). */
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const sp = await searchParams;
-  const { rows, last, today } = await withPage(async (tx, p) => ({ ...(await orderBookData(tx)), today: dateInTz(p.now) }), "finance:view");
+  const { rows, last, today, review } = await withPage(async (tx, p) => ({ ...(await orderBookData(tx)), today: dateInTz(p.now), review: await movedBackForReview(tx) }), "finance:view");
   const won = (last?.wonCheck as WonCheck | null) ?? null;
   const years = bookingsByYear(rows);
   const thisYear = Number(today.slice(0, 4));
@@ -49,6 +50,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         }
       />
       {won?.movedBack && <WonCheckPanel check={won} />}
+      {review.length > 0 && <MovedBackReview leads={review} />}
 
       {rows.length === 0 ? (
         <p className="border-t border-rule py-6 text-sm text-muted">No bookings yet. They appear after the first sync from OneDrive.</p>

@@ -23,3 +23,26 @@ export function WonCheckPanel({ check }: { check: WonCheck }) {
     </details>
   );
 }
+
+type Review = { id: string; recordId: string; firstName: string | null; lastName: string | null; partnerName: string | null; eventDate: string | null; status: string; nearby: string[] };
+
+/** Leads the Won check moved back (not found on the order list). If one is a booked client written differently on the sheet, open it and mark it Won. */
+export function MovedBackReview({ leads }: { leads: Review[] }) {
+  return (
+    <details className="-mt-3 mb-5 text-[13px]">
+      <summary className="cursor-pointer text-muted">Moved back from Won, not found on the order list: <span className="font-semibold text-ink tabular">{leads.length}</span> to check</summary>
+      <ul className="mt-2 divide-y divide-rule border-y border-rule">
+        {leads.map((l) => (
+          <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5">
+            <Link href={`/leads/${l.id}`} className="min-w-0 flex-1 hover:text-accent">
+              <span className="font-medium">{[l.firstName, l.lastName].filter(Boolean).join(" ") || "No name given"}{l.partnerName ? ` & ${l.partnerName}` : ""}</span>
+              <span className="ml-2 text-xs text-muted tabular">{l.recordId}{l.eventDate ? ` · ${l.eventDate}` : " · no date"} · now {STATUS_LABELS[l.status as keyof typeof STATUS_LABELS] ?? l.status}</span>
+            </Link>
+            <span className="text-xs text-muted">{l.nearby.length ? `On the list within a day: ${l.nearby.slice(0, 4).join(", ")}${l.nearby.length > 4 ? "…" : ""}` : "Nothing on the list that day"}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs text-muted">A booked client written differently on the sheet: open the lead and mark it Won (owners).</p>
+    </details>
+  );
+}
