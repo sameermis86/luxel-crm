@@ -31,7 +31,7 @@ const MONEY = new Set(["budgetMin", "budgetMax", "estimateTotal", "quoteValue", 
 const DATETIME = new Set(["nextFollowUpAt", "lastContactedAt", "firstReplyAt", "contactedAt", "consultScheduledAt", "consultHeldAt", "proposalSentAt", "wonAt", "lostAt", "archivedAt"]);
 const SYSTEM_DETAIL = new Set(["emailNormalized", "phoneE164", "furthestStage", "contactedAt", "consultScheduledAt", "consultHeldAt", "proposalSentAt", "wonAt", "lostAt"]);
 
-function fmtVal(field: string | null, v: string | null, users: Record<string, string>) {
+export function fmtVal(field: string | null, v: string | null, users: Record<string, string>) {
   if (v === null || v === "") return <span className="text-muted">empty</span>;
   if (!field) return v;
   if (MONEY.has(field)) return fmtMoney(Number(v));
@@ -50,7 +50,7 @@ const ICON: Record<string, string> = {
   status_changed: "→", checklist_ticked: "☑", assigned: "◉", scored: "#", qualified: "◆", field_changed: "·", merged: "⇄", converted: "★", returning_inquiry: "↺", archived: "▢",
 };
 
-function title(e: TimelineEvent, users: Record<string, string>) {
+export function describeEvent(e: TimelineEvent, users: Record<string, string>) {
   const p = e.payload ?? {};
   switch (e.type) {
     case "created": return `Lead created${p.mode === "webhook" ? ` from the ${p.form === "quote_builder" ? "Quote Builder" : "Contact Us form"}` : p.mode === "manual" ? " manually" : ""}`;
@@ -95,7 +95,7 @@ export function Timeline({ events: all, users, leadRecordId, showSystem }: { eve
             </span>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
               <span className="font-semibold">
-                {title(e, users)}
+                {describeEvent(e, users)}
                 {e.recordId !== leadRecordId && <span className="ml-2 font-mono text-xs font-normal text-muted">{e.recordId}</span>}
               </span>
               <span className="text-xs text-muted tabular">

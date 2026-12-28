@@ -124,6 +124,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-1">
               {cp && <CopilotDrawer leadId={lead.id} data={cp} canWrite={canWrite} checklist={checklist} />}
+              <Link href={`/leads/${lead.id}/client`} className="btn-ghost">Client 360</Link>
               <Link href={`/leads/${lead.id}/prep`} className="btn-ghost max-sm:hidden">Prep sheet</Link>
               {isOwner && lead.email && <span className="max-sm:hidden"><PlannerButton leadId={lead.id} email={lead.email} /></span>}
             </div>

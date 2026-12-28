@@ -112,3 +112,20 @@ Consult held, Quote out), one per line. Starter items were written as an example
   "Move anyway" goes ahead and the status change in the timeline lists the open items. Lost, on hold and backward moves are
   never gated, and neither are the Goodshuffle and Setmore syncs (`checklistGate` in `src/server/checklist.ts`).
 - Ticks belong to a stage: when the lead moves on, the next stage's list starts empty.
+
+
+## Client 360 (`/leads/[id]/client`)
+
+One page per client, linked from the lead header. It gathers, read only:
+
+- **Inquiries:** this lead, records merged into it, and other inquiries with the same email or phone (a second event).
+- **Money** (Finance access): the Goodshuffle contract (by lead or project number), its Wave invoices (by project
+  number; drafts hidden) and the master order list row. The order list has no project number, so it matches on event
+  date + the client's last name, shows "Matched by date and name", and shows nothing when two rows fit.
+  Headline figures (contract, paid, owing) come from Goodshuffle, else Wave, else the order list, and name the source.
+- **Event** (Ops / Floral access): the signed Ops event and the number of pieces on the florist sheet.
+- **Timeline:** all of it on one list, newest first, with "Coming up" (event day, balances due) on top; filters for
+  Conversations, Stage, Money and Event. Bookkeeping field changes stay on the lead page's full log.
+
+Built by `clientFor()` (`src/server/client360.ts`) and the pure `clientTimeline()` / `clientFigures()`
+(`src/lib/client360.ts`). Sections a person has no module access for are not loaded, and RLS blocks them anyway.
