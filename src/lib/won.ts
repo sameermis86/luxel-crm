@@ -38,7 +38,9 @@ export function unwinTarget(l: Pick<WonCandidate, "priorStatus" | "goodshuffleSt
   return "contacted";
 }
 
-export function wonPlan(rows: OrderRowLike[], leads: WonCandidate[]): WonPlan {
+/** Only events from `today` on are checked: past events (2025, 2026) are left as they are (owner, 2026-12-28). */
+export function wonPlan(allRows: OrderRowLike[], leads: WonCandidate[], today: string): WonPlan {
+  const rows = allRows.filter((r) => r.eventDate >= today);
   const plan: WonPlan = { win: [], notOnList: [], lostOnList: [], unmatched: [] };
   const pool = leads.filter((l) => l.status !== "unqualified");
   const onList = new Set<string>();
@@ -55,11 +57,10 @@ export function wonPlan(rows: OrderRowLike[], leads: WonCandidate[]): WonPlan {
     if (l.status === "lost") { plan.lostOnList.push({ leadId: l.id, recordId: l.recordId, row }); continue; }
     plan.win.push({ leadId: l.id, recordId: l.recordId, from: l.status, row });
   }
-  // the list covers bookings from its earliest event date on; older events (and undated leads) are left as they are
-  const from = rows.reduce<string | null>((m, r) => (!m || r.eventDate < m ? r.eventDate : m), null);
-  if (from) {
+  // past events and undated leads are left as they are
+  if (rows.length) {
     for (const l of pool) {
-      if (l.status !== "won" || l.wonByPerson || onList.has(l.id) || !l.eventDate || l.eventDate < from) continue;
+      if (l.status !== "won" || l.wonByPerson || onList.has(l.id) || !l.eventDate || l.eventDate < today) continue;
       plan.notOnList.push({ leadId: l.id, recordId: l.recordId, to: unwinTarget(l) });
     }
   }

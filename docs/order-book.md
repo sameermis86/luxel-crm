@@ -33,7 +33,7 @@ Owner rule (2026-12-28): a lead is Won only when its client is on this list, or 
   or none = no match, counted as "booked rows with no matching lead";
 - marks the matched lead Won through `updateLead` (timeline: via order_list, with the invoice number);
 - leaves a matched lead that a person marked Lost alone and lists it;
-- lists Wons made by a sync (not a person, not the team's tracker import) whose client isn't on the list, for events on
-  or after the list's first event date. Bookings → Won check shows them; an owner moves them back to the stage they were
+- only looks at events from today on (owner: past 2025/2026 events don't matter); past events are never marked or listed;
+- lists Wons made by a sync (not a person, not the team's tracker import) whose client isn't on the list. Bookings → Won check shows them; an owner moves them back to the stage they were
   at before (or Proposal sent / Contacted). Nothing is un-won automatically: "Orders 2026" holds bookings made in 2026,
   so a client booked in 2025 can be real and missing from it.

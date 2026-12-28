@@ -46,7 +46,7 @@ export function WonCheckPanel({ check, pending, canMove }: { check: WonCheck; pe
           </ul>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted">
             {canMove ? <button type="button" className="btn btn-sm max-sm:h-11" disabled={busy} onClick={() => move(pending.map((p) => p.leadId))}>Move all {pending.length} back</button> : <span>An owner can move these back.</span>}
-            <span>Made Won by a sync, not by a person. Clients booked before 2026 aren&apos;t on this list: keep those Won.</span>
+            <span>Upcoming events made Won by a sync, not by a person, that aren&apos;t on the order list.</span>
             {msg && <span role="status" className="font-semibold text-ink">{msg}</span>}
           </div>
         </>

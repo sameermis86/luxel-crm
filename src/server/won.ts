@@ -4,6 +4,7 @@ import { leadEvents, leads, orderBook, orderBookSyncs, type Status } from "@/db/
 import { updateLead } from "@/server/leads/service";
 import { getSettings } from "@/server/settings";
 import { wonPlan, type WonCandidate } from "@/lib/won";
+import { dateInTz } from "@/lib/dates";
 
 export interface WonCheck {
   at: string;
@@ -61,7 +62,7 @@ export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new 
     return { ...l, wonByPerson: w?.actorKind === "user" || (tracker.has(l.id) && (!w || w.actorKind === "import")), priorStatus: (w?.oldValue as Status | null) ?? null };
   });
 
-  const plan = wonPlan(rows, candidates);
+  const plan = wonPlan(rows, candidates, dateInTz(now));
   const out: WonCheck = { at: now.toISOString(), won: [], notOnList: plan.notOnList, lostOnList: plan.lostOnList.map((x) => x.recordId), unmatched: plan.unmatched.length, errors: [] };
   for (const w of plan.win) {
     try {
