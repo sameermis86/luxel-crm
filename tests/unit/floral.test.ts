@@ -109,7 +109,8 @@ describe("starter catalog prices (2026 supplier invoices)", () => {
     const by = new Map(FLOWERS.map((f) => [f.name, f.costPerUnit]));
     expect(by.get("Playa Blanca rose")).toBe(1.55);
     expect(by.get("White hydrangea")).toBe(2.25);
-    expect(by.get("White spray rose")).toBeUndefined();
+    expect(by.get("White spray rose")).toBe(1.4); // OFG Snowflake, 2026 supplier invoices
+    expect(by.get("Phalaenopsis orchid")).toBeUndefined(); // not bought in 2026
   });
 });
 
