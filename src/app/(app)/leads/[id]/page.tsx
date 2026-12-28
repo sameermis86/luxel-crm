@@ -22,6 +22,8 @@ import { dateInTz } from "@/lib/dates";
 import { copilot } from "@/lib/copilot";
 import { CopilotDrawer } from "@/components/copilot-drawer";
 import { checklistsFor } from "@/server/checklist";
+import { lastWonEvent } from "@/server/won";
+import { wonReason } from "@/lib/won";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +34,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const tl = (["all", "activities", "changes"].includes(sp.tl ?? "") ? sp.tl : "all") as TimelineFilter;
   const data = await withPage(async (tx, p) => {
     const detail = await getLeadDetail(tx, id);
-    if (!detail) return { detail: null, timeline: [], users: [], lastText: null, facts: null, inbound: null, check: null, checklist: null };
-    const [timeline, users, texts, facts, inbound, check, checklists] = await Promise.all([
+    if (!detail) return { detail: null, timeline: [], users: [], lastText: null, facts: null, inbound: null, check: null, checklist: null, whyWon: null };
+    const [timeline, users, texts, facts, inbound, check, checklists, wonEv] = await Promise.all([
       getTimeline(tx, id, tl),
       listUsers(tx),
       lastReminders(tx, [id]),
@@ -41,11 +43,13 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
       lastInboundEmail(tx, id),
       detail.lead.eventDate ? dateCheck(tx, detail.lead.eventDate, id, p.settings.playbook.maxEventsPerDay) : Promise.resolve(null),
       checklistsFor(tx, p.settings.playbook.stageChecklist, [{ id, status: detail.lead.status }]),
+      detail.lead.status === "won" ? lastWonEvent(tx, id) : Promise.resolve(null),
     ]);
-    return { detail, timeline, users, lastText: texts.get(id) ?? null, facts: facts.get(id)!, inbound, check, checklist: checklists.get(id) ?? null };
+    const whyWon = detail.lead.status === "won" ? wonReason(wonEv, detail.lead) : null;
+    return { detail, timeline, users, lastText: texts.get(id) ?? null, facts: facts.get(id)!, inbound, check, checklist: checklists.get(id) ?? null, whyWon };
   }, "sales:view");
   if (!data.detail) notFound();
-  const { detail, timeline, users, lastText, page, facts, inbound, check, checklist } = data;
+  const { detail, timeline, users, lastText, page, facts, inbound, check, checklist, whyWon } = data;
   const { lead, owner, mergedInto, mergedChildren, followUps, duplicates } = detail;
   const readOnly = !!lead.duplicateOfId || !!lead.archivedAt;
   const openFollowUps = followUps.filter((f) => !f.f.doneAt);
@@ -113,6 +117,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
               <span className="font-mono text-xs text-muted">{lead.recordId}</span>
               <StatusPill status={lead.status} />
+              {whyWon && <span className="text-muted" title="Why this lead is Won">{whyWon}</span>}
               <span className="text-muted">Owner <span className={owner ? "text-ink" : "font-semibold text-ink"}>{owner ? owner.name : "nobody yet"}</span></span>
               <span className={overdue ? "font-semibold text-warn" : "text-muted"}>
                 {lead.nextFollowUpAt ? `${overdue ? "Follow-up overdue" : "Follow up"} ${fmtRelative(lead.nextFollowUpAt, page.now)}` : "No follow-up set"}

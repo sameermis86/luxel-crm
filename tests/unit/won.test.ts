@@ -48,3 +48,16 @@ describe("Won: Goodshuffle Signed / Action Needed, the order list, or a person; 
     expect(p.lostOnList.map((l) => l.leadId)).toEqual(["c"]);
   });
 });
+
+import { wonReason } from "@/lib/won";
+describe("why a lead is Won (lead header)", () => {
+  const l = { goodshuffleStatus: null, sourceDetail: null, source: null };
+  it("names the source", () => {
+    expect(wonReason({ actorKind: "system", actorName: null, via: "goodshuffle", created: false }, { ...l, goodshuffleStatus: "action_needed" })).toBe("from Goodshuffle (Action Needed)");
+    expect(wonReason({ actorKind: "system", actorName: null, via: "order_list", created: false }, l)).toBe("from the order list");
+    expect(wonReason({ actorKind: "user", actorName: "Mansi", via: null, created: false }, l)).toBe("set by Mansi");
+    expect(wonReason({ actorKind: "import", actorName: null, via: null, created: true }, { ...l, source: "goodshuffle", goodshuffleStatus: "signed" })).toBe("created from Goodshuffle (Signed)");
+    expect(wonReason({ actorKind: "import", actorName: null, via: null, created: true }, l)).toBe("imported as Won (CSV)");
+    expect(wonReason({ actorKind: "system", actorName: null, via: null, created: true }, { ...l, sourceDetail: "Setmore booking" })).toMatch(/Setmore/);
+  });
+});

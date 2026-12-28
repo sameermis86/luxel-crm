@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Ctx, Tx } from "@/db/client";
-import { appointments, leadEvents, leads, orderBook, orderBookSyncs, type Status } from "@/db/schema";
+import { appointments, leadEvents, leads, orderBook, orderBookSyncs, users, type Status } from "@/db/schema";
 import { statusForNewLead } from "@/lib/setmore";
 import { updateLead } from "@/server/leads/service";
 import { getSettings } from "@/server/settings";
@@ -88,4 +88,23 @@ export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new 
   }
   if (syncId) await tx.update(orderBookSyncs).set({ wonCheck: out }).where(eq(orderBookSyncs.id, syncId));
   return out;
+}
+
+/** The latest move to Won for one lead (or its creation event when it was created as Won), for `wonReason`. */
+export async function lastWonEvent(tx: Tx, leadId: string) {
+  const [e] = await tx
+    .select({ actorKind: leadEvents.actorKind, actorName: users.name, via: sql<string | null>`${leadEvents.payload}->>'via'` })
+    .from(leadEvents)
+    .leftJoin(users, eq(users.id, leadEvents.actorId))
+    .where(and(eq(leadEvents.leadId, leadId), eq(leadEvents.field, "status"), eq(leadEvents.newValue, "won")))
+    .orderBy(sql`${leadEvents.at} desc, ${leadEvents.seq} desc`)
+    .limit(1);
+  if (e) return { ...e, created: false };
+  const [c] = await tx
+    .select({ actorKind: leadEvents.actorKind, actorName: users.name, via: sql<string | null>`${leadEvents.payload}->>'via'` })
+    .from(leadEvents)
+    .leftJoin(users, eq(users.id, leadEvents.actorId))
+    .where(and(eq(leadEvents.leadId, leadId), inArray(leadEvents.type, ["created", "imported"])))
+    .limit(1);
+  return c ? { ...c, created: true } : null;
 }

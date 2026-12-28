@@ -58,3 +58,19 @@ export function wonPlan(allRows: OrderRowLike[], leads: WonCandidate[], today: s
   }
   return plan;
 }
+
+/** Why a lead is Won, in a few words for the lead header, from its latest move to Won (or how it was created). */
+export function wonReason(
+  e: { actorKind: string; actorName: string | null; via: string | null; created: boolean } | null,
+  l: { goodshuffleStatus: string | null; sourceDetail: string | null; source?: string | null },
+): string {
+  const gs = l.goodshuffleStatus === "signed" ? "Signed" : l.goodshuffleStatus === "action_needed" ? "Action Needed" : null;
+  if (!e) return gs ? `Goodshuffle ${gs}` : "reason not recorded";
+  if (e.via === "goodshuffle") return `from Goodshuffle${gs ? ` (${gs})` : ""}`;
+  if (e.via === "order_list") return "from the order list";
+  if (e.via === "setmore" || (e.created && l.sourceDetail === "Setmore booking")) return "from a Setmore booking (old rule; the daily check moves it back)";
+  if (e.actorKind === "user") return `set by ${e.actorName ?? "a person"}`;
+  if (e.created && l.source === "goodshuffle") return `created from Goodshuffle${gs ? ` (${gs})` : ""}`;
+  if (e.actorKind === "import") return e.created ? "imported as Won (CSV)" : "from an import";
+  return e.created ? `created as Won (${e.actorKind})` : `by the ${e.actorKind} sync${gs ? `; Goodshuffle ${gs}` : ""}`;
+}
