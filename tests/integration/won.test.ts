@@ -41,6 +41,15 @@ describe("Won check after the order list sync", () => {
     expect((ev.payload as { via?: string }).via).toBe("order_list");
   });
 
+  it("the review list shows what the check moved back, with names on the list nearby", async () => {
+    const { movedBackForReview } = await import("@/server/won");
+    const review = await withCtx(env.sys, (tx) => movedBackForReview(tx));
+    const ids = review.map((r) => r.id);
+    expect(ids).toContain(ids.find((x) => x === review.find((r) => r.lastName === "Doe")?.id));
+    expect(review.find((r) => r.lastName === "Doe")!.status).toBe("proposal_sent");
+    expect(review.every((r) => r.status !== "won")).toBe(true);
+  });
+
   it("running again changes nothing", async () => {
     const r = await sync([booked]);
     expect(r.won).toMatchObject({ marked: 0, movedBack: 0 });

@@ -32,7 +32,7 @@ export function MovedBackReview({ leads: all, canWin }: { leads: Review[]; canWi
   const leads = [...all.filter((l) => l.likely), ...all.filter((l) => !l.likely)];
   const likely = all.filter((l) => l.likely).length;
   return (
-    <details className="-mt-3 mb-5 text-[13px]">
+    <details open className="-mt-3 mb-5 text-[13px]">
       <summary className="cursor-pointer text-muted">Moved back from Won, not found on the order list: <span className="font-semibold text-ink tabular">{leads.length}</span> to check{likely ? <> · <span className="font-semibold text-ink tabular">{likely}</span> look like a booked client spelled differently</> : null}</summary>
       <ul className="mt-2 divide-y divide-rule border-y border-rule">
         {leads.map((l) => (
@@ -52,7 +52,7 @@ export function MovedBackReview({ leads: all, canWin }: { leads: Review[]; canWi
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-xs text-muted">“Likely” is a close spelling on the list within 2 days. Check it, then Mark Won; nothing changes without a click.</p>
+      <p className="mt-1 text-xs text-muted"><a href="/api/finance/won-review" className="link-action mr-2">Download CSV</a>“Likely” is a close spelling on the list within 2 days. Check it, then Mark Won; nothing changes without a click.</p>
     </details>
   );
 }
