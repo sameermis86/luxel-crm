@@ -4,6 +4,7 @@ import { resolveOrgId } from "@/server/org";
 import { systemCtx, withCtx } from "@/db/client";
 import { orderBookSyncSchema } from "@/lib/order-book";
 import { replaceOrderBook } from "@/server/order-book";
+import { audit } from "@/server/audit";
 import { archiveIncompleteSetmoreLeads } from "@/server/integrations/setmore";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,9 @@ export async function POST(req: NextRequest) {
   const r = await withCtx(ctx, (tx) => replaceOrderBook(tx, ctx, parsed.data));
   // data hygiene with the daily sync too (it also runs with every Setmore sync): Setmore entries without a name,
   // email and phone are archived; counts only in the reply
-  const sm = await archiveIncompleteSetmoreLeads(ctx);
+  // ?setmore=include-worked: one-time, owner-approved (2026-12-29): also archive incomplete Setmore leads someone worked on
+  const includeWorkedOn = req.nextUrl.searchParams.get("setmore") === "include-worked";
+  const sm = await archiveIncompleteSetmoreLeads(ctx, new Date(), { includeWorkedOn });
+  if (includeWorkedOn) await withCtx(ctx, (tx) => audit(tx, ctx, "leads.setmore_cleanup_worked_on", null, { archived: sm.archived }));
   return NextResponse.json({ ok: true, ...r, setmoreCleanup: { archived: sm.archived, keptWorkedOn: sm.kept.length } });
 }

@@ -445,7 +445,7 @@ export async function applyBookings(ctx: Ctx, now = new Date()) {
  * test bookings, partial entries) are archived, never deleted. A lead someone on the team has worked on (any event by
  * a person) is kept and counted instead. Runs with every booking sync; idempotent.
  */
-export async function archiveIncompleteSetmoreLeads(ctx: Ctx, now = new Date()) {
+export async function archiveIncompleteSetmoreLeads(ctx: Ctx, now = new Date(), opts: { includeWorkedOn?: boolean } = {}) {
   return withCtx(ctx, async (tx) => {
     const rows = await tx
       .select({ id: leads.id, recordId: leads.recordId, firstName: leads.firstName, lastName: leads.lastName, email: leads.emailNormalized, phone: leads.phoneE164 })
@@ -456,10 +456,10 @@ export async function archiveIncompleteSetmoreLeads(ctx: Ctx, now = new Date()) 
     const kept: string[] = [];
     for (const l of incomplete) {
       const [touched] = await tx.select({ id: leadEvents.id }).from(leadEvents).where(and(eq(leadEvents.leadId, l.id), eq(leadEvents.actorKind, "user"))).limit(1);
-      if (touched) { kept.push(l.recordId); continue; }
+      if (touched && !opts.includeWorkedOn) { kept.push(l.recordId); continue; }
       const open = await tx.select({ id: followUps.id }).from(followUps).where(and(eq(followUps.leadId, l.id), isNull(followUps.doneAt)));
       for (const f of open) await completeFollowUp(tx, ctx, f.id, now, { reason: "Setmore entry without a name, email and phone" });
-      const r = await updateLead(tx, ctx, l.id, { archivedAt: now }, { now, allowReadOnly: true, payload: { via: "setmore_cleanup", reason: "Setmore entry without a name, email and phone: not a lead" } });
+      const r = await updateLead(tx, ctx, l.id, { archivedAt: now }, { now, allowReadOnly: true, payload: { via: "setmore_cleanup", reason: "Setmore entry without a name, email and phone: not a lead", ...(touched ? { workedOn: true, approvedBy: "owner (2026-12-29)" } : {}) } });
       if (r.changed.length) archived++;
     }
     return { archived, kept };
