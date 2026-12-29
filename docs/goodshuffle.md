@@ -54,3 +54,8 @@ Setmore appointments (they carry no Goodshuffle project number). A one-time, own
 (`archiveCalendarEntryLeads` in `src/server/integrations/setmore.ts`, audited `leads.calendar_entry_cleanup`) archived
 those leads (no project number on the entry, never worked on by a person), whatever their stage. New ones can't appear:
 only the GSP calendars are read for Signed / Action Needed, and Setmore events are skipped everywhere.
+
+Since 2026-12-29 an unmatched calendar entry becomes a lead only with a Goodshuffle project number **and** a "Client:"
+name; the entry's title is never used as a person's name (site visits, deliveries and holds had made leads named after
+the event, like "Smith Site Visit - Venue"). The same clean-up archives those: leads named after the entry's title, or
+with no project number, that nobody contacted; a Won one from an entry with a project number is left and counted.

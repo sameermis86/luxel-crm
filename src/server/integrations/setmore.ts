@@ -510,20 +510,28 @@ export async function archiveSetmoreHistoryLeads(ctx: Ctx, now = new Date()) {
 export async function archiveCalendarEntryLeads(ctx: Ctx, now = new Date(), opts: { dryRun?: boolean } = {}) {
   return withCtx(ctx, async (tx) => {
     const rows = await tx
-      .select({ id: leads.id, recordId: leads.recordId, status: leads.status, uid: sql<string | null>`(select e.payload->'raw'->>'eventUid' from lead_events e where e.lead_id = "leads"."id" and e.payload->'raw' ? 'eventUid' limit 1)` })
+      .select({ id: leads.id, recordId: leads.recordId, status: leads.status, hasProject: sql<boolean>`exists (select 1 from lead_events e where e.lead_id = "leads"."id" and coalesce(e.payload->'raw'->>'project', '') <> '')`, uid: sql<string | null>`(select e.payload->'raw'->>'eventUid' from lead_events e where e.lead_id = "leads"."id" and e.payload->'raw' ? 'eventUid' limit 1)` })
       .from(leads)
       .where(and(
-        eq(leads.source, "goodshuffle"), isNull(leads.archivedAt), isNull(leads.duplicateOfId), isNull(leads.goodshuffleProject),
-        sql`exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.type in ('created','imported') and e.payload->'raw' ? 'eventUid' and coalesce(e.payload->'raw'->>'project', '') = '')`,
-        sql`not exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.actor_kind = 'user')`,
+        eq(leads.source, "goodshuffle"), isNull(leads.archivedAt), isNull(leads.duplicateOfId),
+        // made from a calendar entry that wasn't a client's project: no project number, or the lead's name is the
+        // entry's title (no "Client:" line, e.g. "Smith Site Visit - Venue")
+        sql`exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.type in ('created','imported') and e.payload->'raw' ? 'eventUid' and (
+          coalesce(e.payload->'raw'->>'project', '') = ''
+          or lower(trim(concat_ws(' ', ${leads.firstName}, ${leads.lastName}))) = lower(trim(regexp_replace(coalesce(${leads.message}, ''), '^From Goodshuffle Pro: ', '')))
+        ))`,
+        // nobody on the team contacted them; a Won one is left and counted (a contract could be real)
+        sql`not exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.actor_kind = 'user' and e.type in ('call_logged','email_logged','meeting_logged','text_logged','note_added'))`,
       ));
-    const counts = { candidates: rows.length, setmoreUid: rows.filter((r) => /setmore/i.test(r.uid ?? "")).length, won: rows.filter((r) => r.status === "won").length };
+    // a Won lead from an entry with a project number could be a real contract: left and counted
+    const keepWon = (r: (typeof rows)[number]) => r.status === "won" && r.hasProject;
+    const counts = { candidates: rows.length, setmoreUid: rows.filter((r) => /setmore/i.test(r.uid ?? "")).length, won: rows.filter((r) => r.status === "won").length, wonKept: rows.filter(keepWon).length };
     if (opts.dryRun) return { ...counts, archived: 0 };
     let archived = 0;
-    for (const l of rows) {
+    for (const l of rows.filter((r) => !keepWon(r))) {
       const open = await tx.select({ id: followUps.id }).from(followUps).where(and(eq(followUps.leadId, l.id), isNull(followUps.doneAt)));
       for (const f of open) await completeFollowUp(tx, ctx, f.id, now, { reason: "calendar entry, not a Goodshuffle project" });
-      const r = await updateLead(tx, ctx, l.id, { archivedAt: now }, { now, allowReadOnly: true, payload: { via: "calendar_cleanup", reason: "Created from a calendar entry with no Goodshuffle project (e.g. a Setmore appointment): not a lead", approvedBy: "owner (2026-12-29)" } });
+      const r = await updateLead(tx, ctx, l.id, { archivedAt: now }, { now, allowReadOnly: true, payload: { via: "calendar_cleanup", reason: "Created from a calendar entry that wasn't a client's project (no project number, or named after the entry's title): not a lead", approvedBy: "owner (2026-12-29)" } });
       if (r.changed.length) archived++;
     }
     return { ...counts, archived };

@@ -252,7 +252,9 @@ export async function runGoodshuffleSync(
       const m = matchEvent(ev, pool);
       if (!m.leadId) {
         // only upcoming events become leads; past projects stay out of the CRM
-        if (createLeads && CREATABLE.has(m.reason) && ev.startDate && ev.startDate > today && (clientName(ev) || ev.summary)) {
+        // a lead only for a real Goodshuffle project: a project number and a "Client:" name (site visits, holds and
+        // other calendar entries have neither; their title is never used as a person's name)
+        if (createLeads && CREATABLE.has(m.reason) && ev.startDate && ev.startDate > today && clientName(ev) && projectNumber(ev)) {
           const key = projectNumber(ev) ?? ev.uid;
           const prev = toCreate.get(key);
           if (!prev || TAG_RANK[status] > TAG_RANK[prev.status]) toCreate.set(key, { ev, status });
@@ -293,7 +295,7 @@ export async function runGoodshuffleSync(
           tx,
           ctx,
           {
-            fullName: clientName(ev) ?? ev.summary.slice(0, 120),
+            fullName: clientName(ev)!,
             email: emails[0] ?? null,
             phone: phones[0] ?? null,
             eventType: "wedding",
