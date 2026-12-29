@@ -105,7 +105,8 @@ describe("Setmore sync", () => {
       ]),
     );
     const r = await applyBookings(env.sys, NOW);
-    expect(r).toMatchObject({ linkedByName: 1, created: 2, errors: [] });
+    // Leo's only meeting is already past: calendar history, not a lead (owner, 2026-12-29)
+    expect(r).toMatchObject({ linkedByName: 1, created: 1, skippedHistory: 1, errors: [] });
 
     const rows = await withCtx(env.sys, (tx) => tx.select().from(appointments));
     const by = (id: string) => rows.find((x) => x.externalId === id)!;
@@ -115,10 +116,9 @@ describe("Setmore sync", () => {
     expect(by("n5").leadId).toBeNull();
     const all = await withCtx(env.sys, (tx) => tx.select().from(leads));
     const grace = all.find((l) => l.id === by("n2").leadId)!;
-    const leo = all.find((l) => l.id === by("n4").leadId)!;
+    expect(by("n4").leadId).toBeNull();
     expect(grace.status).toBe("proposal_sent"); // existing booking: never Won from a booking
     expect(grace.createdAt.toISOString()).toBe("2026-11-18T15:00:00.000Z"); // dated at the first booking
-    expect(leo.status).toBe("consult_held");
     expect(all.some((l) => l.email === "cx@example.com")).toBe(false);
 
     // Rossi has a meeting ahead and no follow-up: the meeting becomes the next follow-up
@@ -155,14 +155,14 @@ describe("Setmore sync", () => {
   it("planners: their bookings make no lead and no follow-up; marking one archives the lead and closes its follow-ups", async () => {
     await withCtx(env.sys, (tx) =>
       tx.insert(appointments).values([
-        { orgId: env.orgId, source: "setmore", externalId: "p1", customerName: "Kate Planner", email: "kate@plannerco.ca", emailNormalized: "kate@plannerco.ca", phoneE164: "+14165550901", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-11-22T15:00:00Z"), status: "confirmed" },
+        { orgId: env.orgId, source: "setmore", externalId: "p1", customerName: "Kate Planner", email: "kate@plannerco.ca", emailNormalized: "kate@plannerco.ca", phoneE164: "+14165550901", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-11-26T15:00:00Z"), status: "confirmed" },
         { orgId: env.orgId, source: "setmore", externalId: "p2", customerName: "Tom Planner", email: "tom@plannerco.ca", emailNormalized: "tom@plannerco.ca", phoneE164: "+14165550902", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-12-08T15:00:00Z"), status: "confirmed" },
       ]),
     );
     // the sync already made a lead for Kate before anyone marked her
     await applyBookings(env.sys, NOW);
     const kate = (await withCtx(env.sys, (tx) => tx.select().from(leads).where(eq(leads.emailNormalized, "kate@plannerco.ca"))))[0];
-    expect(kate.status).toBe("consult_held");
+    expect(kate.status).toBe("consult_scheduled");
     await withCtx(env.sys, async (tx) => {
       const { setFollowUp } = await import("@/server/leads/service");
       await setFollowUp(tx, env.sys, kate.id, { dueAt: new Date("2026-11-23T15:00:00Z") }, NOW);
@@ -288,5 +288,27 @@ describe("Setmore sync", () => {
     expect(w.archivedAt).toBeNull(); // a person worked on it: kept
     expect(c.kept).toContain(w.recordId);
     expect((await archiveIncompleteSetmoreLeads(env.sys, NOW)).archived).toBe(0); // idempotent
+  });
+
+  it("one-time history clean-up: archives Setmore leads with no upcoming booking that nobody worked on", async () => {
+    const { archiveSetmoreHistoryLeads } = await import("@/server/integrations/setmore");
+    const mk = (firstName: string, email: string, extra: Record<string, unknown> = {}) =>
+      withCtx(env.sys, (tx) => createLead(tx, env.sys, { firstName, lastName: "Hist", email, phone: "416-555-0199", eventType: "wedding", sourceDetail: "Setmore booking", ...extra } as never));
+    const past = await mk("Past", "past.hist@example.com");
+    const ahead = await mk("Ahead", "ahead.hist@example.com");
+    const touched = await mk("Touched", "touched.hist@example.com");
+    await withCtx(env.sys, (tx) => tx.insert(appointments).values([
+      { orgId: env.orgId, source: "setmore", externalId: "h1", leadId: past.id, customerName: "Past Hist", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-10-01T15:00:00Z"), status: "confirmed" },
+      { orgId: env.orgId, source: "setmore", externalId: "h2", leadId: ahead.id, customerName: "Ahead Hist", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-12-15T15:00:00Z"), status: "confirmed" },
+    ]));
+    const me = env.as(env.sameer);
+    const { addNote } = await import("@/server/leads/service");
+    await withCtx(me, (tx) => addNote(tx, me, touched.id, "Spoke with them"));
+    const r = await archiveSetmoreHistoryLeads(env.sys, NOW);
+    const get = async (id: string) => (await withCtx(env.sys, (tx) => tx.select().from(leads).where(eq(leads.id, id))))[0];
+    expect((await get(past.id)).archivedAt).toBeTruthy();
+    expect((await get(ahead.id)).archivedAt).toBeNull(); // upcoming meeting: a live inquiry
+    expect((await get(touched.id)).archivedAt).toBeNull(); // someone worked on it
+    expect(r.recordIds).toContain(past.recordId);
   });
 });

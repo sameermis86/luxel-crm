@@ -3,6 +3,7 @@ import { withCtx, systemCtx, type Ctx, type Tx } from "@/db/client";
 import { appointments, followUps, integrationState, leadEvents, integrationTokens, leads, orgSettings, type Status } from "@/db/schema";
 import { bookingToRow, emailDomain, isCompleteBooking, isExcludedContact, PUBLIC_EMAIL_DOMAINS, matchLead, matchLeadByName, plannedConsultStatus, statusForNewLead, type SmBooking, type SmCustomer, type SmNamed } from "@/lib/setmore";
 import { updateLead, setFollowUp, completeFollowUp, LeadError } from "@/server/leads/service";
+import { dateInTz, startOfDayInTz } from "@/lib/dates";
 import { ingestLead } from "@/server/leads/intake";
 import { getSettings } from "@/server/settings";
 
@@ -335,7 +336,7 @@ const CLOSED: Status[] = ["won", "lost", "unqualified", "not_reachable"];
 export async function applyBookings(ctx: Ctx, now = new Date()) {
   const errors: { what: string; error: string }[] = [];
   const msg = (e: unknown) => (e instanceof LeadError ? e.message : String((e as Error)?.message ?? e));
-  let linkedByName = 0, created = 0, followUpsMoved = 0, skippedIncomplete = 0;
+  let linkedByName = 0, created = 0, followUpsMoved = 0, skippedIncomplete = 0, skippedHistory = 0;
   const settings = await withCtx(ctx, (tx) => getSettings(tx, ctx.orgId));
 
   // 1. unmatched bookings, grouped by person
@@ -361,6 +362,12 @@ export async function applyBookings(ctx: Ctx, now = new Date()) {
           else {
             const status = statusForNewLead(list, now, settings.setmore);
             if (!status) return; // only cancelled bookings: not a lead
+            // a lead comes from a current booking (today or later), never from calendar history (owner, 2026-12-29)
+            const today = startOfDayInTz(dateInTz(now));
+            if (!list.some((a) => a.status === "confirmed" && a.startsAt >= today)) {
+              skippedHistory++;
+              return;
+            }
             // only a real person becomes a lead: a name, an email and a phone (owner, 2026-12-29)
             if (!isCompleteBooking({ name, email: list.find((a) => a.email)?.email, phone: list.find((a) => a.phoneE164)?.phoneE164 })) {
               skippedIncomplete++;
@@ -437,7 +444,7 @@ export async function applyBookings(ctx: Ctx, now = new Date()) {
   }
 
   const cleanup = await archiveIncompleteSetmoreLeads(ctx, now);
-  return { linkedByName, created, skippedIncomplete, archivedIncomplete: cleanup.archived, keptWorkedOn: cleanup.kept.length, statusesApplied: st.applied, followUpsMoved, errors };
+  return { linkedByName, created, skippedIncomplete, skippedHistory, archivedIncomplete: cleanup.archived, keptWorkedOn: cleanup.kept.length, statusesApplied: st.applied, followUpsMoved, errors };
 }
 
 /**
@@ -463,6 +470,34 @@ export async function archiveIncompleteSetmoreLeads(ctx: Ctx, now = new Date()) 
       if (r.changed.length) archived++;
     }
     return { archived, kept };
+  });
+}
+
+/**
+ * One-time clean-up (owner, 2026-12-29: "leads have all the previous calendars synced from Setmore"): archives (never
+ * deletes) Setmore-created leads that are calendar history: no confirmed booking today or later, no Goodshuffle stage,
+ * not Won, and nobody on the team has worked on them. Open follow-ups on them are closed.
+ */
+export async function archiveSetmoreHistoryLeads(ctx: Ctx, now = new Date()) {
+  const today = startOfDayInTz(dateInTz(now));
+  return withCtx(ctx, async (tx) => {
+    const rows = await tx
+      .select({ id: leads.id, recordId: leads.recordId })
+      .from(leads)
+      .where(and(
+        eq(leads.sourceDetail, "Setmore booking"), isNull(leads.archivedAt), isNull(leads.duplicateOfId), isNull(leads.goodshuffleStatus),
+        sql`${leads.status} <> 'won'`,
+        sql`not exists (select 1 from appointments a where a.lead_id = ${leads.id} and a.status = 'confirmed' and a.starts_at >= ${today.toISOString()}::timestamptz)`,
+        sql`not exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.actor_kind = 'user')`,
+      ));
+    let archived = 0;
+    for (const l of rows) {
+      const open = await tx.select({ id: followUps.id }).from(followUps).where(and(eq(followUps.leadId, l.id), isNull(followUps.doneAt)));
+      for (const f of open) await completeFollowUp(tx, ctx, f.id, now, { reason: "Setmore calendar history, not a lead" });
+      const r = await updateLead(tx, ctx, l.id, { archivedAt: now }, { now, allowReadOnly: true, payload: { via: "setmore_cleanup", reason: "Setmore calendar history (no upcoming booking, never worked on): not a lead", approvedBy: "owner (2026-12-29)" } });
+      if (r.changed.length) archived++;
+    }
+    return { archived, recordIds: rows.map((r) => r.recordId) };
   });
 }
 

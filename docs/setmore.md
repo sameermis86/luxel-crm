@@ -50,3 +50,10 @@ earlier without all three are archived (never deleted; Restore brings one back) 
 which runs with every booking sync and the daily order list sync. A lead someone on the team has worked on (any event
 by a person) is kept and counted instead.
 On 2026-12-29 the owner also approved archiving the 3 incomplete Setmore leads someone had worked on (one-time run, audited as `leads.setmore_cleanup_worked_on`).
+
+## Calendar history isn't leads (2026-12-29)
+
+A booking makes a lead only when the person has a confirmed booking **today or later** (a current inquiry); people
+whose meetings are all in the past (the 60 days the sync reads back) are counted as `skippedHistory`. A one-time run
+(`archiveSetmoreHistoryLeads`, owner-approved, audited `leads.setmore_history_cleanup`) archived the leads the sync had
+made from calendar history: no upcoming booking, no Goodshuffle stage, not Won, never worked on by a person.
