@@ -608,3 +608,31 @@ export async function markPlanner(ctx: Ctx, input: { email: string; scope: "emai
     return { entry, archived };
   });
 }
+
+/** Counts only (no names): where the leads the Setmore sync made stand now, to decide a clean-up. */
+export async function setmoreLeadBreakdown(ctx: Ctx, now = new Date()) {
+  const today = startOfDayInTz(dateInTz(now)).toISOString();
+  return withCtx(ctx, async (tx) => {
+    const [r] = await tx.execute<Record<string, number>>(sql`
+      with s as (
+        select l.id, l.status, l.goodshuffle_status,
+          exists (select 1 from appointments a where a.lead_id = l.id and a.status = 'confirmed' and a.starts_at >= ${today}::timestamptz) as upcoming,
+          exists (select 1 from appointments a where a.lead_id = l.id) as has_booking,
+          exists (select 1 from lead_events e where e.lead_id = l.id and e.actor_kind = 'user') as worked,
+          exists (select 1 from lead_events e where e.lead_id = l.id and e.actor_kind = 'user' and e.type in ('call_logged','email_logged','meeting_logged','text_logged','note_added')) as contacted_by_person
+        from leads l
+        where l.source_detail = 'Setmore booking' and l.archived_at is null and l.duplicate_of_id is null
+      )
+      select count(*)::int as total,
+        count(*) filter (where upcoming)::int as upcoming,
+        count(*) filter (where not upcoming)::int as past_only,
+        count(*) filter (where not has_booking)::int as no_booking_linked,
+        count(*) filter (where goodshuffle_status is not null)::int as goodshuffle_stage,
+        count(*) filter (where status = 'won')::int as won,
+        count(*) filter (where worked)::int as any_person_event,
+        count(*) filter (where contacted_by_person)::int as person_logged_contact,
+        count(*) filter (where not upcoming and goodshuffle_status is null and status <> 'won' and not contacted_by_person)::int as past_no_gs_not_won_no_contact
+      from s`);
+    return r;
+  });
+}
