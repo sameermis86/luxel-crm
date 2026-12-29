@@ -2,7 +2,7 @@ import Link from "next/link";
 import { withPage } from "@/server/page";
 import { can } from "@/server/auth";
 import { orderBookData } from "@/server/order-book";
-import { bookingPace, bookingShape, bookingsByMonth, bookingsByYear, busyDates, cashDue, forwardBook, topVenues } from "@/lib/order-book";
+import { bookingPace, bookingShape, bookingsByMonth, bookingsByYear, busyDates, busyWindows, cashDue, forwardBook, topVenues } from "@/lib/order-book";
 import { dateInTz } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import type { WonCheck } from "@/server/won";
@@ -33,10 +33,14 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const fwd = forwardBook(rows, today);
   const cash = cashDue(rows, today);
   const busy = busyDates(rows, today);
+  const windows = busyWindows(rows, today);
   const venues = topVenues(rows, today);
   const maxPace = Math.max(1, ...pace.series.map((m) => m.value));
   const monthName = (m: string) => new Date(m + "-15T12:00:00Z").toLocaleDateString("en-CA", { month: "short", year: "2-digit", timeZone: "UTC" });
   const pct = (x: number | null) => (x == null ? "–" : `${Math.round(x * 100)}%`);
+  const wd = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", timeZone: "UTC" });
+  const md = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" });
+  const fmtRange = (a: string, b: string) => `${md(a)} – ${a.slice(5, 7) === b.slice(5, 7) ? b.slice(8).replace(/^0/, "") : md(b)}${a.slice(0, 4) !== today.slice(0, 4) || b.slice(0, 4) !== a.slice(0, 4) ? `, ${b.slice(0, 4)}` : ""}`;
   const fmtDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const fmtWhen = (d: Date) => d.toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -108,14 +112,24 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
             <section aria-labelledby="h-busy">
               <h2 id="h-busy" className="mb-1 text-[length:var(--text-section)]">Busy dates ahead</h2>
               <p className="mb-2 text-[13px] text-muted">{busy.daysWith2} days with 2+ events, {busy.daysWith3} with 3+; peak {busy.peak} on one day</p>
-              {busy.dates.length === 0 ? <p className="border-t border-rule py-3 text-[13px] text-muted">No date has two events yet.</p> : (
-                <table className="w-full border-t border-rule text-[13px]">
-                  <tbody>
-                    {busy.dates.map((b) => (
-                      <tr key={b.date} className="border-b border-rule"><td className="td pl-0 tabular">{fmtDay(b.date)}</td><td className={`td text-right tabular ${b.events >= 3 ? "font-semibold" : ""}`}>{b.events} events</td><td className="td pr-0 text-right tabular text-muted">{money(b.value)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
+              {windows.length === 0 ? <p className="border-t border-rule py-3 text-[13px] text-muted">No date has two events yet.</p> : (
+                <ul className="border-t border-rule text-[13px]">
+                  {windows.map((w) => (
+                    <li key={w.start} className="border-b border-rule py-2">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="font-medium tabular">{fmtRange(w.start, w.end)}</span>
+                        <span className="tabular text-muted"><span className="font-semibold text-ink">{w.events}</span> events · {money(w.value)}</span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {w.days.map((d) => (
+                          <span key={d.date} className={`chip tabular ${d.busy ? "bg-warn-soft! text-warn font-semibold" : d.events ? "" : "text-faint"}`} title={fmtDay(d.date)}>
+                            {wd(d.date)} {d.events}
+                          </span>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
             </section>
 

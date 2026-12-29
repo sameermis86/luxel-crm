@@ -70,3 +70,21 @@ describe("leadership stats", () => {
     expect(merged).toEqual([{ venue: "Paradise - Queen Victoria", events: 2, value: 150, share: 1 }]);
   });
 });
+
+import { busyWindows } from "@/lib/order-book";
+describe("busy dates as weekend windows (day before and after)", () => {
+  const s = (eventDate: string, total = 1000) => ({ bookedOn: "2026-11-01", eventDate, total, balance: 0, venue: "Paradise" });
+  it("shows the day before and after each busy day, with each day's count", () => {
+    const w = busyWindows([s("2027-01-22"), s("2027-01-23"), s("2027-01-23"), s("2027-01-23", 2000)], "2026-12-26");
+    expect(w).toEqual([{ start: "2027-01-22", end: "2027-01-24", events: 4, value: 5000, days: [
+      { date: "2027-01-22", events: 1, busy: false }, { date: "2027-01-23", events: 3, busy: true }, { date: "2027-01-24", events: 0, busy: false },
+    ] }]);
+  });
+  it("merges busy days that are close (Sat and the next Mon) into one window; far ones stay apart", () => {
+    const w = busyWindows([s("2027-06-12"), s("2027-06-12"), s("2027-06-14"), s("2027-06-14"), s("2027-07-10"), s("2027-07-10")], "2026-12-26");
+    expect(w.map((x) => [x.start, x.end, x.events])).toEqual([["2027-06-11", "2027-06-15", 4], ["2027-07-09", "2027-07-11", 2]]);
+  });
+  it("past days and single-event days don't make a window", () => {
+    expect(busyWindows([s("2026-12-01"), s("2026-12-01"), s("2027-02-01")], "2026-12-26")).toEqual([]);
+  });
+});
