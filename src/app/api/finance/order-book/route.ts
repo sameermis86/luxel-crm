@@ -4,7 +4,7 @@ import { resolveOrgId } from "@/server/org";
 import { systemCtx, withCtx } from "@/db/client";
 import { orderBookSyncSchema } from "@/lib/order-book";
 import { replaceOrderBook } from "@/server/order-book";
-import { archiveCalendarEntryLeads, archiveIncompleteSetmoreLeads, setmoreLeadBreakdown } from "@/server/integrations/setmore";
+import { archiveCalendarEntryLeads, archiveIncompleteSetmoreLeads, archiveSetmoreHistoryLeads, setmoreLeadBreakdown } from "@/server/integrations/setmore";
 import { audit } from "@/server/audit";
 
 export const dynamic = "force-dynamic";
@@ -43,8 +43,10 @@ export async function POST(req: NextRequest) {
   // one-time, owner-approved (2026-12-29): ?setmore=calendar-dry counts, ?setmore=calendar archives leads made from
   // calendar entries that weren't Goodshuffle projects
   const mode = req.nextUrl.searchParams.get("setmore");
-  const breakdown = mode === "calendar-dry" ? await setmoreLeadBreakdown(ctx) : null;
+  const history = mode === "history" ? await archiveSetmoreHistoryLeads(ctx) : null;
+  if (history) await withCtx(ctx, (tx) => audit(tx, ctx, "leads.setmore_history_cleanup", null, { archived: history.archived }));
+  const breakdown = mode === "calendar-dry" || mode === "history" ? await setmoreLeadBreakdown(ctx) : null;
   const calendar = mode === "calendar" || mode === "calendar-dry" ? await archiveCalendarEntryLeads(ctx, new Date(), { dryRun: mode === "calendar-dry" }) : null;
   if (calendar && mode === "calendar") await withCtx(ctx, (tx) => audit(tx, ctx, "leads.calendar_entry_cleanup", null, calendar));
-  return NextResponse.json({ ok: true, ...r, setmoreCleanup: { archived: sm.archived, keptWorkedOn: sm.kept.length, ...(calendar ? { calendarEntries: calendar } : {}), ...(breakdown ? { setmoreLeads: breakdown } : {}) } });
+  return NextResponse.json({ ok: true, ...r, setmoreCleanup: { archived: sm.archived, keptWorkedOn: sm.kept.length, ...(calendar ? { calendarEntries: calendar } : {}), ...(breakdown ? { setmoreLeads: breakdown } : {}), ...(history ? { historyArchived: history.archived } : {}) } });
 }

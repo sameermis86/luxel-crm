@@ -476,7 +476,7 @@ export async function archiveIncompleteSetmoreLeads(ctx: Ctx, now = new Date()) 
 /**
  * One-time clean-up (owner, 2026-12-29: "leads have all the previous calendars synced from Setmore"): archives (never
  * deletes) Setmore-created leads that are calendar history: no confirmed booking today or later, no Goodshuffle stage,
- * not Won, and nobody on the team has worked on them. Open follow-ups on them are closed.
+ * not Won, and nobody on the team contacted them (call, email, meeting, text or note). Open follow-ups are closed.
  */
 export async function archiveSetmoreHistoryLeads(ctx: Ctx, now = new Date()) {
   const today = startOfDayInTz(dateInTz(now));
@@ -488,7 +488,8 @@ export async function archiveSetmoreHistoryLeads(ctx: Ctx, now = new Date()) {
         eq(leads.sourceDetail, "Setmore booking"), isNull(leads.archivedAt), isNull(leads.duplicateOfId), isNull(leads.goodshuffleStatus),
         sql`${leads.status} <> 'won'`,
         sql`not exists (select 1 from appointments a where a.lead_id = ${leads.id} and a.status = 'confirmed' and a.starts_at >= ${today.toISOString()}::timestamptz)`,
-        sql`not exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.actor_kind = 'user')`,
+        // nobody on the team contacted them (a call, email, meeting, text or note); a stage change alone doesn't count
+        sql`not exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.actor_kind = 'user' and e.type in ('call_logged','email_logged','meeting_logged','text_logged','note_added'))`,
       ));
     let archived = 0;
     for (const l of rows) {

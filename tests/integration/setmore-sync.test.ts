@@ -308,7 +308,7 @@ describe("Setmore sync", () => {
     const get = async (id: string) => (await withCtx(env.sys, (tx) => tx.select().from(leads).where(eq(leads.id, id))))[0];
     expect((await get(past.id)).archivedAt).toBeTruthy();
     expect((await get(ahead.id)).archivedAt).toBeNull(); // upcoming meeting: a live inquiry
-    expect((await get(touched.id)).archivedAt).toBeNull(); // someone worked on it
+    expect((await get(touched.id)).archivedAt).toBeNull(); // someone contacted them (a note)
     expect(r.recordIds).toContain(past.recordId);
   });
 });
