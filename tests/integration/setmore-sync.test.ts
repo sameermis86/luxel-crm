@@ -93,7 +93,7 @@ describe("Setmore sync", () => {
 
   it("links bookings by unique name, creates leads for new people by booking type, and moves stale follow-ups to the meeting", async () => {
     const appt = (externalId: string, customerName: string, email: string, serviceName: string, startsAt: string, status = "confirmed") => ({
-      orgId: env.orgId, source: "setmore", externalId, customerName, email, emailNormalized: email, serviceName, startsAt: new Date(startsAt), status,
+      orgId: env.orgId, source: "setmore", externalId, customerName, email, emailNormalized: email, phoneE164: "+1416555" + String(1000 + externalId.length * 7 + externalId.charCodeAt(externalId.length - 1)).slice(-4), serviceName, startsAt: new Date(startsAt), status,
     });
     await withCtx(env.sys, (tx) =>
       tx.insert(appointments).values([
@@ -155,8 +155,8 @@ describe("Setmore sync", () => {
   it("planners: their bookings make no lead and no follow-up; marking one archives the lead and closes its follow-ups", async () => {
     await withCtx(env.sys, (tx) =>
       tx.insert(appointments).values([
-        { orgId: env.orgId, source: "setmore", externalId: "p1", customerName: "Kate Planner", email: "kate@plannerco.ca", emailNormalized: "kate@plannerco.ca", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-11-22T15:00:00Z"), status: "confirmed" },
-        { orgId: env.orgId, source: "setmore", externalId: "p2", customerName: "Tom Planner", email: "tom@plannerco.ca", emailNormalized: "tom@plannerco.ca", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-12-08T15:00:00Z"), status: "confirmed" },
+        { orgId: env.orgId, source: "setmore", externalId: "p1", customerName: "Kate Planner", email: "kate@plannerco.ca", emailNormalized: "kate@plannerco.ca", phoneE164: "+14165550901", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-11-22T15:00:00Z"), status: "confirmed" },
+        { orgId: env.orgId, source: "setmore", externalId: "p2", customerName: "Tom Planner", email: "tom@plannerco.ca", emailNormalized: "tom@plannerco.ca", phoneE164: "+14165550902", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-12-08T15:00:00Z"), status: "confirmed" },
       ]),
     );
     // the sync already made a lead for Kate before anyone marked her
@@ -260,5 +260,33 @@ describe("Setmore sync", () => {
       expect(rows).toHaveLength(0);
       expect((await withCtx(env.sys, (tx) => tx.select().from(integrationTokens))).length).toBeGreaterThan(0);
     });
+  });
+
+  it("a booking without a name, email and phone makes no lead; old incomplete Setmore leads are archived unless worked on", async () => {
+    const { archiveIncompleteSetmoreLeads } = await import("@/server/integrations/setmore");
+    await withCtx(env.sys, (tx) =>
+      tx.insert(appointments).values([
+        { orgId: env.orgId, source: "setmore", externalId: "x1", customerName: "Blocked", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-12-20T15:00:00Z"), status: "confirmed" },
+        { orgId: env.orgId, source: "setmore", externalId: "x2", customerName: "Only Email", email: "only@example.com", emailNormalized: "only@example.com", serviceName: "Phone Consultation - New Booking", startsAt: new Date("2026-12-21T15:00:00Z"), status: "confirmed" },
+      ]),
+    );
+    const r = await applyBookings(env.sys, NOW);
+    expect(r.created).toBe(0);
+    expect(r.skippedIncomplete).toBe(2);
+    // leads the old rule made from incomplete entries
+    const mk = (firstName: string, email: string | null) => withCtx(env.sys, (tx) => createLead(tx, env.sys, { firstName, email, eventType: "wedding", sourceDetail: "Setmore booking" } as never));
+    const junk = await mk("Lunch", null);
+    const worked = await mk("Real Person", "real@example.com");
+    const me = env.as(env.sameer);
+    const { addNote } = await import("@/server/leads/service");
+    await withCtx(me, (tx) => addNote(tx, me, worked.id, "Called, wants a quote"));
+    const c = await archiveIncompleteSetmoreLeads(env.sys, NOW);
+    expect(c.archived).toBeGreaterThanOrEqual(1);
+    const [j] = await withCtx(env.sys, (tx) => tx.select().from(leads).where(eq(leads.id, junk.id)));
+    const [w] = await withCtx(env.sys, (tx) => tx.select().from(leads).where(eq(leads.id, worked.id)));
+    expect(j.archivedAt).toBeTruthy(); // archived, never deleted
+    expect(w.archivedAt).toBeNull(); // a person worked on it: kept
+    expect(c.kept).toContain(w.recordId);
+    expect((await archiveIncompleteSetmoreLeads(env.sys, NOW)).archived).toBe(0); // idempotent
   });
 });

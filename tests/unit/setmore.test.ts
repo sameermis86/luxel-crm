@@ -91,3 +91,14 @@ describe("planners & partners list", () => {
     expect(isExcludedContact("a@b.com", [])).toBe(false);
   });
 });
+
+import { isCompleteBooking } from "@/lib/setmore";
+describe("a Setmore booking is a lead only with a name, email and phone", () => {
+  it("needs all three", () => {
+    expect(isCompleteBooking({ name: "Ana Ruiz", email: "ana@example.com", phone: "+14165550111" })).toBe(true);
+    expect(isCompleteBooking({ name: "Ana Ruiz", email: "ana@example.com", phone: null })).toBe(false);
+    expect(isCompleteBooking({ name: "Ana Ruiz", email: null, phone: "+14165550111" })).toBe(false);
+    expect(isCompleteBooking({ name: "  ", email: "ana@example.com", phone: "+14165550111" })).toBe(false);
+    expect(isCompleteBooking({ name: "Ana", email: "ana@example.com", phone: "555-0111" })).toBe(false); // not a full number
+  });
+});

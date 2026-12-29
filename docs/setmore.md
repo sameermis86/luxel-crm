@@ -40,3 +40,12 @@ the next booked time, and `/leads?consult=upcoming` lists every lead with a book
    appointments and customers into our lead tracker). They reply with a permanent refresh token.
 2. Vercel → luxel-crm → Settings → Environment Variables → `SETMORE_REFRESH_TOKEN` (Sensitive), redeploy.
 3. The panel fills in on the next sync (within 15 minutes). Errors show in the panel.
+
+
+## Only real people become leads (2026-12-29)
+
+A booking creates a lead only when it has a **name, an email and a phone** (`isCompleteBooking`); anything else (blocked
+time, test bookings, partial entries) stays a booking and is counted as `skippedIncomplete`. Leads the sync created
+earlier without all three are archived (never deleted; Restore brings one back) by `archiveIncompleteSetmoreLeads`,
+which runs with every booking sync and the daily order list sync. A lead someone on the team has worked on (any event
+by a person) is kept and counted instead.

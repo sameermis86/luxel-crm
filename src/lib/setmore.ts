@@ -171,3 +171,9 @@ export function isExcludedContact(email: string | null | undefined, list: string
   const d = "@" + emailDomain(e);
   return list.some((x) => x === e || x === d);
 }
+
+/** A Setmore booking is a lead only with a name, an email and a phone (owner, 2026-12-29); anything else is a calendar entry. */
+export function isCompleteBooking(b: { name: string | null | undefined; email: string | null | undefined; phone: string | null | undefined }): boolean {
+  const name = (b.name ?? "").trim();
+  return /\p{L}/u.test(name) && !!b.email?.includes("@") && (b.phone ?? "").replace(/\D/g, "").length >= 10;
+}

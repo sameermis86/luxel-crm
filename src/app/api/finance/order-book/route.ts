@@ -4,6 +4,7 @@ import { resolveOrgId } from "@/server/org";
 import { systemCtx, withCtx } from "@/db/client";
 import { orderBookSyncSchema } from "@/lib/order-book";
 import { replaceOrderBook } from "@/server/order-book";
+import { archiveIncompleteSetmoreLeads } from "@/server/integrations/setmore";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -35,5 +36,8 @@ export async function POST(req: NextRequest) {
   if (!orgId) return NextResponse.json({ error: "org not found" }, { status: 500 });
   const ctx = systemCtx(orgId);
   const r = await withCtx(ctx, (tx) => replaceOrderBook(tx, ctx, parsed.data));
-  return NextResponse.json({ ok: true, ...r });
+  // data hygiene with the daily sync too (it also runs with every Setmore sync): Setmore entries without a name,
+  // email and phone are archived; counts only in the reply
+  const sm = await archiveIncompleteSetmoreLeads(ctx);
+  return NextResponse.json({ ok: true, ...r, setmoreCleanup: { archived: sm.archived, keptWorkedOn: sm.kept.length } });
 }

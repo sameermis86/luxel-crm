@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { withCtx, systemCtx, type Ctx, type Tx } from "@/db/client";
-import { appointments, followUps, integrationState, integrationTokens, leads, orgSettings, type Status } from "@/db/schema";
-import { bookingToRow, emailDomain, isExcludedContact, PUBLIC_EMAIL_DOMAINS, matchLead, matchLeadByName, plannedConsultStatus, statusForNewLead, type SmBooking, type SmCustomer, type SmNamed } from "@/lib/setmore";
+import { appointments, followUps, integrationState, leadEvents, integrationTokens, leads, orgSettings, type Status } from "@/db/schema";
+import { bookingToRow, emailDomain, isCompleteBooking, isExcludedContact, PUBLIC_EMAIL_DOMAINS, matchLead, matchLeadByName, plannedConsultStatus, statusForNewLead, type SmBooking, type SmCustomer, type SmNamed } from "@/lib/setmore";
 import { updateLead, setFollowUp, completeFollowUp, LeadError } from "@/server/leads/service";
 import { ingestLead } from "@/server/leads/intake";
 import { getSettings } from "@/server/settings";
@@ -335,7 +335,7 @@ const CLOSED: Status[] = ["won", "lost", "unqualified", "not_reachable"];
 export async function applyBookings(ctx: Ctx, now = new Date()) {
   const errors: { what: string; error: string }[] = [];
   const msg = (e: unknown) => (e instanceof LeadError ? e.message : String((e as Error)?.message ?? e));
-  let linkedByName = 0, created = 0, followUpsMoved = 0;
+  let linkedByName = 0, created = 0, followUpsMoved = 0, skippedIncomplete = 0;
   const settings = await withCtx(ctx, (tx) => getSettings(tx, ctx.orgId));
 
   // 1. unmatched bookings, grouped by person
@@ -361,6 +361,11 @@ export async function applyBookings(ctx: Ctx, now = new Date()) {
           else {
             const status = statusForNewLead(list, now, settings.setmore);
             if (!status) return; // only cancelled bookings: not a lead
+            // only a real person becomes a lead: a name, an email and a phone (owner, 2026-12-29)
+            if (!isCompleteBooking({ name, email: list.find((a) => a.email)?.email, phone: list.find((a) => a.phoneE164)?.phoneE164 })) {
+              skippedIncomplete++;
+              return;
+            }
             const when = first.startsAt.toLocaleString("en-CA", { timeZone: "America/Toronto", dateStyle: "medium", timeStyle: "short" });
             const r = await ingestLead(
               tx,
@@ -431,7 +436,34 @@ export async function applyBookings(ctx: Ctx, now = new Date()) {
     }
   }
 
-  return { linkedByName, created, statusesApplied: st.applied, followUpsMoved, errors };
+  const cleanup = await archiveIncompleteSetmoreLeads(ctx, now);
+  return { linkedByName, created, skippedIncomplete, archivedIncomplete: cleanup.archived, keptWorkedOn: cleanup.kept.length, statusesApplied: st.applied, followUpsMoved, errors };
+}
+
+/**
+ * Clean-up (owner, 2026-12-29): leads the booking sync created without a name, an email and a phone (blocked time,
+ * test bookings, partial entries) are archived, never deleted. A lead someone on the team has worked on (any event by
+ * a person) is kept and counted instead. Runs with every booking sync; idempotent.
+ */
+export async function archiveIncompleteSetmoreLeads(ctx: Ctx, now = new Date()) {
+  return withCtx(ctx, async (tx) => {
+    const rows = await tx
+      .select({ id: leads.id, recordId: leads.recordId, firstName: leads.firstName, lastName: leads.lastName, email: leads.emailNormalized, phone: leads.phoneE164 })
+      .from(leads)
+      .where(and(eq(leads.sourceDetail, "Setmore booking"), isNull(leads.archivedAt), isNull(leads.duplicateOfId)));
+    const incomplete = rows.filter((l) => !isCompleteBooking({ name: [l.firstName, l.lastName].filter(Boolean).join(" "), email: l.email, phone: l.phone }));
+    let archived = 0;
+    const kept: string[] = [];
+    for (const l of incomplete) {
+      const [touched] = await tx.select({ id: leadEvents.id }).from(leadEvents).where(and(eq(leadEvents.leadId, l.id), eq(leadEvents.actorKind, "user"))).limit(1);
+      if (touched) { kept.push(l.recordId); continue; }
+      const open = await tx.select({ id: followUps.id }).from(followUps).where(and(eq(followUps.leadId, l.id), isNull(followUps.doneAt)));
+      for (const f of open) await completeFollowUp(tx, ctx, f.id, now, { reason: "Setmore entry without a name, email and phone" });
+      const r = await updateLead(tx, ctx, l.id, { archivedAt: now }, { now, allowReadOnly: true, payload: { via: "setmore_cleanup", reason: "Setmore entry without a name, email and phone: not a lead" } });
+      if (r.changed.length) archived++;
+    }
+    return { archived, kept };
+  });
 }
 
 /**
