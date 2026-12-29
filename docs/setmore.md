@@ -49,3 +49,4 @@ time, test bookings, partial entries) stays a booking and is counted as `skipped
 earlier without all three are archived (never deleted; Restore brings one back) by `archiveIncompleteSetmoreLeads`,
 which runs with every booking sync and the daily order list sync. A lead someone on the team has worked on (any event
 by a person) is kept and counted instead.
+On 2026-12-29 the owner also approved archiving the 3 incomplete Setmore leads someone had worked on (one-time run, audited as `leads.setmore_cleanup_worked_on`).
