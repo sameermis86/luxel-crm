@@ -45,3 +45,12 @@ leaks, use "Reset" next to it in Google Calendar and update Vercel.
 - Lead creation is off until switched on (`goodshuffle_settings.createLeads`); `POST /api/cron/wix-sync?goodshuffle=create-leads`
   switches it on and runs once. Only projects whose event is after today become leads, dated the day they were created (the feed has no real creation date: every entry is stamped when the calendar sync was connected).
 
+
+
+## Calendar entries that weren't Goodshuffle projects (2026-12-29)
+
+Before the calendar-name check, the sync created leads for unmatched entries on the calendars it was given, including
+Setmore appointments (they carry no Goodshuffle project number). A one-time, owner-approved run
+(`archiveCalendarEntryLeads` in `src/server/integrations/setmore.ts`, audited `leads.calendar_entry_cleanup`) archived
+those leads (no project number on the entry, never worked on by a person), whatever their stage. New ones can't appear:
+only the GSP calendars are read for Signed / Action Needed, and Setmore events are skipped everywhere.

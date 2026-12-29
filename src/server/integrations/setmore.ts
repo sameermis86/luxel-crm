@@ -502,6 +502,34 @@ export async function archiveSetmoreHistoryLeads(ctx: Ctx, now = new Date()) {
 }
 
 /**
+ * One-time clean-up (owner, 2026-12-29): leads the Goodshuffle sync created from calendar entries that weren't
+ * Goodshuffle projects (no project number: Setmore appointments and other events on the calendars it read).
+ * Archived, never deleted, unless a person worked on them. `dryRun` only counts.
+ */
+export async function archiveCalendarEntryLeads(ctx: Ctx, now = new Date(), opts: { dryRun?: boolean } = {}) {
+  return withCtx(ctx, async (tx) => {
+    const rows = await tx
+      .select({ id: leads.id, recordId: leads.recordId, status: leads.status, uid: sql<string | null>`(select e.payload->'raw'->>'eventUid' from lead_events e where e.lead_id = "leads"."id" and e.payload->'raw' ? 'eventUid' limit 1)` })
+      .from(leads)
+      .where(and(
+        eq(leads.source, "goodshuffle"), isNull(leads.archivedAt), isNull(leads.duplicateOfId), isNull(leads.goodshuffleProject),
+        sql`exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.type in ('created','imported') and e.payload->'raw' ? 'eventUid' and coalesce(e.payload->'raw'->>'project', '') = '')`,
+        sql`not exists (select 1 from lead_events e where e.lead_id = ${leads.id} and e.actor_kind = 'user')`,
+      ));
+    const counts = { candidates: rows.length, setmoreUid: rows.filter((r) => /setmore/i.test(r.uid ?? "")).length, won: rows.filter((r) => r.status === "won").length };
+    if (opts.dryRun) return { ...counts, archived: 0 };
+    let archived = 0;
+    for (const l of rows) {
+      const open = await tx.select({ id: followUps.id }).from(followUps).where(and(eq(followUps.leadId, l.id), isNull(followUps.doneAt)));
+      for (const f of open) await completeFollowUp(tx, ctx, f.id, now, { reason: "calendar entry, not a Goodshuffle project" });
+      const r = await updateLead(tx, ctx, l.id, { archivedAt: now }, { now, allowReadOnly: true, payload: { via: "calendar_cleanup", reason: "Created from a calendar entry with no Goodshuffle project (e.g. a Setmore appointment): not a lead", approvedBy: "owner (2026-12-29)" } });
+      if (r.changed.length) archived++;
+    }
+    return { ...counts, archived };
+  });
+}
+
+/**
  * One-off correction (cron `?setmore=undo-wins`): leads the booking sync created as Won before the
  * rule changed (bookings never make a lead Won). Only leads still Won from creation, with no
  * Goodshuffle stage and no status change by anyone since; they go to the stage their bookings show.

@@ -4,7 +4,7 @@ import { resolveOrgId } from "@/server/org";
 import { systemCtx, withCtx } from "@/db/client";
 import { orderBookSyncSchema } from "@/lib/order-book";
 import { replaceOrderBook } from "@/server/order-book";
-import { archiveIncompleteSetmoreLeads, archiveSetmoreHistoryLeads } from "@/server/integrations/setmore";
+import { archiveCalendarEntryLeads, archiveIncompleteSetmoreLeads } from "@/server/integrations/setmore";
 import { audit } from "@/server/audit";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +40,10 @@ export async function POST(req: NextRequest) {
   // data hygiene with the daily sync too (it also runs with every Setmore sync): Setmore entries without a name,
   // email and phone are archived; counts only in the reply
   const sm = await archiveIncompleteSetmoreLeads(ctx);
-  // ?setmore=history: one-time, owner-approved (2026-12-29): archive Setmore calendar-history leads
-  const history = req.nextUrl.searchParams.get("setmore") === "history" ? await archiveSetmoreHistoryLeads(ctx) : null;
-  if (history) await withCtx(ctx, (tx) => audit(tx, ctx, "leads.setmore_history_cleanup", null, { archived: history.archived }));
-  return NextResponse.json({ ok: true, ...r, setmoreCleanup: { archived: sm.archived, keptWorkedOn: sm.kept.length, ...(history ? { historyArchived: history.archived } : {}) } });
+  // one-time, owner-approved (2026-12-29): ?setmore=calendar-dry counts, ?setmore=calendar archives leads made from
+  // calendar entries that weren't Goodshuffle projects
+  const mode = req.nextUrl.searchParams.get("setmore");
+  const calendar = mode === "calendar" || mode === "calendar-dry" ? await archiveCalendarEntryLeads(ctx, new Date(), { dryRun: mode === "calendar-dry" }) : null;
+  if (calendar && mode === "calendar") await withCtx(ctx, (tx) => audit(tx, ctx, "leads.calendar_entry_cleanup", null, calendar));
+  return NextResponse.json({ ok: true, ...r, setmoreCleanup: { archived: sm.archived, keptWorkedOn: sm.kept.length, ...(calendar ? { calendarEntries: calendar } : {}) } });
 }
