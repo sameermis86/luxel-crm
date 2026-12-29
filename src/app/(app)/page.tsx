@@ -1,3 +1,4 @@
+import { dayWindows } from "@/lib/date-windows";
 import Link from "next/link";
 import { withPage } from "@/server/page";
 import { can } from "@/server/auth";
@@ -76,7 +77,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
   const todayN = g("due_today")?.count ?? 0;
   const headline = [replyN && `Reply to ${replyN} lead${replyN === 1 ? "" : "s"}`, overdueN && `${overdueN} follow-up${overdueN === 1 ? "" : "s"} overdue`, todayN && `${todayN} due today`].filter(Boolean).join(" · ");
   const soon = dates.filter((x) => x.date <= addDaysToDate(dateInTz(now, tz), 21) && x.booked > 0);
-  const filling = dates.filter((x) => x.booked + x.quotes >= 2 || x.full).slice(0, 8);
+  // busy days (2+ booked or quoted, or full) as windows with the day before and after
+  const byDay = new Map(dates.map((x) => [x.date, x]));
+  const filling = dayWindows(dates.filter((x) => x.booked + x.quotes >= 2 || x.full).map((x) => x.date), 8).map((w) => ({
+    ...w,
+    cells: w.days.map((d) => ({ date: d, booked: byDay.get(d)?.booked ?? 0, quotes: byDay.get(d)?.quotes ?? 0, full: !!byDay.get(d)?.full, busy: (byDay.get(d)?.booked ?? 0) + (byDay.get(d)?.quotes ?? 0) >= 2 })),
+  }));
 
   return (
     <div>
@@ -148,11 +154,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
               <p className="border-t border-rule py-3 text-[13px] text-muted">No busy dates yet.</p>
             ) : (
               <ul className="border-t border-rule text-[13px]">
-                {filling.map((x) => (
-                  <li key={x.date}>
-                    <Link href={`/leads?event_from=${x.date}&event_to=${x.date}&sort=event_date`} className="flex min-h-10 items-center justify-between gap-3 border-b border-rule hover:text-accent max-sm:min-h-11">
-                      <span className="font-semibold tabular">{fmtDayShort(x.date)}</span>
-                      <span className="text-muted tabular">{x.full ? <span className="font-semibold text-ink">Full</span> : `${x.booked} booked${x.quotes ? ` · ${x.quotes} quoted` : ""}`}</span>
+                {filling.map((w) => (
+                  <li key={w.start}>
+                    <Link href={`/leads?event_from=${w.start}&event_to=${w.end}&sort=event_date`} className="block border-b border-rule py-2 hover:text-accent max-sm:min-h-11">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="font-semibold tabular">{fmtRangeShort(w.start, w.end)}</span>
+                        <span className="text-xs text-muted tabular">{w.cells.reduce((t, c) => t + c.booked, 0)} booked{w.cells.some((c) => c.quotes) ? ` · ${w.cells.reduce((t, c) => t + c.quotes, 0)} quoted` : ""}</span>
+                      </span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {w.cells.map((c) => (
+                          <span key={c.date} title={`${fmtDayShort(c.date)}: ${c.booked} booked${c.quotes ? `, ${c.quotes} quoted` : ""}${c.full ? " (full)" : ""}`}
+                            className={`chip tabular ${c.full ? "bg-warn-soft! text-warn font-semibold" : c.busy ? "text-ink font-semibold" : c.booked + c.quotes ? "" : "text-faint"}`}>
+                            {weekdayShort(c.date)} {c.full ? "Full" : c.booked + c.quotes}
+                          </span>
+                        ))}
+                      </span>
                     </Link>
                   </li>
                 ))}
@@ -233,6 +249,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
   );
 }
 
+const weekdayShort = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", timeZone: "UTC" });
+const mdShort = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" });
+const fmtRangeShort = (a: string, b: string) => `${mdShort(a)} – ${a.slice(5, 7) === b.slice(5, 7) ? String(Number(b.slice(8))) : mdShort(b)}`;
 const fmtDayShort = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 function DateCell({ date }: { date: string }) {

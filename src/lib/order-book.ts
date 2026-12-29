@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { addDaysToDate } from "./dates";
+import { dayWindows } from "./date-windows";
 
 /**
  * The master order list lives in OneDrive (the "Luxel Orders" workbook, sheet "Orders 2026", raw rows; never the pivots).
@@ -174,24 +174,10 @@ export function busyDates(rows: StatRow[], today: string, limit = 8) {
 export function busyWindows(rows: StatRow[], today: string, limit = 8) {
   const m = new Map<string, { events: number; value: number }>();
   for (const r of rows) if (r.eventDate >= today) { const x = m.get(r.eventDate) ?? { events: 0, value: 0 }; x.events++; x.value += r.total; m.set(r.eventDate, x); }
-  const busy = [...m.entries()].filter(([, x]) => x.events >= 2).map(([d]) => d).sort();
-  const spans: { start: string; end: string }[] = [];
-  for (const d of busy) {
-    const start = addDaysToDate(d, -1), end = addDaysToDate(d, 1);
-    const last = spans[spans.length - 1];
-    if (last && start <= addDaysToDate(last.end, 1)) last.end = end; // touching or overlapping: one window
-    else spans.push({ start, end });
-  }
-  return spans.slice(0, limit).map(({ start, end }) => {
-    const days: { date: string; events: number; busy: boolean }[] = [];
-    let events = 0, value = 0;
-    for (let d = start; d <= end; d = addDaysToDate(d, 1)) {
-      const x = m.get(d);
-      days.push({ date: d, events: x?.events ?? 0, busy: (x?.events ?? 0) >= 2 });
-      events += x?.events ?? 0;
-      value += x?.value ?? 0;
-    }
-    return { start, end, days, events, value: r0(value) };
+  const busy = [...m.entries()].filter(([, x]) => x.events >= 2).map(([d]) => d);
+  return dayWindows(busy, limit).map(({ start, end, days: ds }) => {
+    const days = ds.map((d) => ({ date: d, events: m.get(d)?.events ?? 0, busy: (m.get(d)?.events ?? 0) >= 2 }));
+    return { start, end, days, events: days.reduce((t, d) => t + d.events, 0), value: r0(ds.reduce((t, d) => t + (m.get(d)?.value ?? 0), 0)) };
   });
 }
 
