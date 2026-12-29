@@ -7,7 +7,7 @@ import type { OrderBookSync } from "@/lib/order-book";
 import { movedBackForReview, reconcileWon } from "@/server/won";
 
 /** Replace the mirror with the newest master file's rows (one transaction: the old set is gone only if the new one lands). */
-export async function replaceOrderBook(tx: Tx, ctx: Ctx, p: OrderBookSync, wonOpts: { allDates?: boolean; includeLost?: boolean } = {}) {
+export async function replaceOrderBook(tx: Tx, ctx: Ctx, p: OrderBookSync) {
   const latest = p.rows.reduce<string | null>((m, r) => (r.bookedOn && (!m || r.bookedOn > m) ? r.bookedOn : m), null);
   const [sync] = await tx
     .insert(orderBookSyncs)
@@ -18,10 +18,10 @@ export async function replaceOrderBook(tx: Tx, ctx: Ctx, p: OrderBookSync, wonOp
     await tx.insert(orderBook).values(p.rows.slice(i, i + 500).map((r) => ({ ...r, orgId: ctx.orgId, syncId: sync.id })));
   }
   await audit(tx, ctx, "finance.order_book_sync", p.sourceFile, { rows: p.rows.length, skipped: p.skipped, latestBookedOn: latest });
-  // Won follows the confirmed booked list: mark matched leads Won, undo Wons a sync made for clients not on it
-  const won = await reconcileWon(tx, ctx, sync.id, new Date(), wonOpts);
+  // Won check: move back Setmore-made Wons; count booked rows whose lead isn't Won (cross-check)
+  const won = await reconcileWon(tx, ctx, sync.id);
   const review = await movedBackForReview(tx);
-  return { syncId: sync.id, rows: p.rows.length, latestBookedOn: latest, review: { toCheck: review.length, likelySpelling: review.filter((r) => r.likely).length }, won: { marked: won.won.length, movedBack: won.movedBack.length, lostOnList: won.lostOnList.length, unmatched: won.unmatched, errors: won.errors.length } };
+  return { syncId: sync.id, rows: p.rows.length, latestBookedOn: latest, review: { toCheck: review.length, likelySpelling: review.filter((r) => r.likely).length }, won: { onListNotWon: won.onListNotWon?.length ?? 0, marked: won.won.length, movedBack: won.movedBack.length, lostOnList: won.lostOnList.length, unmatched: won.unmatched, errors: won.errors.length } };
 }
 
 export async function orderBookData(tx: Tx) {

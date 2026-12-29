@@ -26,21 +26,20 @@
 
 ## Won check (after each sync)
 
-Owner rule (2026-12-28): Won = a booked row on this list (the confirmed contracts) or a person. Goodshuffle's calendars
-aren't a way to check contracts (Signed / Action Needed set Proposal sent at most); a Setmore meeting is never a win.
-After each sync, `reconcileWon` (`src/server/won.ts`):
+Owner rule (2026-12-29): Won = Goodshuffle's "GSP Events - Contract Signed" / "GSP Events - Action Needed" calendars
+(the Goodshuffle sync, which checks each feed's own name and ignores Setmore events; docs/goodshuffle.md) or a person.
+The order list doesn't set Won. After each sync, `reconcileWon` (`src/server/won.ts`):
 
-- matches each upcoming booked row (event today or later) to one lead: same event date, and the lead's last name in
-  the row's name, or the row is just its (or the partner's) first name (85 of 289 rows are); `matchOrderRow` in
-  `src/lib/won.ts`; two possible leads or none = no match;
-- marks the matched lead Won through `updateLead` (timeline: via order_list, with the invoice number); a matched lead a
-  person marked Lost stays Lost and is listed;
-- moves back every Won a sync made that the list doesn't show, unless a person set it: Goodshuffle-made (upcoming
-  events) to Proposal sent, Setmore-made (any date) to the stage its meetings show. Timeline: via won_check.
+- moves back every Won the Setmore sync made (created as Won from a booking, or moved to Won via setmore), at any date,
+  unless a person set it or Goodshuffle shows Signed / Action Needed: to the stage its meetings show. Timeline: via
+  won_check;
+- counts upcoming booked rows whose lead isn't Won (same event date; the row has the lead's last name or is just its or
+  the partner's first name; `matchOrderRow`): a cross-check shown on Bookings, nothing changed;
 - Bookings shows what the last check did.
 
-One-time full clean-up: `POST /api/finance/order-book?won=all` (same sync key) does the same for every date, and marks
-Lost leads on the list Won too (reopened to Proposal sent, then Won). Run once on 2026-12-28; audit `leads.won_cleanup`.
+History (2026-12-28): for a day the order list set Won and a one-time clean-up ran on all dates; 6 booked clients were
+marked Won from the list then, and Wons made by the Goodshuffle sync were moved back to Proposal sent. Those Goodshuffle
+leads go back to Won on the next Goodshuffle sync when their contract is on the GSP Contract Signed / Action Needed calendar.
 
 Bookings → "Moved back from Won, not found on the order list" also suggests a **likely** row for each lead: a close
 spelling within 2 days of its event (nickname/short form like Jess/Jessica, one typo, two in a long name; the last name,

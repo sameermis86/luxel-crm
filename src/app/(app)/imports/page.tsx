@@ -65,6 +65,9 @@ export default async function ImportsPage() {
           events: gs.events ?? 0,
           alreadyInStep: gs.alreadyInStep ?? 0,
           lastError: gs.lastError ?? null,
+          calendarNames: gs.calendarNames ?? {},
+          calendarWarnings: gs.calendarWarnings ?? [],
+          setmoreSkipped: gs.setmoreSkipped ?? 0,
           changes: gs.changes ?? [],
           unmatched: gs.unmatched ?? [],
         }}

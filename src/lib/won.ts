@@ -2,10 +2,10 @@ import type { Status } from "@/db/schema";
 import type { CandidateLead } from "./goodshuffle";
 
 /**
- * Won comes from the order list file (NEW_Luxel Orders 2026, the confirmed contracts) or a person. Nothing else:
- * not Goodshuffle's calendars, not Setmore. After each order list sync this plan says which leads become Won (a booked
- * row matches them) and which Wons a sync made go back: not set by a person and not on the list (Goodshuffle-made:
- * upcoming events only; Setmore-made: any date). Pure; used by reconcileWon (src/server/won.ts).
+ * Won comes from Goodshuffle's "GSP Events - Contract Signed" / "GSP Events - Action Needed" calendars (the Goodshuffle
+ * sync) or a person (owner, 2026-12-29). A Setmore meeting is never a win. After each order list sync this plan lists
+ * booked rows whose lead isn't Won (a cross-check, nothing changed) and the Wons the Setmore sync made, which go back
+ * unless a person set them or Goodshuffle shows Signed / Action Needed. Pure; used by reconcileWon (src/server/won.ts).
  */
 
 export interface OrderRowLike { id: string; client: string | null; eventDate: string; venue: string | null; invoiceNumber: string | null }
@@ -47,8 +47,9 @@ export function matchOrderRow(row: OrderRowLike, sameDay: CandidateLead[]): { le
 }
 
 export interface WonPlan {
+  /** upcoming booked rows whose lead isn't Won: a cross-check, nothing is changed */
   win: { leadId: string; recordId: string; from: Status; row: OrderRowLike }[];
-  /** made Won by a sync (Goodshuffle or Setmore), not by a person, and not on the list: moved back */
+  /** made Won by the Setmore sync, not by a person, no Signed / Action Needed contract: moved back */
   syncWins: { leadId: string; recordId: string; bySetmore: boolean }[];
   /** on the order list but marked Lost by a person: left for a person to decide */
   lostOnList: { leadId: string; recordId: string; row: OrderRowLike }[];
@@ -56,9 +57,8 @@ export interface WonPlan {
   unmatched: { row: OrderRowLike; reason: string }[];
 }
 
-export function wonPlan(allRows: OrderRowLike[], leads: WonCandidate[], today: string, opts: { allDates?: boolean; includeLost?: boolean } = {}): WonPlan {
-  // allDates / includeLost: the one-time full clean-up (owner, 2026-12-28): every client on the list Won, any date
-  const rows = opts.allDates ? allRows : allRows.filter((r) => r.eventDate >= today);
+export function wonPlan(allRows: OrderRowLike[], leads: WonCandidate[], today: string): WonPlan {
+  const rows = allRows.filter((r) => r.eventDate >= today);
   const plan: WonPlan = { win: [], syncWins: [], lostOnList: [], unmatched: [] };
   const pool = leads.filter((l) => l.status !== "unqualified");
   const onList = new Set<string>();
@@ -72,15 +72,14 @@ export function wonPlan(allRows: OrderRowLike[], leads: WonCandidate[], today: s
     if (onList.has(l.id)) continue;
     onList.add(l.id);
     if (l.status === "won") continue;
-    if (l.status === "lost" && !opts.includeLost) { plan.lostOnList.push({ leadId: l.id, recordId: l.recordId, row }); continue; }
+    if (l.status === "lost") { plan.lostOnList.push({ leadId: l.id, recordId: l.recordId, row }); continue; }
     plan.win.push({ leadId: l.id, recordId: l.recordId, from: l.status, row });
   }
-  // a Won no person set and the list doesn't show goes back. Setmore meetings at any date (they often have none);
-  // anything else only for upcoming events (past events don't matter)
+  // a Setmore meeting is never a win (any date; they often have none), unless a person set it or Goodshuffle shows a contract
   for (const l of pool) {
-    if (l.status !== "won" || l.wonByPerson || onList.has(l.id)) continue;
-    if (!opts.allDates && !l.wonBySetmore && !(l.eventDate && l.eventDate >= today)) continue;
-    plan.syncWins.push({ leadId: l.id, recordId: l.recordId, bySetmore: l.wonBySetmore });
+    if (l.status !== "won" || !l.wonBySetmore || l.wonByPerson) continue;
+    if (l.goodshuffleStatus === "signed" || l.goodshuffleStatus === "action_needed") continue;
+    plan.syncWins.push({ leadId: l.id, recordId: l.recordId, bySetmore: true });
   }
   return plan;
 }

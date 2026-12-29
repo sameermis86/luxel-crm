@@ -15,6 +15,9 @@ export interface GsPanelData {
   events: number;
   alreadyInStep: number;
   lastError: string | null;
+  calendarNames: Record<string, string | null | undefined>;
+  calendarWarnings: string[];
+  setmoreSkipped: number;
   changes: { recordId: string; leadId: string; leadName: string; from: string; to: string; gsStatus: string; eventDate: string | null; how: string; applied: boolean; error?: string }[];
   unmatched: { title: string; gsStatus: string; eventDate: string | null; reason: string }[];
 }
@@ -39,7 +42,7 @@ export function GoodshufflePanel({ data, isOwner }: { data: GsPanelData; isOwner
         <div>
           <h2 className="text-[length:var(--text-section)]">Goodshuffle Pro</h2>
           <p className="text-sm text-muted">
-            Reads Goodshuffle&apos;s Google Calendar sync and moves matching leads forward: Quote Sent, Signed and Action Needed → Proposal sent (the Goodshuffle stage shows on the lead), Lost → Lost. It never sets Won: Won comes from the order list. It never moves a lead backwards.
+            Reads Goodshuffle&apos;s Google Calendar sync and moves matching leads forward: Quote Sent → Proposal sent, Signed / Action Needed → Won (only from the calendars named “GSP Events - Contract Signed” and “GSP Events - Action Needed”; Setmore events are ignored), Lost → Lost. It never moves a lead backwards.
           </p>
         </div>
         {data.configured.length > 0 && (
@@ -98,6 +101,13 @@ export function GoodshufflePanel({ data, isOwner }: { data: GsPanelData; isOwner
             </div>
           </dl>
           {data.lastError && <p className="mt-2 text-sm font-semibold text-ink">Last check failed: {data.lastError}</p>}
+          {Object.keys(data.calendarNames).length > 0 && (
+            <p className="mt-2 text-xs text-muted">
+              Calendars read: {Object.entries(data.calendarNames).map(([st, name]) => `${GS[st] ?? st} → “${name ?? "no name"}”`).join(" · ")}
+              {data.setmoreSkipped ? ` · ${data.setmoreSkipped} Setmore appointments on them ignored` : ""}
+            </p>
+          )}
+          {data.calendarWarnings.map((w) => <p key={w} role="alert" className="mt-1 rounded-[var(--radius-input)] bg-warn-soft px-2 py-1 text-xs font-semibold text-warn">{w}</p>)}
 
           <h3 className="mt-4 text-sm font-semibold">{data.mode === "apply" ? "Changes made in the last check" : "Proposed changes"} ({data.changes.length})</h3>
           {data.changes.length === 0 ? (

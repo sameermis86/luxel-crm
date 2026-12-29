@@ -7,7 +7,7 @@ on the same 15-minute schedule as the Wix sync.
 | Goodshuffle | CRM |
 |---|---|
 | Quote Sent | Proposal sent (only if the lead hasn't got that far) |
-| Signed / Action Needed | Proposal sent (never Won: Won comes from the order list file, docs/order-book.md) |
+| Signed / Action Needed | Won, only from the calendars named "GSP Events - Contract Signed" / "GSP Events - Action Needed" (checked against each feed's own name; any other calendar is refused and flagged on Imports). Setmore events on any calendar are ignored. |
 | Lost | Lost (reason "Marked lost in Goodshuffle Pro") |
 | New | no change |
 

@@ -4,7 +4,6 @@ import { resolveOrgId } from "@/server/org";
 import { systemCtx, withCtx } from "@/db/client";
 import { orderBookSyncSchema } from "@/lib/order-book";
 import { replaceOrderBook } from "@/server/order-book";
-import { audit } from "@/server/audit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -35,10 +34,6 @@ export async function POST(req: NextRequest) {
   const orgId = await resolveOrgId();
   if (!orgId) return NextResponse.json({ error: "org not found" }, { status: 500 });
   const ctx = systemCtx(orgId);
-  // ?won=all: the one-time full clean-up (every client on the list Won at any date, Lost included; sync-made Wons
-  // not on the list moved back at any date). The daily sync omits it: upcoming events only.
-  const all = req.nextUrl.searchParams.get("won") === "all";
-  const r = await withCtx(ctx, (tx) => replaceOrderBook(tx, ctx, parsed.data, all ? { allDates: true, includeLost: true } : {}));
-  if (all) await withCtx(ctx, (tx) => audit(tx, ctx, "leads.won_cleanup", parsed.data.sourceFile, r.won));
+  const r = await withCtx(ctx, (tx) => replaceOrderBook(tx, ctx, parsed.data));
   return NextResponse.json({ ok: true, ...r });
 }

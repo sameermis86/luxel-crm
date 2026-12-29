@@ -6,8 +6,8 @@ import { MarkWonButton } from "./mark-won";
 /** What the last Won check did after the order list sync (src/server/won.ts). */
 export function WonCheckPanel({ check }: { check: WonCheck }) {
   const parts = [
-    check.won.length ? `${check.won.length} marked Won from the list` : null,
-    check.movedBack.length ? `${check.movedBack.length} moved back from Won (not on the list)` : null,
+    check.onListNotWon?.length ? `${check.onListNotWon.length} booked on the list but not Won in the CRM` : null,
+    check.movedBack.length ? `${check.movedBack.length} Setmore meetings moved back from Won` : null,
     check.lostOnList.length ? `${check.lostOnList.length} on the list but marked Lost` : null,
     check.unmatched ? `${check.unmatched} upcoming bookings with no matching lead` : null,
   ].filter(Boolean);
@@ -16,8 +16,8 @@ export function WonCheckPanel({ check }: { check: WonCheck }) {
     <details className="-mt-3 mb-5 text-[13px]">
       <summary className="cursor-pointer text-muted">Won check: {parts.length ? parts.join(" · ") : "nothing to change"}</summary>
       <div className="mt-2 space-y-1 text-xs text-muted">
-        {check.won.length > 0 && <p>Marked Won: {links(check.won)}</p>}
-        {check.movedBack.length > 0 && <p>Moved back (not on the list): {check.movedBack.map((m) => <span key={m.recordId} className="mr-2"><Link className="link-action" href={`/leads?q=${m.recordId}`}>{m.recordId}</Link> to {STATUS_LABELS[m.to]}</span>)}</p>}
+        {(check.onListNotWon?.length ?? 0) > 0 && <p>Booked on the list, not Won (no Goodshuffle Signed / Action Needed yet): {links(check.onListNotWon!)}</p>}
+        {check.movedBack.length > 0 && <p>Moved back (a Setmore meeting isn&apos;t a win): {check.movedBack.map((m) => <span key={m.recordId} className="mr-2"><Link className="link-action" href={`/leads?q=${m.recordId}`}>{m.recordId}</Link> to {STATUS_LABELS[m.to]}</span>)}</p>}
         {check.lostOnList.length > 0 && <p>On the list, marked Lost (a person decides): {links(check.lostOnList)}</p>}
         {check.errors.length > 0 && <p className="text-warn">Couldn&apos;t change: {check.errors.map((e) => `${e.recordId} (${e.error})`).join(", ")}</p>}
       </div>
@@ -33,7 +33,7 @@ export function MovedBackReview({ leads: all, canWin }: { leads: Review[]; canWi
   const likely = all.filter((l) => l.likely).length;
   return (
     <details open className="-mt-3 mb-5 text-[13px]">
-      <summary className="cursor-pointer text-muted">Moved back from Won, not found on the order list: <span className="font-semibold text-ink tabular">{leads.length}</span> to check{likely ? <> · <span className="font-semibold text-ink tabular">{likely}</span> look like a booked client spelled differently</> : null}</summary>
+      <summary className="cursor-pointer text-muted">Moved back from Won by the check, still not Won: <span className="font-semibold text-ink tabular">{leads.length}</span> to check{likely ? <> · <span className="font-semibold text-ink tabular">{likely}</span> look like a booked client spelled differently</> : null}</summary>
       <ul className="mt-2 divide-y divide-rule border-y border-rule">
         {leads.map((l) => (
           <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5">

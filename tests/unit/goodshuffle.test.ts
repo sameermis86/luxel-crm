@@ -80,10 +80,9 @@ describe("plannedStatus (forward only)", () => {
     expect(plannedStatus("proposal_sent", "quote_sent")).toBeNull();
     expect(plannedStatus("won", "quote_sent")).toBeNull();
   });
-  it("signed / action needed never make a lead Won (only the order list or a person does): Quote out at most", () => {
-    expect(plannedStatus("proposal_sent", "signed")).toBeNull();
-    expect(plannedStatus("new", "action_needed")).toBe("proposal_sent");
-    expect(plannedStatus("consult_held", "signed")).toBe("proposal_sent");
+  it("signed / action needed = won", () => {
+    expect(plannedStatus("proposal_sent", "signed")).toBe("won");
+    expect(plannedStatus("new", "action_needed")).toBe("won");
     expect(plannedStatus("won", "signed")).toBeNull();
   });
   it("lost marks the lead lost; Goodshuffle never reopens a lost lead", () => {
@@ -126,5 +125,17 @@ describe("date + name matching needs the lead's last name", () => {
     expect(matchEvent(ev("Daniel Costa"), [lead]).leadId).toBeNull();
     expect(matchEvent(ev("Jessica Moretti"), [lead]).leadId).toBeNull();
     expect(matchEvent(ev("Jessica & Daniel Fernandes"), [lead]).leadId).toBe("j");
+  });
+});
+
+describe("only GSP Contract Signed / Action Needed calendars; Setmore events ignored", () => {
+  it("reads the calendar's own name and compares it loosely (case, dashes)", async () => {
+    const { calendarName, sameCalendarName, isSetmoreEvent } = await import("@/lib/goodshuffle");
+    expect(calendarName("BEGIN:VCALENDAR\r\nX-WR-CALNAME:GSP Events - Contract Signed\r\nEND:VCALENDAR")).toBe("GSP Events - Contract Signed");
+    expect(calendarName("BEGIN:VCALENDAR\r\nEND:VCALENDAR")).toBeNull();
+    expect(sameCalendarName("gsp events – contract signed", "GSP Events - Contract Signed")).toBe(true);
+    expect(sameCalendarName("Luxel Appointments", "GSP Events - Contract Signed")).toBe(false);
+    expect(isSetmoreEvent({ uid: "abc@setmore.com", summary: "Consultation", description: "", location: "" })).toBe(true);
+    expect(isSetmoreEvent({ uid: "x", summary: "Smith Wedding", description: "Project: Smith Wedding (123)", location: "" })).toBe(false);
   });
 });

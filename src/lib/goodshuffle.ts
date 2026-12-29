@@ -32,16 +32,35 @@ export const GS_ENV: Record<GsStatus, string> = {
 
 /**
  * Goodshuffle status → CRM status. New = quote still being built: no change.
- * Signed and Action Needed never make a lead Won (owner, 2026-12-28: the calendars aren't a way to check contracts;
- * the order list file is). They set Proposal sent at most; the Goodshuffle stage shows as the lead's tag.
+ * Signed and Action Needed are the won contracts (owner, 2026-12-29): only events from the calendars named in
+ * WON_CALENDAR_NAMES make a lead Won; Setmore events are never read (isSetmoreEvent).
  */
 export const GS_TO_CRM: Record<GsStatus, Status | null> = {
   new: null,
   quote_sent: "proposal_sent",
-  action_needed: "proposal_sent",
-  signed: "proposal_sent",
+  action_needed: "won", // a signed contract that was edited and needs re-signing
+  signed: "won",
   lost: "lost",
 };
+
+/** The only Google calendars whose events make a lead Won: Goodshuffle Pro's own sync calendars, by their exact name. */
+export const WON_CALENDAR_NAMES: Partial<Record<GsStatus, string>> = {
+  signed: "GSP Events - Contract Signed",
+  action_needed: "GSP Events - Action Needed",
+};
+
+/** A calendar feed's own name (X-WR-CALNAME), so a link pointing at the wrong calendar is caught. */
+export function calendarName(text: string): string | null {
+  const m = text.replace(/\r\n/g, "\n").replace(/\n[ \t]/g, "").match(/^X-WR-CALNAME:(.*)$/m);
+  return m ? m[1].trim().replace(/\\,/g, ",") || null : null;
+}
+
+export const sameCalendarName = (a: string | null | undefined, b: string | null | undefined) =>
+  !!a && !!b && a.toLowerCase().replace(/[\s\u2013\u2014-]+/g, " ").trim() === b.toLowerCase().replace(/[\s\u2013\u2014-]+/g, " ").trim();
+
+/** A Setmore appointment that found its way onto a calendar: never a Goodshuffle contract. */
+export const isSetmoreEvent = (ev: Pick<IcsEvent, "uid" | "summary" | "description" | "location">) =>
+  /setmore/i.test(`${ev.uid}\n${ev.summary}\n${ev.description}\n${ev.location}`);
 
 export interface IcsEvent {
   uid: string;
@@ -195,7 +214,7 @@ export function matchEvent(ev: IcsEvent, leads: CandidateLead[]): GsMatch {
 
 /**
  * Forward-only: returns the CRM status to move to, or null to leave it.
- * Never touches merged/unqualified leads, never sets Won, never un-wins a lead except for an explicit Goodshuffle "Lost".
+ * Never touches merged/unqualified leads, never un-wins a lead except for an explicit Goodshuffle "Lost".
  */
 export function plannedStatus(current: Status, gs: GsStatus): Status | null {
   const target = GS_TO_CRM[gs];
@@ -203,6 +222,7 @@ export function plannedStatus(current: Status, gs: GsStatus): Status | null {
   if (current === "unqualified") return null;
   if (target === "lost") return current === "lost" ? null : "lost";
   if (current === "lost") return null; // reopening a lost lead is a human decision
+  if (target === "won") return current === "won" ? null : "won";
   // proposal_sent: only if the lead hasn't got that far yet
   return FUNNEL_RANK[current] < FUNNEL_RANK.proposal_sent && current !== "won" ? "proposal_sent" : null;
 }

@@ -10,7 +10,9 @@ import { dateInTz } from "@/lib/dates";
 export interface WonCheck {
   at: string;
   won: string[];
-  /** Wons a sync made that aren't on the list, moved back */
+  /** booked rows on the order list whose matched lead isn't Won (cross-check only) */
+  onListNotWon?: string[];
+  /** Wons the Setmore sync made, moved back */
   movedBack: { recordId: string; to: Status }[];
   lostOnList: string[];
   unmatched: number;
@@ -18,11 +20,11 @@ export interface WonCheck {
 }
 
 /**
- * Won comes from the order list file or a person. Booked rows mark their lead Won; Wons a sync made that the list
- * doesn't show go back: Setmore meetings to the stage their meetings show, Goodshuffle ones to Proposal sent.
- * A person's Won is never touched. All through updateLead, on the timeline.
+ * Won comes from Goodshuffle's Contract Signed / Action Needed calendars or a person. This moves back Wons the Setmore
+ * sync made (to the stage their meetings show) unless a person set them or Goodshuffle shows a contract, and counts
+ * booked order list rows whose lead isn't Won (cross-check). Changes go through updateLead, on the timeline.
  */
-export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new Date(), opts: { allDates?: boolean; includeLost?: boolean } = {}): Promise<WonCheck> {
+export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new Date()): Promise<WonCheck> {
   const settings = await getSettings(tx, ctx.orgId);
   const rows = await tx.select({ id: orderBook.id, client: orderBook.client, eventDate: orderBook.eventDate, venue: orderBook.venue, invoiceNumber: orderBook.invoiceNumber }).from(orderBook);
   const pool = await tx
@@ -65,21 +67,10 @@ export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new 
     return { ...l, wonByPerson, wonBySetmore, priorStatus: (w?.oldValue as Status | null) ?? null };
   });
 
-  const plan = wonPlan(rows, candidates, dateInTz(now), opts);
+  const plan = wonPlan(rows, candidates, dateInTz(now));
   const out: WonCheck = { at: now.toISOString(), won: [], movedBack: [], lostOnList: plan.lostOnList.map((x) => x.recordId), unmatched: plan.unmatched.length, errors: [] };
-  for (const w of plan.win) {
-    try {
-      const payload = { via: "order_list", invoiceNumber: w.row.invoiceNumber, orderListEventDate: w.row.eventDate, ...(opts.allDates ? { cleanUp: true } : {}) };
-      await tx.transaction(async (sp) => {
-        // Lost can't go straight to Won: reopen to Proposal sent first (both steps on the timeline)
-        if (w.from === "lost") await updateLead(sp, ctx, w.leadId, { status: "proposal_sent" }, { now, settings, payload: { ...payload, reason: "On the order list: reopened to mark Won" } });
-        await updateLead(sp, ctx, w.leadId, { status: "won" }, { now, settings, payload });
-      });
-      out.won.push(w.recordId);
-    } catch (e) {
-      out.errors.push({ recordId: w.recordId, error: (e as Error).message });
-    }
-  }
+  // the order list is a cross-check now: booked rows whose lead isn't Won are counted, nothing is changed
+  out.onListNotWon = plan.win.map((w) => w.recordId);
   for (const m of plan.syncWins) {
     try {
       let target: Status = "proposal_sent";
@@ -88,7 +79,7 @@ export async function reconcileWon(tx: Tx, ctx: Ctx, syncId?: string, now = new 
         const to = statusForNewLead(list, now, settings.setmore) ?? "consult_held";
         target = to === "proposal_sent" || to === "consult_held" || to === "consult_scheduled" ? to : "consult_held";
       }
-      await tx.transaction((sp) => updateLead(sp, ctx, m.leadId, { status: target }, { now, settings, payload: { via: "won_check", reason: "Not on the order list (NEW_Luxel Orders 2026): Won comes from the order list or a person" } }));
+      await tx.transaction((sp) => updateLead(sp, ctx, m.leadId, { status: target }, { now, settings, payload: { via: "won_check", reason: "A Setmore meeting isn't a win: Won comes from Goodshuffle Contract Signed / Action Needed or a person" } }));
       out.movedBack.push({ recordId: m.recordId, to: target });
     } catch (e) {
       out.errors.push({ recordId: m.recordId, error: (e as Error).message });

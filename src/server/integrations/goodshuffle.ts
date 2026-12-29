@@ -2,7 +2,7 @@ import { and, eq, isNull, isNotNull } from "drizzle-orm";
 import { withCtx, systemCtx } from "@/db/client";
 import { integrationState, leads, type Status } from "@/db/schema";
 import { dateInTz, addDaysToDate } from "@/lib/dates";
-import { GS_ENV, GS_LABELS, GS_STATUSES, GS_TO_CRM, clientName, extractContacts, matchEvent, parseIcs, plannedStatus, projectNumber, venueName, type GsStatus, type IcsEvent } from "@/lib/goodshuffle";
+import { GS_ENV, GS_LABELS, GS_STATUSES, GS_TO_CRM, WON_CALENDAR_NAMES, calendarName, isSetmoreEvent, sameCalendarName, clientName, extractContacts, matchEvent, parseIcs, plannedStatus, projectNumber, venueName, type GsStatus, type IcsEvent } from "@/lib/goodshuffle";
 import { ingestLead } from "@/server/leads/intake";
 import { updateLead, LeadError } from "@/server/leads/service";
 
@@ -135,6 +135,12 @@ export interface GsState {
   /** leads whose Goodshuffle stage tag changed this run */
   tagged?: number;
   lastError?: string | null;
+  /** each configured calendar's own name, as the feed reports it */
+  calendarNames?: Partial<Record<GsStatus, string | null>>;
+  /** calendars refused: a Signed / Action Needed link that isn't the GSP calendar of that name */
+  calendarWarnings?: string[];
+  /** Setmore appointments found on the calendars and ignored */
+  setmoreSkipped?: number;
 }
 
 export type IcsFetcher = (url: string) => Promise<string>;
@@ -209,9 +215,23 @@ export async function runGoodshuffleSync(
 
   const order: GsStatus[] = ["new", "quote_sent", "action_needed", "signed", "lost"];
   const fetched: { status: GsStatus; evs: ReturnType<typeof parseIcs> }[] = [];
+  const calendarNames: Partial<Record<GsStatus, string | null>> = {};
+  const calendarWarnings: string[] = [];
+  let setmoreSkipped = 0;
   for (const status of statuses) {
     const text = await fetcher(calendars[status]!);
-    fetched.push({ status, evs: parseIcs(text).filter((e) => !e.startDate || e.startDate >= since) });
+    const name = calendarName(text);
+    calendarNames[status] = name;
+    const expected = WON_CALENDAR_NAMES[status];
+    // Won only from Goodshuffle's own Contract Signed / Action Needed calendars: a link to any other calendar is refused
+    if (expected && !sameCalendarName(name, expected)) {
+      calendarWarnings.push(`The ${GS_LABELS[status]} link points to "${name ?? "a calendar with no name"}", not "${expected}": not read. Replace ${GS_ENV[status]} with the private iCal address of "${expected}".`);
+      continue;
+    }
+    const evs = parseIcs(text).filter((e) => !e.startDate || e.startDate >= since);
+    const kept = evs.filter((e) => !isSetmoreEvent(e));
+    setmoreSkipped += evs.length - kept.length;
+    fetched.push({ status, evs: kept });
   }
   fetched.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
 
@@ -337,7 +357,7 @@ export async function runGoodshuffleSync(
     }
   }
 
-  const state: GsState = { mode, lastRunAt: now.toISOString(), calendars: statuses, events, changes, unmatched: unmatched.slice(0, 300), alreadyInStep: inStep.size, created, tagged, lastError: null };
+  const state: GsState = { mode, lastRunAt: now.toISOString(), calendars: statuses, events, changes, unmatched: unmatched.slice(0, 300), alreadyInStep: inStep.size, created, tagged, lastError: null, calendarNames, calendarWarnings, setmoreSkipped };
   await saveGsState(orgId, state);
   return state;
 }
