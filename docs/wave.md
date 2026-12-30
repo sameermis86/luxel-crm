@@ -65,3 +65,18 @@ and Luxel) to copy, or "Open in my email" (a mailto link, hidden for clients who
 The overview (`/finance`) also shows a data-health strip (last Goodshuffle import, how far the uploaded Wave
 transactions go, Wave sync, invoices still to match), the year against last year by event month (Goodshuffle has no
 signing date, so this compares events held), and, when Wave is used for invoicing, signed contracts with no invoice.
+
+
+## Tax & prepayments (Finance → Tax & prepayments)
+
+Read-only checks over the synced invoices; fixes happen in Wave (by a person or the bookkeeper).
+
+- The Wave sync reads each invoice's line items (amount, account, sales taxes) in a separate query, so a field Wave
+  rejects never stops the invoice sync: the error shows on the page and in the sync state (`itemsError`), and the last
+  good read stays. Stored on `wave_invoices.items` / `tax_total` (migration 0040).
+- **Lines without GST/HST:** any line on a non-draft invoice with an amount and no sales tax.
+- **Prepayments booked as Sales:** invoices for events after the end of the current year (2027+ in 2026) whose lines
+  post to an INCOME account; a customer prepayment belongs in a LIABILITY account (e.g. Customer Prepayments and
+  Customer Credits) until the event. Event date: the order list row with the same invoice number (digits compared),
+  else the linked Goodshuffle contract; invoices with neither are counted, not judged.
+- `src/lib/wave-checks.ts` (pure, tested), `src/server/wave-checks.ts`; counts also in the order list sync reply.

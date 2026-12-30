@@ -7,6 +7,7 @@ import {
   ArrowDownToLine, Bell, CalendarCheck2, CalendarRange, ChevronsUpDown, Flower2, LayoutDashboard, Menu, Moon, PanelLeft, Search, Sun,
   Settings, Truck, Users, X, Handshake, type LucideIcon, Landmark, LineChart, HandCoins, TrendingUp, ShieldCheck, FileText, MapPin, PieChart, UserCog, ScrollText, UserRound,
   Columns3, BookOpen, Scale, Flower, CalendarDays,
+  ReceiptText,
 } from "lucide-react";
 
 type DivisionKey = "sales" | "ops" | "floral" | "finance" | "admin";
@@ -55,6 +56,7 @@ function sectionsFor(division: string, p: Pick<ShellProps, "canImport" | "canSet
       { href: "/finance/bookings", label: "Bookings", icon: BookOpen },
       { href: "/finance/receivables", label: "Receivables", icon: HandCoins },
       { href: "/finance/reconcile", label: "Reconcile", icon: Scale },
+      { href: "/finance/checks", label: "Tax & prepayments", icon: ReceiptText },
       { href: "/finance/accounts", label: "Profit & cash", icon: LineChart },
       { href: "/finance/forecast", label: "Forecast", icon: TrendingUp },
     ];

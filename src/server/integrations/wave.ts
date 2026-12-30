@@ -2,7 +2,8 @@ import { and, eq, notInArray } from "drizzle-orm";
 import { withCtx, systemCtx } from "@/db/client";
 import { financeContracts, integrationState, waveAccounts, waveBalanceSnapshots, waveInvoices } from "@/db/schema";
 import { dateInTz } from "@/lib/dates";
-import { findProject, num, type WaveInvoiceNode } from "@/lib/wave";
+import { findProject, num, type WaveInvoiceItemsNode, type WaveInvoiceNode } from "@/lib/wave";
+import type { WaveItem } from "@/db/schema";
 
 /**
  * Wave (accounting) → Finance, read-only: copies the business's chart of accounts with current balances
@@ -31,6 +32,8 @@ export interface WaveClient {
   businesses(): Promise<{ id: string; name: string; isPersonal?: boolean; currency?: { code: string } | null }[]>;
   accounts(businessId: string, page: number, pageSize: number): Promise<{ totalPages: number; items: WaveAccountNode[] }>;
   invoices(businessId: string, page: number, pageSize: number): Promise<{ totalPages: number; items: WaveInvoiceNode[] }>;
+  /** line items, taxes and accounts (optional: a client without it, or a rejected query, leaves items unread) */
+  invoiceItems?(businessId: string, page: number, pageSize: number): Promise<{ totalPages: number; items: WaveInvoiceItemsNode[] }>;
 }
 
 export interface WaveState {
@@ -41,6 +44,9 @@ export interface WaveState {
   invoices?: number;
   matched?: number;
   accounts?: number;
+  /** invoices whose line items were read this run; itemsError says why they weren't */
+  itemsRead?: number;
+  itemsError?: string | null;
 }
 
 export const waveConfigured = (env: Record<string, string | undefined> = process.env) => !!env.WAVE_ACCESS_TOKEN?.trim();
@@ -97,6 +103,28 @@ export function waveGraphqlClient(token: string, fetcher: typeof fetch = fetch):
       if (!d.business) throw new Error("Wave business not found: check WAVE_BUSINESS_ID");
       return { totalPages: d.business.invoices.pageInfo.totalPages, items: d.business.invoices.edges.map((e) => e.node) };
     },
+    async invoiceItems(businessId, page, pageSize) {
+      const d = await gql<{ business: { invoices: { pageInfo: { totalPages: number }; edges: { node: WaveInvoiceItemsNode }[] } } | null }>(
+        `query ($businessId: ID!, $page: Int!, $pageSize: Int!) {
+          business(id: $businessId) {
+            invoices(page: $page, pageSize: $pageSize) {
+              pageInfo { currentPage totalPages }
+              edges { node {
+                id taxTotal { raw value }
+                items {
+                  description quantity subtotal { raw value }
+                  account { name type { value } subtype { value } }
+                  taxes { amount { raw value } salesTax { name abbreviation } }
+                }
+              } }
+            }
+          }
+        }`,
+        { businessId, page, pageSize },
+      );
+      if (!d.business) throw new Error("Wave business not found: check WAVE_BUSINESS_ID");
+      return { totalPages: d.business.invoices.pageInfo.totalPages, items: d.business.invoices.edges.map((e) => e.node) };
+    },
   };
 }
 
@@ -134,6 +162,21 @@ export async function runWaveSync(orgId: string, client: WaveClient, opts: { now
       const r = await client.invoices(business.id, page, PAGE_SIZE);
       all.push(...r.items);
       if (page >= r.totalPages) break;
+    }
+    // line items: a separate query, so a rejected field never stops the invoice sync
+    const itemsById = new Map<string, { items: WaveItem[]; taxTotal: number | null }>();
+    let itemsError: string | null = null;
+    if (client.invoiceItems) {
+      try {
+        for (let page = 1; page <= MAX_PAGES; page++) {
+          const r = await client.invoiceItems(business.id, page, PAGE_SIZE);
+          for (const n of r.items) itemsById.set(n.id, { items: toWaveItems(n), taxTotal: num(n.taxTotal) });
+          if (page >= r.totalPages) break;
+        }
+      } catch (e) {
+        itemsError = (e as Error).message.slice(0, 300);
+        itemsById.clear();
+      }
     }
     const accounts: WaveAccountNode[] = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
@@ -193,6 +236,7 @@ export async function runWaveSync(orgId: string, client: WaveClient, opts: { now
           viewUrl: inv.viewUrl,
           project,
           contractId,
+          ...(itemsById.has(inv.id) ? { items: itemsById.get(inv.id)!.items, taxTotal: itemsById.get(inv.id)!.taxTotal } : {}),
           waveModifiedAt: inv.modifiedAt ? new Date(inv.modifiedAt) : null,
           syncedAt: now,
         };
@@ -203,7 +247,7 @@ export async function runWaveSync(orgId: string, client: WaveClient, opts: { now
       if (seen.length) await tx.delete(waveInvoices).where(notInArray(waveInvoices.waveId, seen));
       else await tx.delete(waveInvoices);
     });
-    const state: WaveState = { lastRunAt: now.toISOString(), lastError: null, businessId: business.id, businessName: business.name, invoices: all.length, matched, accounts: accounts.length };
+    const state: WaveState = { lastRunAt: now.toISOString(), lastError: null, businessId: business.id, businessName: business.name, invoices: all.length, matched, accounts: accounts.length, itemsRead: itemsById.size, itemsError };
     await saveState(orgId, state);
     return state;
   } catch (e) {
@@ -231,4 +275,18 @@ export async function inspectWaveSchema(token: string, fetcher: typeof fetch = f
     rootQueries: (j.data.query?.queryType?.fields ?? []).map((f: any) => f.name),
     transactionMutations: muts.filter((m: string) => /transaction/i.test(m)),
   };
+}
+
+/** Wave's item shape → what the CRM keeps (amounts in dollars). */
+export function toWaveItems(n: WaveInvoiceItemsNode): WaveItem[] {
+  return (n.items ?? []).map((i) => {
+    const q = i.quantity == null ? null : Number(i.quantity);
+    return {
+      description: i.description ?? null,
+      quantity: q != null && Number.isFinite(q) ? q : null,
+      subtotal: num(i.subtotal),
+      account: i.account ? { name: i.account.name, type: i.account.type?.value?.toUpperCase() ?? null, subtype: i.account.subtype?.value?.toUpperCase() ?? null } : null,
+      taxes: (i.taxes ?? []).map((t) => ({ name: t.salesTax?.abbreviation || t.salesTax?.name || "Tax", amount: num(t.amount) })),
+    };
+  });
 }

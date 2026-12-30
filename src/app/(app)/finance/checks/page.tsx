@@ -1,0 +1,64 @@
+import { withPage } from "@/server/page";
+import { waveChecks } from "@/server/wave-checks";
+import { getWaveState } from "@/server/integrations/wave";
+import { dateInTz } from "@/lib/dates";
+import { PageHeader } from "@/components/page-header";
+
+export const dynamic = "force-dynamic";
+
+const money = (n: number | null) => (n == null ? "—" : n.toLocaleString("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 2 }));
+const day = (d: string | null) => (d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—");
+
+/** Read-only Wave checks: lines without GST/HST, and prepayments for future events booked as Sales. Fixes happen in Wave. */
+export default async function WaveChecksPage() {
+  const { c, state } = await withPage(async (tx, p) => ({ c: await waveChecks(tx, dateInTz(p.now)), state: await getWaveState(p.session.orgId) }), "finance:view");
+  const year = new Date().getFullYear();
+  return (
+    <div className="max-w-5xl">
+      <PageHeader title="Tax & prepayments" description={<>Wave invoices, read only · {c.invoices} synced{state.lastRunAt ? ` · last sync ${new Date(state.lastRunAt).toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}</>} />
+      {state.itemsError && <p role="alert" className="mb-5 rounded-[var(--radius-card)] bg-warn-soft px-3 py-2 text-[13px] text-warn">Wave didn&apos;t return invoice lines: {state.itemsError}. Invoices still sync; these checks wait until lines can be read.</p>}
+
+      <section aria-labelledby="h-tax" className="mb-8">
+        <h2 id="h-tax" className="text-[length:var(--text-section)] font-semibold">Lines without GST/HST</h2>
+        <p className="mb-2 text-[13px] text-muted tabular">{c.tax.flagged.length} of {c.tax.checked} invoices{c.tax.notRead ? ` · ${c.tax.notRead} not read yet` : ""}</p>
+        {c.tax.flagged.length === 0 ? <p className="border-t border-rule py-3 text-[13px] text-muted">{c.tax.checked ? "Every line has sales tax." : "No invoice lines read yet."}</p> : (
+          <ul className="divide-y divide-rule border-y border-rule text-[13px]">
+            {c.tax.flagged.map(({ invoice: i, lines }) => (
+              <li key={i.id} className="py-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="font-medium">Invoice {i.invoiceNumber ?? "(no number)"} <span className="font-normal text-muted">· {i.customerName ?? "—"} · {day(i.invoiceDate)}</span></span>
+                  {i.viewUrl && <a href={i.viewUrl} target="_blank" rel="noreferrer" className="link-action text-xs">Open in Wave</a>}
+                </div>
+                <ul className="mt-1 space-y-0.5 text-xs text-muted">
+                  {lines.map((l, k) => <li key={k} className="flex justify-between gap-3"><span className="truncate">{l.description || "(no description)"}</span><span className="tabular text-ink">{money(l.subtotal)} · no tax</span></li>)}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="h-prepay">
+        <h2 id="h-prepay" className="text-[length:var(--text-section)] font-semibold">Prepayments for {year + 1}+ events booked as Sales</h2>
+        <p className="mb-2 text-[13px] text-muted tabular">{c.prepay.flagged.length} of {c.prepay.future} invoices for events after {year} · {c.prepay.correct} already in a liability account{c.prepay.noEventDate ? ` · ${c.prepay.noEventDate} with no event date found` : ""}{c.prepay.notRead ? ` · ${c.prepay.notRead} not read yet` : ""}</p>
+        {c.prepay.flagged.length === 0 ? <p className="border-t border-rule py-3 text-[13px] text-muted">{c.prepay.future ? "None: future events sit in a liability account." : "No invoices for future events found."}</p> : (
+          <>
+            <ul className="divide-y divide-rule border-y border-rule text-[13px]">
+              {c.prepay.flagged.map((f) => (
+                <li key={f.invoice.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium">Invoice {f.invoice.invoiceNumber ?? "(no number)"}</span>
+                    <span className="ml-2 text-xs text-muted">{f.invoice.customerName ?? "—"} · event {day(f.eventDate)} ({f.source}) · {f.accounts.join(", ")}</span>
+                  </span>
+                  <span className="text-xs tabular"><span className="font-semibold">{money(f.salesAmount)}</span> in Sales{f.paid != null ? ` · ${money(f.paid)} paid` : ""}</span>
+                  {f.invoice.viewUrl && <a href={f.invoice.viewUrl} target="_blank" rel="noreferrer" className="link-action text-xs">Open in Wave</a>}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-muted tabular">Total in Sales for future events: {money(Math.round(c.prepay.flagged.reduce((t, f) => t + f.salesAmount, 0) * 100) / 100)}. Check with your bookkeeper before re-posting.</p>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -754,12 +754,22 @@ export const waveInvoices = pgTable(
     viewUrl: text("view_url"),
     project: text("project"), // Goodshuffle project number found on the invoice
     contractId: uuid("contract_id").references(() => financeContracts.id, { onDelete: "set null" }),
+    /** line items as Wave reports them: amount, income/liability account, sales taxes (null: not read yet) */
+    items: jsonb("items").$type<WaveItem[] | null>(),
+    taxTotal: money("tax_total"),
     waveModifiedAt: ts("wave_modified_at"),
     syncedAt: ts("synced_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("wave_invoices_org_wave_uq").on(t.orgId, t.waveId), index("wave_invoices_contract_idx").on(t.contractId)],
 );
 export type WaveInvoice = typeof waveInvoices.$inferSelect;
+export interface WaveItem {
+  description: string | null;
+  quantity: number | null;
+  subtotal: number | null;
+  account: { name: string; type: string | null; subtype: string | null } | null;
+  taxes: { name: string; amount: number | null }[];
+}
 
 /** Read-only copy of Wave's chart of accounts with current balances (refreshed every sync). */
 export const waveAccounts = pgTable(

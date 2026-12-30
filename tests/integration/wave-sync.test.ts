@@ -98,4 +98,33 @@ describe("wave sync", () => {
     expect(b.groups.some((x) => x.subtype === "TRANSFERS")).toBe(false); // Wave's internal transfer accounts are hidden
     expect(b.cashTrend.filter((d) => d.day === "2026-11-20" || d.day === "2026-11-27")).toEqual([{ day: "2026-11-20", total: 1500 }, { day: "2026-11-27", total: 4000 }]);
   });
+
+  it("reads line items with taxes and accounts; a rejected items query leaves invoices syncing", async () => {
+    const { eq } = await import("drizzle-orm");
+    const { waveChecks } = await import("@/server/wave-checks");
+    book = [inv("T1", { invoiceNumber: "901", poNumber: "104820712" }), inv("T2", { invoiceNumber: "902" })];
+    const withItems: WaveClient = {
+      ...client,
+      invoiceItems: async () => ({ totalPages: 1, items: [
+        { id: "T1", taxTotal: { value: "0" }, items: [{ description: "Florals", quantity: "1", subtotal: { value: "1000.00" }, account: { name: "Sales", type: { value: "INCOME" }, subtype: { value: "INCOME" } }, taxes: [] }] },
+        { id: "T2", taxTotal: { value: "130.00" }, items: [{ description: "Deposit", quantity: 1, subtotal: { value: "1000.00" }, account: { name: "Customer Prepayments", type: { value: "LIABILITY" }, subtype: null }, taxes: [{ amount: { value: "130.00" }, salesTax: { name: "HST ON", abbreviation: "HST" } }] }] },
+      ] }),
+    };
+    const s = await runWaveSync(env.orgId, withItems, { now: new Date("2026-12-30T12:00:00Z") });
+    expect({ itemsRead: s.itemsRead, itemsError: s.itemsError }).toEqual({ itemsRead: 2, itemsError: null });
+    const [t1] = await withCtx(owner, (tx) => tx.select().from(waveInvoices).where(eq(waveInvoices.waveId, "T1")));
+    expect(t1.items![0]).toMatchObject({ subtotal: 1000, account: { name: "Sales", type: "INCOME" }, taxes: [] });
+    // T1: no HST, and its June 2027 event (Rossi contract) sits in Sales
+    const c = await withCtx(owner, (tx) => waveChecks(tx, "2026-12-30"));
+    expect(c.tax.flagged.map((f) => f.invoice.invoiceNumber)).toEqual(["901"]);
+    expect(c.prepay.flagged.map((f) => [f.invoice.invoiceNumber, f.source, f.salesAmount])).toEqual([["901", "contract", 1000]]);
+
+    const broken: WaveClient = { ...client, invoiceItems: async () => { throw new Error("Wave API: Cannot query field \"taxes\""); } };
+    const s2 = await runWaveSync(env.orgId, broken, { now: new Date("2026-12-30T12:15:00Z") });
+    expect(s2.lastError).toBeNull();
+    expect(s2.invoices).toBe(2);
+    expect(s2.itemsError).toMatch(/taxes/);
+    const [kept] = await withCtx(owner, (tx) => tx.select().from(waveInvoices).where(eq(waveInvoices.waveId, "T1")));
+    expect(kept.items).not.toBeNull(); // the last good read stays
+  });
 });

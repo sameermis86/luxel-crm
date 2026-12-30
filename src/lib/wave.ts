@@ -42,3 +42,16 @@ export const num = (m: WaveMoney | null | undefined) => {
   const n = Number(String(m.value ?? "").replace(/[^0-9.\-]/g, ""));
   return m.value != null && String(m.value).trim() !== "" && Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 };
+
+/** Line items of one invoice as the items query returns them (a separate query: if Wave rejects it, invoices still sync). */
+export interface WaveInvoiceItemsNode {
+  id: string;
+  taxTotal: WaveMoney | null;
+  items: {
+    description: string | null;
+    quantity: string | number | null;
+    subtotal: WaveMoney | null;
+    account: { name: string; type: { value: string } | null; subtype: { value: string } | null } | null;
+    taxes: { amount: WaveMoney | null; salesTax: { name: string | null; abbreviation: string | null } | null }[] | null;
+  }[] | null;
+}

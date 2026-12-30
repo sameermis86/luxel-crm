@@ -4,6 +4,8 @@ import { resolveOrgId } from "@/server/org";
 import { systemCtx, withCtx } from "@/db/client";
 import { orderBookSyncSchema } from "@/lib/order-book";
 import { replaceOrderBook } from "@/server/order-book";
+import { waveChecks } from "@/server/wave-checks";
+import { dateInTz } from "@/lib/dates";
 import { archiveCalendarEntryLeads, archiveIncompleteSetmoreLeads, archiveSetmoreHistoryLeads, setmoreLeadBreakdown } from "@/server/integrations/setmore";
 import { audit } from "@/server/audit";
 
@@ -48,5 +50,8 @@ export async function POST(req: NextRequest) {
   const breakdown = mode === "calendar-dry" || mode === "history" ? await setmoreLeadBreakdown(ctx) : null;
   const calendar = mode === "calendar" || mode === "calendar-dry" ? await archiveCalendarEntryLeads(ctx, new Date(), { dryRun: mode === "calendar-dry" }) : null;
   if (calendar && mode === "calendar") await withCtx(ctx, (tx) => audit(tx, ctx, "leads.calendar_entry_cleanup", null, calendar));
-  return NextResponse.json({ ok: true, ...r, setmoreCleanup: { archived: sm.archived, keptWorkedOn: sm.kept.length, ...(calendar ? { calendarEntries: calendar } : {}), ...(breakdown ? { setmoreLeads: breakdown } : {}), ...(history ? { historyArchived: history.archived } : {}) } });
+  // Wave tax & prepayment checks, counts only (Finance → Tax & prepayments has the detail)
+  const wc = await withCtx(ctx, (tx) => waveChecks(tx, dateInTz(new Date())));
+  const waveCheck = { invoices: wc.invoices, linesRead: wc.tax.checked, missingTax: wc.tax.flagged.length, futureEvents: wc.prepay.future, prepaidAsSales: wc.prepay.flagged.length, prepaidAsSalesAmount: Math.round(wc.prepay.flagged.reduce((t, f) => t + f.salesAmount, 0)), noEventDate: wc.prepay.noEventDate };
+  return NextResponse.json({ ok: true, ...r, waveCheck, setmoreCleanup: { archived: sm.archived, keptWorkedOn: sm.kept.length, ...(calendar ? { calendarEntries: calendar } : {}), ...(breakdown ? { setmoreLeads: breakdown } : {}), ...(history ? { historyArchived: history.archived } : {}) } });
 }
