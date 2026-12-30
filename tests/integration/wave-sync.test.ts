@@ -136,4 +136,31 @@ describe("wave sync", () => {
     const [kept] = await withCtx(owner, (tx) => tx.select().from(waveInvoices).where(eq(waveInvoices.waveId, "T1")));
     expect(kept.items).not.toBeNull(); // the last good read stays
   });
+
+  it("transactions: flags untaxed sales and a 2027 deposit booked as Sales (finished uploads only)", async () => {
+    const { waveChecks } = await import("@/server/wave-checks");
+    const { replaceOrderBook } = await import("@/server/order-book");
+    const { systemCtx } = await import("@/db/client");
+    const { ownerSql } = await import("../helpers");
+    const sys = systemCtx(env.orgId);
+    await withCtx(sys, (tx) => replaceOrderBook(tx, sys, { sourceFile: "Luxel Orders.xlsx", sourceModifiedAt: null, skipped: 0, rows: [
+      { row: 1, invoiceType: "Invoice", invoiceNumber: "800", bookedOn: "2026-11-01", venue: null, eventDate: "2027-06-12", client: "Sofia Rossi", total: 9040, net: 8000, balance: 7910, status: null, deposit: 1130, finalPayment: null, paymentMethod: "E-transfer" },
+    ] } as never));
+    const sql = ownerSql();
+    const [done] = await sql`insert into wave_ledger_imports (org_id, format, date_from, date_to, status, lines) values (${env.orgId}, 'general_ledger', '2026-11-01', '2026-11-30', 'done', 5) returning id`;
+    const [stg] = await sql`insert into wave_ledger_imports (org_id, format, date_from, date_to, status, lines) values (${env.orgId}, 'general_ledger', '2026-11-01', '2026-11-30', 'staging', 1) returning id`;
+    const line = (imp: string, txn: string, account: string, type: string | null, credit: number, debit: number, description: string) =>
+      sql`insert into wave_ledger_lines (org_id, import_id, day, account, type, txn, description, debit, credit) values (${env.orgId}, ${imp}, '2026-11-03', ${account}, ${type}, ${txn}, ${description}, ${debit}, ${credit})`;
+    await line(done.id, "t1", "Sales", "INCOME", 1000, 0, "E-transfer Rossi deposit");
+    await line(done.id, "t1", "HST Payable", "LIABILITY", 130, 0, "E-transfer Rossi deposit");
+    await line(done.id, "t1", "Chequing", "ASSET", 0, 1130, "E-transfer Rossi deposit");
+    await line(done.id, "t2", "Sales", "INCOME", 400, 0, "Cash sale");
+    await line(done.id, "t2", "Chequing", "ASSET", 0, 400, "Cash sale");
+    await line(stg.id, "t9", "Sales", "INCOME", 999, 0, "staging only");
+    await sql.end();
+    const c = await withCtx(owner, (tx) => waveChecks(tx, "2026-12-30"));
+    expect(c.ledger.lines).toBe(5); // the staging line isn't read
+    expect(c.ledger.tax.flagged.map((t) => t.incomeCredit)).toEqual([400]);
+    expect(c.ledger.prepay.flagged.map((f) => [f.amount, f.booking.eventDate, f.nameMatch])).toEqual([[1000, "2027-06-12", true]]);
+  });
 });

@@ -42,3 +42,38 @@ describe("prepayments for future events booked as Sales", () => {
     expect(invoiceKey(null)).toBeNull();
   });
 });
+
+import { ledgerMissingTax, ledgerPrepaymentsAsSales, type CheckLine } from "@/lib/wave-checks";
+const L = (txn: string, day: string, account: string, type: string | null, credit: number, debit = 0, description = "E-transfer Rossi"): CheckLine => ({ txn, day, account, type, credit, debit, description });
+
+describe("Wave transactions: sales without GST/HST", () => {
+  it("flags a sales transaction with no tax line; a taxed one passes", () => {
+    const r = ledgerMissingTax([
+      L("t1", "2026-11-03", "Sales", "INCOME", 1000), L("t1", "2026-11-03", "HST Payable", "LIABILITY", 130), L("t1", "2026-11-03", "Chequing", "ASSET", 0, 1130),
+      L("t2", "2026-11-05", "Sales", "INCOME", 500), L("t2", "2026-11-05", "Chequing", "ASSET", 0, 500),
+    ]);
+    expect(r.checked).toBe(2);
+    expect(r.flagged.map((f) => [f.day, f.incomeCredit])).toEqual([["2026-11-05", 500]]);
+  });
+});
+
+describe("Wave transactions: deposits for future events booked as Sales", () => {
+  const bookings = [
+    { id: "b27", client: "Sofia Rossi", eventDate: "2027-06-12", bookedOn: "2026-11-01", deposit: 1130, total: 9000 },
+    { id: "b26", client: "Grace Kim", eventDate: "2026-12-20", bookedOn: "2026-11-01", deposit: 500, total: 4000 },
+  ];
+  it("matches the deposit (with its tax) inside the window; this year's events and out-of-window ones are left", () => {
+    const r = ledgerPrepaymentsAsSales([
+      L("t1", "2026-11-03", "Sales", "INCOME", 1000), L("t1", "2026-11-03", "HST Payable", "LIABILITY", 130),
+      L("t2", "2026-11-05", "Sales", "INCOME", 500, 0, "Kim deposit"),
+      L("t3", "2027-03-01", "Sales", "INCOME", 1130, 0, "Rossi"),
+    ], bookings, "2026-12-30", [-14, 45]);
+    expect(r.futureBookings).toBe(1);
+    expect(r.flagged.map((f) => [f.day, f.booking.id, f.nameMatch])).toEqual([["2026-11-03", "b27", true]]);
+  });
+  it("two bookings with the same deposit and no name in the description: no guess", () => {
+    const two = [...bookings, { id: "b27b", client: "Ana Ruiz", eventDate: "2027-08-08", bookedOn: "2026-11-02", deposit: 1130, total: 7000 }];
+    const r = ledgerPrepaymentsAsSales([L("t1", "2026-11-03", "Sales", "INCOME", 1130, 0, "E-transfer")], two, "2026-12-30", [-14, 45]);
+    expect(r.flagged).toEqual([]);
+  });
+});

@@ -1,6 +1,9 @@
-import { financeContracts, orderBook, waveInvoices } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
+import { financeContracts, orderBook, waveInvoices, waveLedgerImports, waveLedgerLines } from "@/db/schema";
+import { RECONCILE } from "@/lib/reconcile";
+import { ordersForRecon } from "@/server/order-book";
 import type { Tx } from "@/db/client";
-import { invoiceKey, missingTax, prepaymentsAsSales, type CheckInvoice } from "@/lib/wave-checks";
+import { invoiceKey, ledgerMissingTax, ledgerPrepaymentsAsSales, missingTax, prepaymentsAsSales, type CheckInvoice } from "@/lib/wave-checks";
 
 /** Both Wave checks over the synced invoices; event dates from the order list (by invoice number), else the contract. */
 export async function waveChecks(tx: Tx, today: string) {
@@ -41,5 +44,19 @@ export async function waveChecks(tx: Tx, today: string) {
     statuses: tally(invs.map((i) => i.status)),
     numberOverlap: invs.filter((i) => { const k = invoiceKey(i.invoiceNumber); return k && byNumber.has(k); }).length,
   };
-  return { tax: missingTax(list), prepay: prepaymentsAsSales(list, eventDateOf, today), invoices: invs.length, eventYears, diag };
+  // Wave transactions from the uploaded account-transactions CSV (finished uploads only)
+  const [lines, imports, bookings] = await Promise.all([
+    tx.select({ day: waveLedgerLines.day, account: waveLedgerLines.account, type: waveLedgerLines.type, txn: waveLedgerLines.txn, description: waveLedgerLines.description, debit: waveLedgerLines.debit, credit: waveLedgerLines.credit })
+      .from(waveLedgerLines).innerJoin(waveLedgerImports, and(eq(waveLedgerImports.id, waveLedgerLines.importId), eq(waveLedgerImports.status, "done"))),
+    tx.select({ dateFrom: waveLedgerImports.dateFrom, dateTo: waveLedgerImports.dateTo }).from(waveLedgerImports).where(eq(waveLedgerImports.status, "done")),
+    ordersForRecon(tx),
+  ]);
+  const covers = imports.length ? [imports.map((i) => i.dateFrom).sort()[0], imports.map((i) => i.dateTo).sort().at(-1)!] as const : null;
+  const ledger = {
+    lines: lines.length,
+    covers,
+    tax: ledgerMissingTax(lines),
+    prepay: ledgerPrepaymentsAsSales(lines, bookings, today, RECONCILE.depositWindow),
+  };
+  return { tax: missingTax(list), prepay: prepaymentsAsSales(list, eventDateOf, today), invoices: invs.length, eventYears, diag, ledger };
 }

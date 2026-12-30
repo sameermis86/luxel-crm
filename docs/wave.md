@@ -81,3 +81,11 @@ Read-only checks over the synced invoices; fixes happen in Wave (by a person or 
   project number (newer rows) or its Wave invoice number (older rows; digits compared),
   else the linked Goodshuffle contract; invoices with neither are counted, not judged.
 - `src/lib/wave-checks.ts` (pure, tested), `src/server/wave-checks.ts`; counts also in the order list sync reply.
+
+**Wave transactions (the uploaded account-transactions CSV)** are where deposits and sales actually sit: Luxel's Wave
+invoices stop at 2022 (43, all paid), so the invoice checks above cover only those. On the same page, from finished
+uploads only:
+- **Sales with no GST/HST:** a transaction with an income line and no line on a GST/HST/PST/QST/sales-tax account.
+- **Deposits for future events booked as Sales:** an income transaction whose amount (with or without its tax) equals a
+  future booking's deposit on the order list, inside `RECONCILE.depositWindow` around the booked date; a client name in
+  the description breaks ties, two equal candidates with no name are left alone, each booking is used once.
