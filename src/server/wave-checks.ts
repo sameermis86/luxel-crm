@@ -29,5 +29,17 @@ export async function waveChecks(tx: Tx, today: string) {
   const list: CheckInvoice[] = invs.map(({ contractId, project, ...i }) => i);
   const eventYears: Record<string, number> = {};
   for (const i of list) { const e = eventDateOf(i); const y = e ? e.date.slice(0, 4) : "none"; eventYears[y] = (eventYears[y] ?? 0) + 1; }
-  return { tax: missingTax(list), prepay: prepaymentsAsSales(list, eventDateOf, today), invoices: invs.length, eventYears };
+  // shapes only (digits as 9, letters as x): enough to see why numbers don't match, without client details
+  const shape = (s: string | null) => (s ? s.replace(/\d/g, "9").replace(/[A-Za-z]/g, "x") : "(blank)");
+  const tally = (xs: string[]) => Object.entries(xs.reduce<Record<string, number>>((m, x) => ((m[x] = (m[x] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const dates = invs.map((i) => i.invoiceDate).filter((d): d is string => !!d).sort();
+  const diag = {
+    waveNumberShapes: tally(invs.map((i) => shape(i.invoiceNumber))),
+    withProject: invs.filter((i) => i.project).length,
+    withContract: invs.filter((i) => i.contractId).length,
+    invoiceDates: dates.length ? [dates[0], dates[dates.length - 1]] : null,
+    statuses: tally(invs.map((i) => i.status)),
+    numberOverlap: invs.filter((i) => { const k = invoiceKey(i.invoiceNumber); return k && byNumber.has(k); }).length,
+  };
+  return { tax: missingTax(list), prepay: prepaymentsAsSales(list, eventDateOf, today), invoices: invs.length, eventYears, diag };
 }
