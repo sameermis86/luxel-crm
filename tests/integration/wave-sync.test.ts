@@ -118,6 +118,15 @@ describe("wave sync", () => {
     const c = await withCtx(owner, (tx) => waveChecks(tx, "2026-12-30"));
     expect(c.tax.flagged.map((f) => f.invoice.invoiceNumber)).toEqual(["901"]);
     expect(c.prepay.flagged.map((f) => [f.invoice.invoiceNumber, f.source, f.salesAmount])).toEqual([["901", "contract", 1000]]);
+    // the order list's number is the Goodshuffle project on newer rows: matched through the invoice's project
+    const { replaceOrderBook } = await import("@/server/order-book");
+    const { systemCtx } = await import("@/db/client");
+    const sys = systemCtx(env.orgId);
+    await withCtx(sys, (tx) => replaceOrderBook(tx, sys, { sourceFile: "Luxel Orders.xlsx", sourceModifiedAt: null, skipped: 0, rows: [
+      { row: 1, invoiceType: "Invoice", invoiceNumber: "104820712", bookedOn: "2026-11-01", venue: null, eventDate: "2027-06-13", client: "Rossi", total: 1130, net: 1000, balance: 0, status: null, deposit: null, finalPayment: null, paymentMethod: null },
+    ] } as never));
+    const c2 = await withCtx(owner, (tx) => waveChecks(tx, "2026-12-30"));
+    expect(c2.prepay.flagged.map((f) => [f.invoice.invoiceNumber, f.source, f.eventDate])).toEqual([["901", "order list", "2027-06-13"]]);
 
     const broken: WaveClient = { ...client, invoiceItems: async () => { throw new Error("Wave API: Cannot query field \"taxes\""); } };
     const s2 = await runWaveSync(env.orgId, broken, { now: new Date("2026-12-30T12:15:00Z") });

@@ -8,7 +8,7 @@ export async function waveChecks(tx: Tx, today: string) {
     tx.select({
       id: waveInvoices.id, invoiceNumber: waveInvoices.invoiceNumber, status: waveInvoices.status, invoiceDate: waveInvoices.invoiceDate,
       customerName: waveInvoices.customerName, total: waveInvoices.total, amountDue: waveInvoices.amountDue, items: waveInvoices.items,
-      viewUrl: waveInvoices.viewUrl, contractId: waveInvoices.contractId,
+      viewUrl: waveInvoices.viewUrl, contractId: waveInvoices.contractId, project: waveInvoices.project,
     }).from(waveInvoices),
     tx.select({ invoiceNumber: orderBook.invoiceNumber, eventDate: orderBook.eventDate }).from(orderBook),
     tx.select({ id: financeContracts.id, eventDate: financeContracts.eventDate }).from(financeContracts),
@@ -17,12 +17,17 @@ export async function waveChecks(tx: Tx, today: string) {
   for (const b of book) { const k = invoiceKey(b.invoiceNumber); if (k && b.eventDate) byNumber.set(k, b.eventDate); }
   const byContract = new Map(contracts.filter((c) => c.eventDate).map((c) => [c.id, c.eventDate as string]));
   const contractOf = new Map(invs.map((i) => [i.id, i.contractId]));
+  const projectOf = new Map(invs.map((i) => [i.id, i.project]));
+  // the order list's "Invoice Number" is the Goodshuffle project number on newer rows (9 digits), the Wave number on older ones
   const eventDateOf = (inv: CheckInvoice) => {
-    const k = invoiceKey(inv.invoiceNumber);
-    if (k && byNumber.has(k)) return { date: byNumber.get(k)!, source: "order list" as const };
+    for (const k of [invoiceKey(projectOf.get(inv.id)), invoiceKey(inv.invoiceNumber)]) {
+      if (k && byNumber.has(k)) return { date: byNumber.get(k)!, source: "order list" as const };
+    }
     const c = contractOf.get(inv.id);
     return c && byContract.has(c) ? { date: byContract.get(c)!, source: "contract" as const } : null;
   };
-  const list: CheckInvoice[] = invs.map(({ contractId, ...i }) => i);
-  return { tax: missingTax(list), prepay: prepaymentsAsSales(list, eventDateOf, today), invoices: invs.length };
+  const list: CheckInvoice[] = invs.map(({ contractId, project, ...i }) => i);
+  const eventYears: Record<string, number> = {};
+  for (const i of list) { const e = eventDateOf(i); const y = e ? e.date.slice(0, 4) : "none"; eventYears[y] = (eventYears[y] ?? 0) + 1; }
+  return { tax: missingTax(list), prepay: prepaymentsAsSales(list, eventDateOf, today), invoices: invs.length, eventYears };
 }

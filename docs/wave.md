@@ -77,6 +77,7 @@ Read-only checks over the synced invoices; fixes happen in Wave (by a person or 
 - **Lines without GST/HST:** any line on a non-draft invoice with an amount and no sales tax.
 - **Prepayments booked as Sales:** invoices for events after the end of the current year (2027+ in 2026) whose lines
   post to an INCOME account; a customer prepayment belongs in a LIABILITY account (e.g. Customer Prepayments and
-  Customer Credits) until the event. Event date: the order list row with the same invoice number (digits compared),
+  Customer Credits) until the event. Event date: the order list row whose "Invoice Number" equals the invoice's Goodshuffle
+  project number (newer rows) or its Wave invoice number (older rows; digits compared),
   else the linked Goodshuffle contract; invoices with neither are counted, not judged.
 - `src/lib/wave-checks.ts` (pure, tested), `src/server/wave-checks.ts`; counts also in the order list sync reply.
